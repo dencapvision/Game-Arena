@@ -73,6 +73,10 @@ export type QuestionSubState =
 
 export type DiscDimension = 'D' | 'I' | 'S' | 'C';
 
+export type AnimalTotem = 'bull' | 'eagle' | 'mouse' | 'bear';
+export type AnimalThai = 'กระทิง' | 'อินทรี' | 'หนู' | 'หมี';
+export type FocusAxis = 'D-What' | 'I-Who' | 'S-How' | 'C-Why';
+
 export type PowerUpType = 'double' | 'steal' | 'shield' | 'risk';
 
 export type ChallengeKind = 'memory' | 'audio' | 'whats_wrong' | 'visual_logic';
@@ -81,6 +85,7 @@ export interface QuestionOption {
   id: string;
   label: string;
   emoji?: string;
+  imageUrl?: string;
   discWeight?: DiscDimension;
 }
 
@@ -91,6 +96,21 @@ export interface MemoryItem {
   count?: number;
 }
 
+export type VisualSceneId =
+  | 'office_anomaly'
+  | 'meeting_puzzle'
+  | 'rocket_sequence'
+  | 'company_logo'
+  | 'fruit_pineapple'
+  | 'wrench_tool'
+  | 'motorcycles_5'
+  | 'nokia_snake'
+  | 'hi5_profile'
+  | 'memory_retro_6'
+  | 'memory_items_12'
+  | 'whats_wrong_2'
+  | 'wooden_shelf_jars';
+
 export interface ArenaQuestion {
   id: string;
   phase: Exclude<ArenaPhase, 'LOBBY' | 'CELEBRATE_REVEAL'>;
@@ -98,14 +118,18 @@ export interface ArenaQuestion {
   prompt: string;
   subtitle?: string;
   timeLimitSec: number;
+  inputMode?: 'choice' | 'word_cloud' | 'text';
+  imageUrl?: string;
+  videoUrl?: string;
   options: QuestionOption[];
   correctOptionId?: string;
   minorityBonus?: boolean;
   challengeKind?: ChallengeKind;
   memoryGrid?: MemoryItem[];
   audioNotes?: number[];
-  visualSceneId?: 'office_anomaly' | 'meeting_puzzle' | 'rocket_sequence';
+  visualSceneId?: VisualSceneId;
   pointsBase?: number;
+  discContext?: string;
 }
 
 export interface DiscScores {
@@ -125,6 +149,19 @@ export interface BehavioralTelemetry {
   competitivePowerUps: number;
   collaborativePowerUps: number;
   accuracyRate: number;
+  // Extended in-game behavioral telemetry
+  answerSwitches: number;
+  riskCount: number;
+  shieldCount: number;
+  stealCount: number;
+  doubleCount: number;
+  riskAppetite: number;
+  streakResilience: number;
+  minReactionMs: number | null;
+  maxReactionMs: number | null;
+  reactionTimeHistory: number[];
+  telemetryDisc: DiscScores;
+  telemetryDiscRaw: DiscScores;
 }
 
 export interface ArchetypeProfile {
@@ -139,6 +176,35 @@ export interface ArchetypeProfile {
   teamTip: string;
   color: string;
   radar: DiscScores;
+  // CAP Vision 4-Direction Animal Leadership & Hybrid Delta
+  animalTotem: AnimalTotem;
+  animalThai: AnimalThai;
+  animalEmoji: string;
+  focusAxis: FocusAxis;
+  limitations: string[];
+  communicationGuide: string[];
+  selfTestRadar: DiscScores;
+  telemetryRadar: DiscScores;
+  hybridDeltaSummary: string;
+  instinctAnimalTotem: AnimalTotem;
+  instinctAnimalThai: AnimalThai;
+  instinctPulseText: string;
+}
+
+export interface LiveRoomDiscPulse {
+  animalCounts: Record<DiscDimension, number>;
+  telemetryAnimalCounts: Record<DiscDimension, number>;
+  dominantStyle: DiscDimension;
+  dominantAnimalThai: AnimalThai;
+  avgReactionMs: number;
+  fastDecisionRatio: number;
+  riskPowerUpCount: number;
+  shieldPowerUpCount: number;
+  stealPowerUpCount: number;
+  doublePowerUpCount: number;
+  totalAnswerSwitches: number;
+  facilitatorCue: string;
+  roomInstinctHeadline: string;
 }
 
 export interface PlayerRecord {
@@ -231,8 +297,13 @@ export interface RoomPublicSnapshot {
     rankGain: number;
     streak: number;
     primaryStyle: DiscDimension;
+    animalTotem?: AnimalTotem;
+    animalThai?: AnimalThai;
+    focusAxis?: FocusAxis;
   }>;
   discDistribution: Record<DiscDimension, number>;
+  discPulse?: LiveRoomDiscPulse;
+  wordCloudEntries?: Array<{ text: string; nickname: string; teamId: TeamId }>;
   recentPowerUps: LivePowerUpEvent[];
   moments: LeaderboardMoments;
   phaseCounts: Record<Exclude<ArenaPhase, 'LOBBY' | 'CELEBRATE_REVEAL'>, number>;

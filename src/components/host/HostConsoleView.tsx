@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowLeft,
   Bot,
   Check,
+  Compass,
   Copy,
   Edit3,
   Eye,
@@ -13,6 +15,7 @@ import {
   Play,
   Printer,
   RotateCcw,
+  Shield,
   SkipForward,
   Sparkles,
   Trophy,
@@ -26,6 +29,7 @@ import {
   TEAMS,
   type ArenaPhase,
   type ArenaQuestion,
+  type DiscDimension,
   type TeamDynamicsReport,
 } from '../../shared/types';
 import { QuestionBankEditor } from './QuestionBankEditor';
@@ -46,6 +50,53 @@ const ORDERED_PHASES: ArenaPhase[] = [
   'CHALLENGE_MODE',
   'FINAL_BATTLE',
   'CELEBRATE_REVEAL',
+];
+
+const ANIMAL_DIRECTIONS: Array<{
+  dim: DiscDimension;
+  animal: string;
+  emoji: string;
+  focus: string;
+  color: string;
+  trait: string;
+  fallbackCue: string;
+}> = [
+  {
+    dim: 'D',
+    animal: 'กระทิง',
+    emoji: '🐂',
+    focus: 'D-What',
+    color: '#FF4D6D',
+    trait: 'ตัดสินใจไว กล้าลุย',
+    fallbackCue: 'ห้องนี้กระทิงเยอะ ลองใช้โจทย์ชวนคิดรอบคอบในรอบ Challenge!',
+  },
+  {
+    dim: 'I',
+    animal: 'อินทรี',
+    emoji: '🦅',
+    focus: 'I-Who',
+    color: '#FFB703',
+    trait: 'กล้าแสดงออก สร้างพลัง',
+    fallbackCue: 'ห้องนี้อินทรีเด่น พลังสนุกสูง ชวนสรุปประเด็นหลักให้คมขึ้นในรอบถัดไป!',
+  },
+  {
+    dim: 'S',
+    animal: 'หนู',
+    emoji: '🐭',
+    focus: 'S-How',
+    color: '#38BDF8',
+    trait: 'รักทีม ประสานงาน',
+    fallbackCue: 'ห้องนี้หนูเยอะ บรรยากาศอบอุ่น ลองกระตุ้นให้กล้าเสี่ยงในรอบ Crazy Choice!',
+  },
+  {
+    dim: 'C',
+    animal: 'หมี',
+    emoji: '🐻',
+    focus: 'C-Why',
+    color: '#9B5DE5',
+    trait: 'รอบคอบ วิเคราะห์แม่น',
+    fallbackCue: 'ห้องนี้หมีเยอะ วิเคราะห์ละเอียด ลองเร่งจังหวะด้วย Speed Battle เพื่อปลุกสัญชาตญาณ!',
+  },
 ];
 
 export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
@@ -148,6 +199,42 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
     snapshot.playerCount > 0
       ? Math.min(100, Math.round((snapshot.questionStats.totalResponses / snapshot.playerCount) * 100))
       : 0;
+
+  // Live 4-Direction Behavioral Telemetry (uses server discPulse when available, with graceful fallback)
+  const discPulse = snapshot.discPulse;
+  const animalCounts = discPulse?.animalCounts ?? snapshot.discDistribution;
+  const telemetryCounts = discPulse?.telemetryAnimalCounts;
+  const totalDiscCount =
+    animalCounts.D + animalCounts.I + animalCounts.S + animalCounts.C;
+  const totalTelemetryCount = telemetryCounts
+    ? telemetryCounts.D + telemetryCounts.I + telemetryCounts.S + telemetryCounts.C
+    : 0;
+
+  const dominantAnimalMeta = ANIMAL_DIRECTIONS.reduce((best, cur) =>
+    animalCounts[cur.dim] > animalCounts[best.dim] ? cur : best
+  , ANIMAL_DIRECTIONS[0]);
+
+  const pulseAvgMs = discPulse?.avgReactionMs ?? snapshot.questionStats.avgReactionMs;
+  const fastRatioPct = discPulse ? Math.round(discPulse.fastDecisionRatio * 100) : null;
+  const riskPowerUpCount =
+    discPulse?.riskPowerUpCount ??
+    snapshot.recentPowerUps.filter((p) => p.powerUp === 'risk').length;
+  const shieldPowerUpCount =
+    discPulse?.shieldPowerUpCount ??
+    snapshot.recentPowerUps.filter((p) => p.powerUp === 'shield').length;
+  const stealPowerUpCount =
+    discPulse?.stealPowerUpCount ??
+    snapshot.recentPowerUps.filter((p) => p.powerUp === 'steal').length;
+  const doublePowerUpCount =
+    discPulse?.doublePowerUpCount ??
+    snapshot.recentPowerUps.filter((p) => p.powerUp === 'double').length;
+  const totalSwitches = discPulse?.totalAnswerSwitches ?? 0;
+
+  const facilitatorCue =
+    discPulse?.facilitatorCue ||
+    (totalDiscCount > 0
+      ? dominantAnimalMeta.fallbackCue
+      : 'รอผู้เล่นเข้าห้องหรือตอบคำถามเพื่อเริ่มจับสัญญาณพฤติกรรม 4 ทิศแบบเรียลไทม์');
 
   return (
     <div className="min-h-screen bg-[#090D16] text-slate-50 flex flex-col">
@@ -300,6 +387,12 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                           ? `ข้อ ${snapshot.questionIndex + 1}/${snapshot.totalPhaseQuestions}: ${snapshot.currentQuestion.prompt}`
                           : phaseMeta.thaiLabel}
                       </h2>
+                      {snapshot.currentQuestion?.discContext && (
+                        <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#9B5DE5]/40 bg-[#9B5DE5]/15 px-2.5 py-1 text-[11px] font-semibold text-[#D8B4FE]">
+                          <Activity className="h-3 w-3" />
+                          Hybrid DISC Signal: {snapshot.currentQuestion.discContext}
+                        </div>
+                      )}
                     </div>
                     <div className="text-right shrink-0">
                       <div className="font-mono-num text-3xl font-extrabold text-[#00E5FF]">
@@ -520,6 +613,138 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                           </div>
                         );
                       })}
+                    </div>
+                  </div>
+                </section>
+
+                {/* 4-Direction Behavioral Telemetry Panel */}
+                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Activity className="h-4 w-4 text-[#00E5FF]" />
+                        <h3 className="font-display text-lg font-bold">
+                          4-Direction Behavioral Telemetry
+                        </h3>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        {discPulse?.roomInstinctHeadline ||
+                          'จับสัญญาณสัตว์ 4 ทิศจากพฤติกรรมการเล่นจริง (DISC is part of the game)'}
+                      </p>
+                    </div>
+                    <span className="rounded-full border border-[#00E5FF]/30 bg-[#00E5FF]/10 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[#00E5FF]">
+                      LIVE HYBRID DISC
+                    </span>
+                  </div>
+
+                  {/* 4 Animal Bars */}
+                  <div className="space-y-2.5">
+                    {ANIMAL_DIRECTIONS.map((item) => {
+                      const count = animalCounts[item.dim] ?? 0;
+                      const pct =
+                        totalDiscCount > 0 ? Math.round((count / totalDiscCount) * 100) : 0;
+                      const instinctCount = telemetryCounts?.[item.dim] ?? 0;
+                      const instinctPct =
+                        totalTelemetryCount > 0
+                          ? Math.round((instinctCount / totalTelemetryCount) * 100)
+                          : null;
+                      return (
+                        <div
+                          key={item.dim}
+                          className="rounded-xl border border-white/5 bg-[#090D16] px-3.5 py-2.5"
+                        >
+                          <div className="flex items-center justify-between text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span aria-hidden="true">{item.emoji}</span>
+                              <span className="font-bold text-white">
+                                {item.animal}
+                              </span>
+                              <span
+                                className="rounded px-1.5 py-0.5 font-mono-num text-[10px] font-bold"
+                                style={{
+                                  backgroundColor: `${item.color}22`,
+                                  color: item.color,
+                                }}
+                              >
+                                {item.focus}
+                              </span>
+                              <span className="hidden sm:inline text-[11px] text-slate-400 truncate">
+                                · {item.trait}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 font-mono-num shrink-0">
+                              {instinctPct !== null && (
+                                <span className="text-[10px] text-slate-400">
+                                  เกม {instinctPct}%
+                                </span>
+                              )}
+                              <span className="font-bold text-white">
+                                {count} ({pct}%)
+                              </span>
+                            </div>
+                          </div>
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: item.color,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Behavioral Signals: Speed, Power-Ups (Risk/Shield), Switches */}
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="rounded-xl bg-[#090D16] p-3">
+                      <div className="text-[10px] text-slate-400">ความเร็วเฉลี่ย</div>
+                      <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#00E5FF]">
+                        {pulseAvgMs > 0 ? `${(pulseAvgMs / 1000).toFixed(2)}s` : '—'}
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        {fastRatioPct !== null ? `ตัดสินใจไว ${fastRatioPct}%` : 'รอข้อมูลตอบ'}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-[#090D16] p-3">
+                      <div className="text-[10px] text-slate-400">Risk vs Shield</div>
+                      <div className="mt-0.5 flex items-center gap-2 font-mono-num text-sm font-extrabold">
+                        <span className="text-[#9B5DE5]">⚡{riskPowerUpCount}</span>
+                        <span className="text-slate-600">/</span>
+                        <span className="inline-flex items-center gap-0.5 text-[#38BDF8]">
+                          <Shield className="h-3 w-3" />
+                          {shieldPowerUpCount}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-mono-num">
+                        Steal {stealPowerUpCount} · 2X {doublePowerUpCount}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-[#090D16] p-3">
+                      <div className="text-[10px] text-slate-400">เปลี่ยนคำตอบ</div>
+                      <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#FFB703]">
+                        {totalSwitches}
+                      </div>
+                      <div className="text-[10px] text-slate-500">สัญญาณคิดทบทวน</div>
+                    </div>
+                  </div>
+
+                  {/* Facilitator Coaching Cue */}
+                  <div className="rounded-xl border border-[#FFB703]/30 bg-[#FFB703]/10 p-3.5">
+                    <div className="flex items-start gap-2.5">
+                      <Compass className="h-4 w-4 text-[#FFB703] shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-[11px] font-bold text-[#FFB703]">
+                          Facilitator Coaching Cue
+                        </div>
+                        <p className="mt-0.5 text-xs leading-relaxed text-slate-100">
+                          {facilitatorCue}
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </section>

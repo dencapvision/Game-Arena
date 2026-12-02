@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "game-arena",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-02",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "GAME_ROOM",
+        "class_name": "GameRoomDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["GameRoomDO"]
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ARENA_ASSETS",
+      "bucket_name": "game-arena-assets"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "game-arena-gen-i.denmasterfa.com",
+      "custom_domain": true
+    }
+  ]
+}

@@ -1,9 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
+  AlertTriangle,
+  Check,
   CheckCircle2,
   Download,
   Flame,
+  Link2,
   LogOut,
+  MessageCircle,
   Moon,
   RefreshCw,
   Shield,
@@ -13,7 +18,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { useArenaSocket } from '../../hooks/useArenaSocket';
-import { downloadShareableDiscCard } from '../../lib/discCardExport';
+import {
+  downloadShareableDiscCard,
+  exportDiscCardDataUrl,
+} from '../../lib/discCardExport';
 import {
   playPowerUpSound,
   playRevealChime,
@@ -79,12 +87,17 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
   // Optimistic UI states for zero-latency mobile tap feedback
   const [optimisticOptionId, setOptimisticOptionId] = useState<string | null>(null);
+  const [textInput, setTextInput] = useState('');
   const [armedPowerUp, setArmedPowerUp] = useState<PowerUpType | null>(null);
   const [localDiscIdx, setLocalDiscIdx] = useState(0);
   const [localDiscLocked, setLocalDiscLocked] = useState<Record<string, string>>({});
   const [aiInsight, setAiInsight] = useState<PlayerAIInsight | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [cardUploadLoading, setCardUploadLoading] = useState(false);
+  const [sharedCardUrl, setSharedCardUrl] = useState<string | null>(null);
+  const [sharedCardCopied, setSharedCardCopied] = useState(false);
+  const [cardUploadError, setCardUploadError] = useState<string | null>(null);
 
   const questionAppearRef = useRef<number>(Date.now());
   const prevSubStateRef = useRef<string>('');
@@ -94,6 +107,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   // Reset optimistic state when question changes
   useEffect(() => {
     setOptimisticOptionId(null);
+    setTextInput('');
     setArmedPowerUp(null);
     questionAppearRef.current = Date.now();
   }, [currentQuestion?.id, snapshot?.phase]);
@@ -130,6 +144,20 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     triggerHaptic(24);
     playTapSound();
     sendAnswer(currentQuestion.id, optionId, elapsed, armedPowerUp);
+  };
+
+  const handleSubmitTextAnswer = (value: string) => {
+    const trimmed = value.trim().slice(0, 120);
+    if (!trimmed || !currentQuestion || !snapshot || snapshot.subState !== 'ACTIVE' || snapshot.isPaused) {
+      return;
+    }
+    if (optimisticOptionId || playerState?.hasAnsweredCurrent) return;
+
+    const elapsed = Math.max(250, Date.now() - questionAppearRef.current);
+    setOptimisticOptionId(trimmed);
+    triggerHaptic(24);
+    playTapSound();
+    sendAnswer(currentQuestion.id, trimmed, elapsed, armedPowerUp);
   };
 
   const handleSelectDiscOption = (questionId: string, optionId: string) => {
@@ -169,6 +197,42 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
       setAiError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI');
     } finally {
       setAiLoading(false);
+    }
+  };
+
+  const handleShareCardToR2 = async () => {
+    if (!playerState || !snapshot) return;
+    setCardUploadLoading(true);
+    setCardUploadError(null);
+    setSharedCardCopied(false);
+    try {
+      const dataUrl = exportDiscCardDataUrl(playerState, snapshot.roomName);
+      if (!dataUrl) {
+        throw new Error('ไม่สามารถสร้างรูปการ์ดได้');
+      }
+      const res = await fetch('/api/media/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dataUrl,
+          filename: `disc-card-${playerState.nickname.replace(/\s+/g, '-')}.png`,
+          folder: 'cards',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || 'อัปโหลดการ์ดไม่สำเร็จ');
+      }
+      const fullUrl = `${window.location.origin}${data.url}`;
+      setSharedCardUrl(fullUrl);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(fullUrl).catch(() => {});
+        setSharedCardCopied(true);
+      }
+    } catch (err) {
+      setCardUploadError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการแชร์การ์ด');
+    } finally {
+      setCardUploadLoading(false);
     }
   };
 
@@ -381,10 +445,23 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               <div className="flex-1 flex flex-col justify-center">
                 <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 text-center">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Playing Style เบื้องต้นของคุณ
+                    Playing Style เบื้องต้นจากแบบทดสอบ
+                  </div>
+                  <div
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
+                    style={{
+                      backgroundColor: `${playerState.profile.color}20`,
+                      color: playerState.profile.color,
+                      border: `1px solid ${playerState.profile.color}55`,
+                    }}
+                  >
+                    <span>{playerState.profile.animalEmoji}</span>
+                    <span>
+                      ทิศ{playerState.profile.animalThai} · {playerState.profile.focusAxis}
+                    </span>
                   </div>
                   <h2
-                    className="mt-1 font-display text-2xl font-extrabold"
+                    className="mt-2 font-display text-2xl font-extrabold"
                     style={{ color: playerState.profile.color }}
                   >
                     {playerState.profile.discTitle}
@@ -394,9 +471,9 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                   </p>
                   <div className="my-2">
                     <DiscRadarChart
-                      scores={playerState.profile.radar}
+                      scores={playerState.profile.selfTestRadar ?? playerState.profile.radar}
                       accentColor={playerState.profile.color}
-                      size={210}
+                      size={215}
                       lightSurface={!isDark}
                     />
                   </div>
@@ -404,7 +481,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     “{playerState.profile.tagline}”
                   </p>
                   <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-                    ระบบจะวิเคราะห์พฤติกรรมจริงของคุณต่อในเกม 1–4 เพื่อสรุปผลฉบับสมบูรณ์ท้ายงาน
+                    ต่อไประบบจะจับสัญญาณสัญชาตญาณจริงของคุณในเกม 1–4 เพื่อเทียบกับผล Self-Test!
                   </p>
                 </div>
               </div>
@@ -417,6 +494,30 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
           snapshot.phase !== 'DISC_TEST' &&
           snapshot.phase !== 'CELEBRATE_REVEAL' && (
             <div className="flex-1 flex flex-col justify-between">
+              {/* Live Instinct Pulse mini-badge (non-intrusive telemetry signal) */}
+              <div className="mb-2 flex items-center justify-center">
+                <div
+                  className="inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold backdrop-blur-sm"
+                  style={{
+                    backgroundColor: `${playerState.profile.color}14`,
+                    borderColor: `${playerState.profile.color}44`,
+                    color: isDark ? '#F8FAFC' : '#0F172A',
+                  }}
+                >
+                  <Zap className="h-3.5 w-3.5 shrink-0" style={{ color: playerState.profile.color }} />
+                  <span className="truncate">
+                    {playerState.profile.instinctPulseText ||
+                      `สัญชาตญาณ${playerState.profile.instinctAnimalThai ?? playerState.profile.animalThai}กำลังมา`}
+                  </span>
+                  <span className="text-slate-400" aria-hidden="true">·</span>
+                  <span className="font-mono-num shrink-0" style={{ color: playerState.profile.color }}>
+                    {playerState.telemetry.avgReactionMs > 0
+                      ? `${(playerState.telemetry.avgReactionMs / 1000).toFixed(1)}s avg`
+                      : `${playerState.profile.focusAxis}`}
+                  </span>
+                </div>
+              </div>
+
               {/* Phase intro or intermission */}
               {(snapshot.subState === 'INTRO' || snapshot.subState === 'LEADERBOARD') && (
                 <div className="flex-1 flex flex-col items-center justify-center text-center">
@@ -513,8 +614,11 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                       )}
                     </div>
 
-                    {/* Challenge visual clues on phone as well */}
-                    {snapshot.phase === 'CHALLENGE_MODE' && (
+                    {/* Visual clues on phone (Challenge Mode + Crazy Choice image/video questions) */}
+                    {(snapshot.phase === 'CHALLENGE_MODE' ||
+                      Boolean(currentQuestion.visualSceneId) ||
+                      Boolean(currentQuestion.imageUrl) ||
+                      Boolean(currentQuestion.videoUrl)) && (
                       <div className="mt-3">
                         <ChallengeVisuals question={currentQuestion} subState="ACTIVE" compact />
                       </div>
@@ -573,7 +677,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                       </div>
                     )}
 
-                    {/* Optimistic confirmation or Active buttons */}
+                    {/* Optimistic confirmation or Active controls (Choice vs Word Cloud / Text) */}
                     {hasAnswered ? (
                       <div className="rounded-2xl border border-[#06D6A0]/40 bg-[#06D6A0]/10 p-5 text-center">
                         <CheckCircle2 className="mx-auto h-9 w-9 text-[#06D6A0]" />
@@ -585,6 +689,83 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                           {snapshot.questionStats.totalResponses}/{snapshot.playerCount} คน)
                         </p>
                       </div>
+                    ) : currentQuestion.inputMode === 'word_cloud' ||
+                      currentQuestion.inputMode === 'text' ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          handleSubmitTextAnswer(textInput);
+                        }}
+                        className="space-y-3 rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#1E293B] p-4"
+                      >
+                        {currentQuestion.inputMode === 'word_cloud' && (
+                          <div>
+                            <div className="mb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                              {currentQuestion.options.length > 0
+                                ? 'แตะเลือกคำแนะนำไว หรือพิมพ์คำของคุณเอง (1-3 คำ):'
+                                : 'แตะเลือกอิโมจิไว หรือพิมพ์เพิ่มเอง:'}
+                            </div>
+                            {currentQuestion.options.length > 0 ? (
+                              <div className="flex flex-wrap gap-2">
+                                {currentQuestion.options.map((opt) => (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    disabled={snapshot.isPaused}
+                                    onClick={() => setTextInput(opt.label)}
+                                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold active:scale-95 transition-transform cursor-pointer ${
+                                      textInput.trim() === opt.label
+                                        ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF]'
+                                        : 'border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] text-slate-700 dark:text-slate-200'
+                                    }`}
+                                  >
+                                    {opt.emoji && <span>{opt.emoji}</span>}
+                                    <span>{opt.label}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                {['🔥', '⚡', '😎', '🥳', '🚀', '☕', '💪', '✨'].map((emo) => (
+                                  <button
+                                    key={emo}
+                                    type="button"
+                                    disabled={snapshot.isPaused}
+                                    onClick={() => setTextInput((prev) => `${prev}${emo}`.slice(0, 30))}
+                                    className="h-11 w-11 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] text-xl active:scale-95 transition-transform cursor-pointer"
+                                  >
+                                    {emo}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <input
+                          type="text"
+                          value={textInput}
+                          maxLength={120}
+                          disabled={snapshot.isPaused}
+                          onChange={(e) => setTextInput(e.target.value)}
+                          placeholder={
+                            currentQuestion.inputMode === 'word_cloud'
+                              ? currentQuestion.options.length > 0
+                                ? 'พิมพ์คำตอบ 1-3 คำ หรือแตะตัวเลือกด้านบน'
+                                : 'เช่น 🔥🚀😎 หรือคำสั้นๆ 1-3 คำ'
+                              : 'พิมพ์คำตอบของคุณสั้นๆ...'
+                          }
+                          className="w-full min-h-[50px] rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] px-4 text-base text-slate-900 dark:text-white focus:border-[#00E5FF] focus:outline-none"
+                        />
+
+                        <button
+                          type="submit"
+                          disabled={snapshot.isPaused || !textInput.trim()}
+                          className="min-h-[50px] w-full rounded-xl bg-[#00E5FF] px-4 py-3 font-display text-base font-extrabold text-[#090D16] active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-45"
+                        >
+                          ส่งขึ้นจอใหญ่!
+                        </button>
+                      </form>
                     ) : (
                       <div className="grid grid-cols-1 gap-2.5">
                         {currentQuestion.options.map((opt, idx) => (
@@ -601,6 +782,13 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                             >
                               {opt.emoji ?? OPTION_KEYS[idx]}
                             </span>
+                            {opt.imageUrl && (
+                              <img
+                                src={opt.imageUrl}
+                                alt={opt.label}
+                                className="h-12 w-16 shrink-0 rounded-lg bg-white p-1 object-contain"
+                              />
+                            )}
                             <span className="text-sm sm:text-base font-semibold leading-snug">
                               {opt.label}
                             </span>
@@ -674,6 +862,23 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                 <span>จบการแข่งขัน · อันดับ #{playerState.rank} จาก {snapshot.playerCount} คน</span>
               </div>
 
+              {/* Animal Totem + Focus Axis Badge */}
+              <div className="mt-3 flex justify-center">
+                <div
+                  className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold"
+                  style={{
+                    backgroundColor: `${playerState.profile.color}20`,
+                    color: playerState.profile.color,
+                    border: `1.5px solid ${playerState.profile.color}66`,
+                  }}
+                >
+                  <span className="text-base">{playerState.profile.animalEmoji}</span>
+                  <span>
+                    ผู้นำทิศ{playerState.profile.animalThai} · {playerState.profile.focusAxis}
+                  </span>
+                </div>
+              </div>
+
               <h1
                 className="mt-2 font-display text-2xl font-extrabold"
                 style={{ color: playerState.profile.color }}
@@ -681,14 +886,22 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                 {playerState.profile.discTitle}
               </h1>
               <div className="text-sm font-bold">
-                {playerState.profile.archetypeName} ({playerState.profile.archetypeThai})
+                {playerState.profile.archetypeName} ({playerState.profile.archetypeThai}) · รอง{' '}
+                {playerState.profile.secondaryStyle}
               </div>
 
+              {/* Dual-layer Radar: Self-Test vs In-Game Instinct */}
               <div className="my-2">
                 <DiscRadarChart
-                  scores={playerState.profile.radar}
+                  scores={playerState.profile.selfTestRadar ?? playerState.profile.radar}
+                  comparisonScores={
+                    playerState.profile.telemetryRadar ?? playerState.telemetry.telemetryDisc
+                  }
+                  primaryLabel="Self-Test"
+                  comparisonLabel="In-Game Instinct"
                   accentColor={playerState.profile.color}
-                  size={225}
+                  comparisonColor="#00E5FF"
+                  size={235}
                   lightSurface={!isDark}
                 />
               </div>
@@ -697,40 +910,116 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                 “{playerState.profile.tagline}”
               </p>
 
-              {/* Behavioral Telemetry Summary */}
-              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-200 dark:border-white/10 pt-4 text-center">
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">ความเร็วเฉลี่ย</div>
-                  <div className="font-mono-num text-sm font-bold">
+              {/* Self-Test vs In-Game Instinct Insight */}
+              {playerState.profile.hybridDeltaSummary && (
+                <div className="mt-4 rounded-xl border border-[#00E5FF]/30 bg-[#00E5FF]/10 p-3.5 text-left">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#00E5FF]">
+                    <Activity className="h-3.5 w-3.5" />
+                    <span>Self-Test vs In-Game Instinct</span>
+                  </div>
+                  <p className="mt-1 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 leading-relaxed">
+                    {playerState.profile.hybridDeltaSummary}
+                  </p>
+                </div>
+              )}
+
+              {/* Behavioral Telemetry Breakdown */}
+              <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-200 dark:border-white/10 pt-4 text-left">
+                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">ความเร็วตัดสินใจ</div>
+                  <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#00E5FF]">
                     {playerState.telemetry.avgReactionMs > 0
-                      ? `${(playerState.telemetry.avgReactionMs / 1000).toFixed(2)}s`
+                      ? `${(playerState.telemetry.avgReactionMs / 1000).toFixed(2)}s avg`
                       : '—'}
                   </div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">ความแม่นยำ</div>
-                  <div className="font-mono-num text-sm font-bold">
-                    {Math.round(playerState.telemetry.accuracyRate * 100)}%
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    ไว {playerState.telemetry.fastDecisions} · รอบคอบ {playerState.telemetry.carefulDecisions}
                   </div>
                 </div>
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">สไตล์รอง</div>
-                  <div className="font-mono-num text-sm font-bold">
-                    {playerState.profile.secondaryStyle}
+
+                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">ความแม่นยำ</div>
+                  <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#06D6A0]">
+                    {Math.round(playerState.telemetry.accuracyRate * 100)}%
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    เปลี่ยนคำตอบ {playerState.telemetry.answerSwitches ?? 0} ครั้ง
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">กล้าเสี่ยง vs ป้องกัน</div>
+                  <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#FF4D6D]">
+                    Risk {Math.round(playerState.telemetry.riskAppetite ?? 0)}%
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Risk {playerState.telemetry.riskCount ?? 0} · Shield {playerState.telemetry.shieldCount ?? 0} · Steal {playerState.telemetry.stealCount ?? 0}
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">จุดยืนการเลือก</div>
+                  <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#FFB703]">
+                    {playerState.telemetry.independentChoices} อิสระ
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    ตรงกับเสียงส่วนใหญ่ {playerState.telemetry.majorityMatches} ครั้ง
                   </div>
                 </div>
               </div>
 
               {/* Action buttons */}
               <div className="mt-5 grid grid-cols-1 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => downloadShareableDiscCard(playerState, snapshot.roomName)}
-                  className="min-h-[48px] w-full rounded-xl bg-[#00E5FF] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer"
-                >
-                  <Download className="h-4 w-4" />
-                  ดาวน์โหลดการ์ดตัวตน DISC (PNG)
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => downloadShareableDiscCard(playerState, snapshot.roomName)}
+                    className="min-h-[48px] w-full rounded-xl bg-[#00E5FF] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer"
+                  >
+                    <Download className="h-4 w-4 shrink-0" />
+                    <span>ดาวน์โหลดการ์ด (PNG)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={cardUploadLoading}
+                    onClick={handleShareCardToR2}
+                    className="min-h-[48px] w-full rounded-xl border border-[#00E5FF]/40 bg-[#00E5FF]/10 px-4 py-3 text-sm font-bold text-[#00E5FF] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-60"
+                  >
+                    {sharedCardCopied ? (
+                      <Check className="h-4 w-4 shrink-0 text-[#06D6A0]" />
+                    ) : (
+                      <Link2 className="h-4 w-4 shrink-0" />
+                    )}
+                    <span>
+                      {cardUploadLoading
+                        ? 'กำลังอัปโหลด...'
+                        : sharedCardCopied
+                        ? 'คัดลอกลิงก์แล้ว!'
+                        : 'แชร์ลิงก์การ์ด (R2)'}
+                    </span>
+                  </button>
+                </div>
+
+                {sharedCardUrl && (
+                  <div className="rounded-xl border border-[#06D6A0]/30 bg-[#06D6A0]/10 px-3 py-2 text-left text-xs">
+                    <div className="font-semibold text-[#06D6A0]">
+                      ลิงก์การ์ดตัวตนพร้อมแชร์:
+                    </div>
+                    <a
+                      href={sharedCardUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-0.5 block truncate font-mono-num text-slate-700 dark:text-slate-200 underline"
+                    >
+                      {sharedCardUrl}
+                    </a>
+                  </div>
+                )}
+
+                {cardUploadError && (
+                  <p className="text-xs text-[#FF4D6D]">{cardUploadError}</p>
+                )}
 
                 <button
                   type="button"
@@ -748,17 +1037,48 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               )}
             </div>
 
-            {/* Strengths & Team Tip */}
+            {/* Strengths & Limitations */}
+            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 space-y-4">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-bold">
+                  <Shield className="h-4 w-4 text-[#06D6A0]" />
+                  <span>จุดแข็งของทิศ{playerState.profile.animalThai}</span>
+                </div>
+                <ul className="mt-2 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
+                  {playerState.profile.strengths.map((s, idx) => (
+                    <li key={idx}>{s}</li>
+                  ))}
+                </ul>
+              </div>
+
+              {playerState.profile.limitations?.length > 0 && (
+                <div className="border-t border-slate-200 dark:border-white/10 pt-3">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#FFB703]">
+                    <AlertTriangle className="h-4 w-4" />
+                    <span>จุดที่ต้องระวัง</span>
+                  </div>
+                  <ul className="mt-2 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
+                    {playerState.profile.limitations.map((lim, idx) => (
+                      <li key={idx}>{lim}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            {/* Communication Guide ("วิธีสื่อสารกับฉัน") */}
             <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 space-y-3">
               <div className="flex items-center gap-2 text-sm font-bold">
-                <Shield className="h-4 w-4 text-[#06D6A0]" />
-                <span>จุดแข็งของคุณในทีม</span>
+                <MessageCircle className="h-4 w-4 text-[#00E5FF]" />
+                <span>วิธีสื่อสารกับฉัน ({playerState.profile.focusAxis})</span>
               </div>
-              <ul className="space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
-                {playerState.profile.strengths.map((s, idx) => (
-                  <li key={idx}>{s}</li>
-                ))}
-              </ul>
+              {playerState.profile.communicationGuide?.length > 0 && (
+                <ul className="space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
+                  {playerState.profile.communicationGuide.map((tip, idx) => (
+                    <li key={idx}>{tip}</li>
+                  ))}
+                </ul>
+              )}
               <div className="border-t border-slate-200 dark:border-white/10 pt-3 text-xs text-slate-600 dark:text-slate-300">
                 <strong className="text-slate-900 dark:text-white">เคล็ดลับทำงานกับทีม: </strong>
                 {playerState.profile.teamTip}

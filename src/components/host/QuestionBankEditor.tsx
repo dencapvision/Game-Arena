@@ -1,8 +1,40 @@
 import React, { useRef, useState } from 'react';
-import { Download, Plus, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
-import type { ArenaPhase, ArenaQuestion, DiscDimension } from '../../shared/types';
+import { Download, ImagePlus, Plus, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
+import {
+  PHASE_META,
+  type ArenaPhase,
+  type ArenaQuestion,
+  type DiscDimension,
+  type VisualSceneId,
+} from '../../shared/types';
 
 type EditablePhase = Exclude<ArenaPhase, 'LOBBY' | 'CELEBRATE_REVEAL'>;
+
+const VISUAL_SCENE_OPTIONS: Array<{ value: VisualSceneId; label: string }> = [
+  { value: 'company_logo', label: 'โลโก้บริษัท (company_logo)' },
+  { value: 'fruit_pineapple', label: 'ผลไม้/สับปะรด (fruit_pineapple)' },
+  { value: 'wrench_tool', label: 'อุปกรณ์/ประแจ (wrench_tool)' },
+  { value: 'motorcycles_5', label: 'มอเตอร์ไซค์ 5 คัน (motorcycles_5)' },
+  { value: 'nokia_snake', label: 'เกมงู Nokia (nokia_snake)' },
+  { value: 'hi5_profile', label: 'โปรไฟล์ Hi5 (hi5_profile)' },
+  { value: 'memory_retro_6', label: 'ความจำของยุคเก่า 6 ชิ้น (memory_retro_6)' },
+  { value: 'memory_items_12', label: 'ความจำสิ่งของ 12 ชิ้น (memory_items_12)' },
+  { value: 'whats_wrong_2', label: 'จับผิดภาพหาย 2 อย่าง (whats_wrong_2)' },
+  { value: 'wooden_shelf_jars', label: 'ชั้นไม้โหลแก้ว (wooden_shelf_jars)' },
+  { value: 'office_anomaly', label: 'จับผิดออฟฟิศ (office_anomaly)' },
+  { value: 'meeting_puzzle', label: 'ห้องประชุม (meeting_puzzle)' },
+  { value: 'rocket_sequence', label: 'ลำดับจรวด (rocket_sequence)' },
+];
+
+const DISC_WEIGHT_META: Record<
+  DiscDimension,
+  { label: string; color: string }
+> = {
+  D: { label: '🐂 D · กระทิง (What)', color: '#FF4D6D' },
+  I: { label: '🦅 I · อินทรี (Who)', color: '#FFB703' },
+  S: { label: '🐭 S · หนู (How)', color: '#38BDF8' },
+  C: { label: '🐻 C · หมี (Why)', color: '#9B5DE5' },
+};
 
 const PHASE_TABS: Array<{ id: EditablePhase; label: string }> = [
   { id: 'WARMUP', label: 'Warm-up' },
@@ -27,6 +59,7 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
   const [activePhase, setActivePhase] = useState<EditablePhase>('SPEED_BATTLE');
   const [draft, setDraft] = useState<ArenaQuestion[]>(questions);
   const [saving, setSaving] = useState(false);
+  const [uploadingQId, setUploadingQId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -35,6 +68,48 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
   const updateQuestion = (id: string, patch: Partial<ArenaQuestion>) => {
     setDraft((prev) => prev.map((q) => (q.id === id ? { ...q, ...patch } : q)));
     setStatusMsg(null);
+  };
+
+  const handleUploadQuestionImage = (qId: string, file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setStatusMsg('กรุณาเลือกไฟล์รูปภาพเท่านั้น (PNG, JPG, WebP, SVG)');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setStatusMsg('ไฟล์รูปภาพต้องมีขนาดไม่เกิน 5MB');
+      return;
+    }
+    setUploadingQId(qId);
+    setStatusMsg(null);
+    const reader = new FileReader();
+    reader.onerror = () => {
+      setUploadingQId(null);
+      setStatusMsg('ไม่สามารถอ่านไฟล์รูปภาพได้');
+    };
+    reader.onload = async () => {
+      try {
+        const res = await fetch('/api/media/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dataUrl: String(reader.result),
+            filename: file.name,
+            folder: 'media',
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.url) {
+          throw new Error(data.error || 'อัปโหลดรูปภาพไม่สำเร็จ');
+        }
+        updateQuestion(qId, { imageUrl: data.url as string });
+        setStatusMsg('อัปโหลดรูปภาพขึ้น R2 สำเร็จ — กดปุ่ม "บันทึกชุดคำถาม" เพื่ออัปเดตห้องสด');
+      } catch (err) {
+        setStatusMsg(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ');
+      } finally {
+        setUploadingQId(null);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const updateOption = (
@@ -247,16 +322,35 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
 
       {/* Question Cards List */}
       <div className="space-y-4">
-        {phaseQuestions.map((q, qIdx) => (
+        {phaseQuestions.map((q, qIdx) => {
+          const qPhaseMeta = PHASE_META[q.phase];
+          const hasDiscSignal =
+            Boolean(q.discContext) || q.options.some((o) => Boolean(o.discWeight));
+          return (
           <div
             key={q.id}
             className="rounded-2xl border border-white/10 bg-[#121A2B] p-5 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-mono-num text-sm font-bold text-[#00E5FF]">
                   #{qIdx + 1}
                 </span>
+                <span
+                  className="rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                  style={{
+                    borderColor: `${qPhaseMeta.accent}55`,
+                    backgroundColor: `${qPhaseMeta.accent}1A`,
+                    color: qPhaseMeta.accent,
+                  }}
+                >
+                  {qPhaseMeta.step} · {qPhaseMeta.label}
+                </span>
+                {hasDiscSignal && (
+                  <span className="rounded-md border border-[#9B5DE5]/40 bg-[#9B5DE5]/15 px-2 py-0.5 text-[10px] font-bold text-[#D8B4FE]">
+                    Hybrid DISC
+                  </span>
+                )}
                 <input
                   type="text"
                   value={q.category}
@@ -326,9 +420,119 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  รูปแบบการตอบ (Input Mode)
+                </label>
+                <select
+                  value={q.inputMode ?? 'choice'}
+                  onChange={(e) =>
+                    updateQuestion(q.id, {
+                      inputMode: e.target.value as 'choice' | 'word_cloud' | 'text',
+                    })
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#090D16] px-3 py-1.5 text-xs text-slate-200 focus:border-[#00E5FF] focus:outline-none"
+                >
+                  <option value="choice">ตัวเลือก (Choice)</option>
+                  <option value="word_cloud">Word Cloud (พิมพ์คำสั้นขึ้นจอ)</option>
+                  <option value="text">ข้อความอิสระ (Free Text)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  ภาพประกอบสำเร็จรูป (Visual Scene)
+                </label>
+                <select
+                  value={q.visualSceneId ?? ''}
+                  onChange={(e) =>
+                    updateQuestion(q.id, {
+                      visualSceneId: (e.target.value || undefined) as VisualSceneId | undefined,
+                    })
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#090D16] px-3 py-1.5 text-xs text-slate-200 focus:border-[#00E5FF] focus:outline-none"
+                >
+                  <option value="">— ไม่มีภาพสำเร็จรูป —</option>
+                  {VISUAL_SCENE_OPTIONS.map((sc) => (
+                    <option key={sc.value} value={sc.value}>
+                      {sc.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  ลิงก์รูปภาพกำหนดเอง (Image URL — เช่น โลโก้บริษัทจริง)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={q.imageUrl ?? ''}
+                    onChange={(e) =>
+                      updateQuestion(q.id, { imageUrl: e.target.value.trim() || undefined })
+                    }
+                    placeholder="https://.../logo.png หรือ /game-media/..."
+                    className="flex-1 min-w-0 rounded-xl border border-white/10 bg-[#090D16] px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:border-[#00E5FF] focus:outline-none"
+                  />
+                  <label
+                    className={`inline-flex items-center gap-1.5 rounded-xl border border-[#00E5FF]/40 bg-[#00E5FF]/10 px-3 py-1.5 text-[11px] font-bold text-[#00E5FF] hover:bg-[#00E5FF]/20 whitespace-nowrap shrink-0 cursor-pointer ${
+                      uploadingQId === q.id ? 'opacity-60 pointer-events-none' : ''
+                    }`}
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    {uploadingQId === q.id ? 'กำลังอัปโหลด...' : 'Upload Image (R2)'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingQId === q.id}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleUploadQuestionImage(q.id, file);
+                        e.target.value = '';
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  ลิงก์วิดีโอ / เสียง (Video URL — เช่น ทายชื่อเพลง MP4)
+                </label>
+                <input
+                  type="text"
+                  value={q.videoUrl ?? ''}
+                  onChange={(e) =>
+                    updateQuestion(q.id, { videoUrl: e.target.value.trim() || undefined })
+                  }
+                  placeholder="/game-media/guess-song.mp4 หรือ https://..."
+                  className="w-full rounded-xl border border-white/10 bg-[#090D16] px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:border-[#00E5FF] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] text-slate-400 mb-1">
+                บริบทสัญญาณ Hybrid DISC (ไม่บังคับ — แสดงให้วิทยากรเห็นว่าข้อนี้วัดพฤติกรรมใด)
+              </label>
+              <input
+                type="text"
+                value={q.discContext ?? ''}
+                onChange={(e) =>
+                  updateQuestion(q.id, { discContext: e.target.value || undefined })
+                }
+                placeholder="เช่น การตัดสินใจภายใต้แรงกดดัน หรือ กล้าเสี่ยง vs รักษาความมั่นคง"
+                className="w-full rounded-xl border border-white/10 bg-[#090D16] px-3.5 py-1.5 text-xs text-slate-300 placeholder:text-slate-600 focus:border-[#9B5DE5] focus:outline-none"
+              />
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {q.options.map((opt) => {
                 const isCorrect = q.correctOptionId === opt.id;
+                const weightMeta = opt.discWeight ? DISC_WEIGHT_META[opt.discWeight] : null;
                 return (
                   <div
                     key={opt.id}
@@ -353,30 +557,36 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
                       type="text"
                       value={opt.label}
                       onChange={(e) => updateOption(q.id, opt.id, { label: e.target.value })}
-                      className="flex-1 bg-transparent text-sm text-white focus:outline-none"
+                      className="flex-1 min-w-0 bg-transparent text-sm text-white focus:outline-none"
                     />
-                    {activePhase === 'DISC_TEST' && (
-                      <select
-                        value={opt.discWeight ?? 'D'}
-                        onChange={(e) =>
-                          updateOption(q.id, opt.id, {
-                            discWeight: e.target.value as DiscDimension,
-                          })
-                        }
-                        className="rounded-md border border-white/15 bg-[#121A2B] px-2 py-1 text-xs font-bold text-[#00E5FF]"
-                      >
-                        <option value="D">D</option>
-                        <option value="I">I</option>
-                        <option value="S">S</option>
-                        <option value="C">C</option>
-                      </select>
-                    )}
+                    <select
+                      value={opt.discWeight ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        updateOption(q.id, opt.id, {
+                          discWeight: val ? (val as DiscDimension) : undefined,
+                        });
+                      }}
+                      aria-label={`น้ำหนัก DISC ของตัวเลือก ${opt.label}`}
+                      className="rounded-md border bg-[#121A2B] px-2 py-1 text-[11px] font-bold shrink-0 focus:outline-none"
+                      style={{
+                        borderColor: weightMeta ? `${weightMeta.color}66` : 'rgba(255,255,255,0.15)',
+                        color: weightMeta ? weightMeta.color : '#94a3b8',
+                      }}
+                    >
+                      <option value="">— DISC</option>
+                      <option value="D">{DISC_WEIGHT_META.D.label}</option>
+                      <option value="I">{DISC_WEIGHT_META.I.label}</option>
+                      <option value="S">{DISC_WEIGHT_META.S.label}</option>
+                      <option value="C">{DISC_WEIGHT_META.C.label}</option>
+                    </select>
                   </div>
                 );
               })}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

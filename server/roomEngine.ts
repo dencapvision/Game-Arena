@@ -1,7 +1,8 @@
-import { WebSocket } from 'ws';
 import { createDefaultQuestionBank } from '../src/shared/defaultContent.ts';
 import {
   computeHybridProfile,
+  computeRoomDiscPulse,
+  computeTelemetryDisc,
   createInitialTelemetry,
 } from '../src/shared/personalityEngine.ts';
 import {
@@ -22,8 +23,15 @@ import {
   type TeamStanding,
 } from '../src/shared/types.ts';
 
+export interface SocketLike {
+  readonly readyState: number;
+  send(data: string): void;
+}
+
+const WS_READY_STATE_OPEN = 1;
+
 interface ClientSocketMeta {
-  ws: WebSocket;
+  ws: SocketLike;
   role: 'player' | 'stage' | 'host';
   roomId: string;
   playerId?: string;
@@ -31,6 +39,7 @@ interface ClientSocketMeta {
 
 interface RoundAnswerRecord {
   optionId: string;
+  text?: string;
   reactionMs: number;
   powerUp: PowerUpType | null;
 }
@@ -62,7 +71,7 @@ interface ActiveRoom {
   sockets: Set<ClientSocketMeta>;
   dirty: boolean;
   dirtyPlayers: Set<string>;
-  botTimers: NodeJS.Timeout[];
+  botTimers: ReturnType<typeof setTimeout>[];
   lastTickMs: number;
 }
 
@@ -90,28 +99,47 @@ function generateRoomPin(existing: Set<string>): string {
 
 export class ArenaRoomManager {
   private rooms = new Map<string, ActiveRoom>();
-  private socketIndex = new Map<WebSocket, ClientSocketMeta>();
-  private broadcastInterval: NodeJS.Timeout;
-  private timerInterval: NodeJS.Timeout;
+  private socketIndex = new Map<SocketLike, ClientSocketMeta>();
+  private broadcastInterval: ReturnType<typeof setInterval> | null = null;
+  private timerInterval: ReturnType<typeof setInterval> | null = null;
 
-  constructor() {
-    // Pre-create a ready-to-play flagship workshop room so users can test immediately
-    this.createRoom('Electric Arena Workshop', '888888');
+  constructor(options?: { autoStartTimers?: boolean; defaultRoomPin?: string | null }) {
+    const defaultPin =
+      options?.defaultRoomPin === undefined ? '888888' : options.defaultRoomPin;
+    if (defaultPin) {
+      // Pre-create a ready-to-play flagship workshop room so users can test immediately
+      this.createRoom('Electric Arena Workshop', defaultPin);
+    }
 
-    // 150ms Throttled Batch Broadcast Loop (Guardrail for 500 concurrent players)
-    this.broadcastInterval = setInterval(() => {
-      this.flushDirtyRooms();
-    }, 150);
+    if (options?.autoStartTimers !== false) {
+      this.startTimers();
+    }
+  }
 
-    // 1-second authoritative game countdown clock
-    this.timerInterval = setInterval(() => {
-      this.tickRoomTimers();
-    }, 1000);
+  public startTimers(): void {
+    if (!this.broadcastInterval) {
+      // 150ms Throttled Batch Broadcast Loop (Guardrail for 500 concurrent players)
+      this.broadcastInterval = setInterval(() => {
+        this.flushDirtyRooms();
+      }, 150);
+    }
+    if (!this.timerInterval) {
+      // 1-second authoritative game countdown clock
+      this.timerInterval = setInterval(() => {
+        this.tickRoomTimers();
+      }, 1000);
+    }
   }
 
   public dispose(): void {
-    clearInterval(this.broadcastInterval);
-    clearInterval(this.timerInterval);
+    if (this.broadcastInterval) {
+      clearInterval(this.broadcastInterval);
+      this.broadcastInterval = null;
+    }
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
     for (const room of this.rooms.values()) {
       this.clearBotTimers(room);
     }
@@ -219,7 +247,7 @@ export class ArenaRoomManager {
   }
 
   public attachSocket(
-    ws: WebSocket,
+    ws: SocketLike,
     payload: {
       roomId: string;
       role: 'player' | 'stage' | 'host';
@@ -304,7 +332,7 @@ export class ArenaRoomManager {
     }
   }
 
-  public detachSocket(ws: WebSocket): void {
+  public detachSocket(ws: SocketLike): void {
     const meta = this.socketIndex.get(ws);
     if (!meta) return;
     this.socketIndex.delete(ws);
@@ -325,7 +353,7 @@ export class ArenaRoomManager {
     }
   }
 
-  public handleSocketMessage(ws: WebSocket, raw: string): void {
+  public handleSocketMessage(ws: SocketLike, raw: string): void {
     let msg: Record<string, unknown>;
     try {
       msg = JSON.parse(raw);
@@ -357,16 +385,39 @@ export class ArenaRoomManager {
     const room = this.rooms.get(meta.roomId);
     if (!room) return;
 
-    // Player answer submission (compact JSON keys: q=questionId, v=optionId, ms=reactionMs, pu=powerUp)
+    // Player answer submission (compact JSON keys: q=questionId, v=optionId, ms=reactionMs, pu=powerUp, sw=answerSwitches, text=freeText)
     if (type === 'A' && meta.role === 'player' && meta.playerId) {
+      const switches =
+        typeof msg.sw === 'number' && Number.isFinite(msg.sw)
+          ? Math.max(0, Math.min(10, Math.floor(msg.sw)))
+          : 0;
+      const text =
+        typeof msg.text === 'string' ? msg.text.trim().slice(0, 120) : undefined;
       this.handlePlayerAnswer(
         room,
         meta.playerId,
         String(msg.q ?? ''),
         String(msg.v ?? ''),
         Number(msg.ms ?? 3000),
-        typeof msg.pu === 'string' ? (msg.pu as PowerUpType) : null
+        typeof msg.pu === 'string' ? (msg.pu as PowerUpType) : null,
+        switches,
+        text
       );
+      return;
+    }
+
+    // Live answer-switch / hesitation telemetry signal before lock-in
+    if (type === 'SW' && meta.role === 'player' && meta.playerId) {
+      if (room.subState === 'ACTIVE' && !room.isPaused && !room.roundAnswers.has(meta.playerId)) {
+        const player = room.players.get(meta.playerId);
+        if (player) {
+          player.telemetry.answerSwitches += 1;
+          player.telemetry.telemetryDisc = computeTelemetryDisc(player.telemetry).normalized;
+          player.profile = computeHybridProfile(player.discTestScores, player.telemetry);
+          room.dirtyPlayers.add(player.id);
+          room.dirty = true;
+        }
+      }
       return;
     }
 
@@ -736,7 +787,9 @@ export class ArenaRoomManager {
     questionId: string,
     optionId: string,
     clientReactionMs: number,
-    powerUp: PowerUpType | null
+    powerUp: PowerUpType | null,
+    answerSwitches = 0,
+    textAnswer?: string
   ): void {
     if (room.subState !== 'ACTIVE' || room.isPaused) return;
     const q = this.getCurrentQuestion(room);
@@ -745,7 +798,14 @@ export class ArenaRoomManager {
 
     const player = room.players.get(playerId);
     if (!player) return;
-    if (!q.options.some((o) => o.id === optionId)) return;
+
+    const isTextMode = q.inputMode === 'word_cloud' || q.inputMode === 'text';
+    const cleanText = (textAnswer ?? optionId).trim().slice(0, 120);
+    if (isTextMode) {
+      if (!cleanText) return;
+    } else if (!q.options.some((o) => o.id === optionId)) {
+      return;
+    }
 
     const serverElapsed = Math.max(250, Date.now() - room.questionStartedAt);
     const reactionMs = Math.min(
@@ -761,11 +821,32 @@ export class ArenaRoomManager {
       if (powerUp === 'shield') {
         room.teamShields[player.teamId] = true;
         player.telemetry.collaborativePowerUps += 1;
+        player.telemetry.shieldCount += 1;
       } else if (powerUp === 'double') {
         player.telemetry.collaborativePowerUps += 1;
-      } else {
+        player.telemetry.doubleCount += 1;
+      } else if (powerUp === 'steal') {
         player.telemetry.competitivePowerUps += 1;
+        player.telemetry.stealCount += 1;
+      } else if (powerUp === 'risk') {
+        player.telemetry.competitivePowerUps += 1;
+        player.telemetry.riskCount += 1;
       }
+
+      const totalPu =
+        player.telemetry.riskCount +
+        player.telemetry.stealCount +
+        player.telemetry.shieldCount +
+        player.telemetry.doubleCount;
+      player.telemetry.riskAppetite =
+        totalPu > 0
+          ? Number(
+              (
+                (player.telemetry.riskCount * 1.0 + player.telemetry.stealCount * 0.8) /
+                totalPu
+              ).toFixed(2)
+            )
+          : 0;
 
       const meta = POWER_UP_META[powerUp];
       const evt: LivePowerUpEvent = {
@@ -779,25 +860,45 @@ export class ArenaRoomManager {
       room.recentPowerUps = [evt, ...room.recentPowerUps].slice(0, 6);
     }
 
-    // Update reaction speed telemetry immediately
+    // Update reaction speed & hesitation telemetry immediately
     player.answeredCount += 1;
     player.totalReactionMs += reactionMs;
     player.telemetry.totalAnswers = player.answeredCount;
     player.telemetry.avgReactionMs = Math.round(player.totalReactionMs / player.answeredCount);
-    if (reactionMs <= 3800) {
+    player.telemetry.minReactionMs =
+      player.telemetry.minReactionMs === null
+        ? reactionMs
+        : Math.min(player.telemetry.minReactionMs, reactionMs);
+    player.telemetry.maxReactionMs =
+      player.telemetry.maxReactionMs === null
+        ? reactionMs
+        : Math.max(player.telemetry.maxReactionMs, reactionMs);
+    player.telemetry.reactionTimeHistory.push(reactionMs);
+
+    if (reactionMs < 3800) {
       player.telemetry.fastDecisions += 1;
-    } else if (reactionMs >= 6500) {
+    } else if (reactionMs > 6500) {
       player.telemetry.carefulDecisions += 1;
     }
 
-    // Warm-up option also subtly enriches DISC weight
-    const pickedOption = q.options.find((o) => o.id === optionId);
-    if (room.phase === 'WARMUP' && pickedOption?.discWeight) {
-      player.discTestScores[pickedOption.discWeight] += 0.5;
+    if (answerSwitches > 0) {
+      player.telemetry.answerSwitches += answerSwitches;
     }
 
+    // Option discWeight subtly enriches in-game behavioral DISC telemetry (and warm-up self-test)
+    const pickedOption = q.options.find((o) => o.id === optionId);
+    if (pickedOption?.discWeight) {
+      player.telemetry.telemetryDiscRaw[pickedOption.discWeight] += 1;
+      if (room.phase === 'WARMUP') {
+        player.discTestScores[pickedOption.discWeight] += 0.5;
+      }
+    }
+
+    player.telemetry.telemetryDisc = computeTelemetryDisc(player.telemetry).normalized;
+
     room.roundAnswers.set(playerId, {
-      optionId,
+      optionId: isTextMode ? optionId || 'text' : optionId,
+      text: isTextMode ? cleanText : undefined,
       reactionMs,
       powerUp: appliedPowerUp,
     });
@@ -945,6 +1046,11 @@ export class ArenaRoomManager {
       player.score = Math.max(0, player.score + delta);
       player.telemetry.accuracyRate =
         player.answeredCount > 0 ? player.correctCount / player.answeredCount : 0;
+      player.telemetry.streakResilience = Math.max(
+        player.telemetry.streakResilience,
+        player.maxStreak + (room.isSuddenDeath && isCorrect ? 1 : 0)
+      );
+      player.telemetry.telemetryDisc = computeTelemetryDisc(player.telemetry).normalized;
       player.profile = computeHybridProfile(player.discTestScores, player.telemetry);
 
       room.lastRoundResults.set(player.id, { delta, correct: isCorrect, note });
@@ -1132,6 +1238,7 @@ export class ArenaRoomManager {
     for (const p of players) {
       discDistribution[p.profile.primaryStyle] += 1;
     }
+    const discPulse = computeRoomDiscPulse(players);
 
     const topPlayers = [...players]
       .sort((a, b) => a.rank - b.rank)
@@ -1146,6 +1253,9 @@ export class ArenaRoomManager {
         rankGain: p.rankGain,
         streak: p.streak,
         primaryStyle: p.profile.primaryStyle,
+        animalTotem: p.profile.animalTotem,
+        animalThai: p.profile.animalThai,
+        focusAxis: p.profile.focusAxis,
       }));
 
     const responseRatio = players.length > 0 ? totalResponses / players.length : 0;
@@ -1175,6 +1285,23 @@ export class ArenaRoomManager {
       currentQuestion && room.subState !== 'REVEAL'
         ? { ...currentQuestion, correctOptionId: undefined }
         : currentQuestion;
+
+    const wordCloudEntries: Array<{ text: string; nickname: string; teamId: TeamId }> = [];
+    if (
+      currentQuestion &&
+      (currentQuestion.inputMode === 'word_cloud' || currentQuestion.inputMode === 'text')
+    ) {
+      for (const [pid, ans] of room.roundAnswers.entries()) {
+        if (!ans.text) continue;
+        const p = room.players.get(pid);
+        if (!p) continue;
+        wordCloudEntries.push({
+          text: ans.text,
+          nickname: p.nickname,
+          teamId: p.teamId,
+        });
+      }
+    }
 
     room.lastTickMs = Math.max(1, Date.now() - t0);
 
@@ -1209,10 +1336,12 @@ export class ArenaRoomManager {
       teamStandings: this.computeTeamStandings(room),
       topPlayers,
       discDistribution,
+      discPulse,
       recentPowerUps: room.recentPowerUps,
       moments: this.computeMoments(room),
       phaseCounts,
       tickMs: room.lastTickMs,
+      wordCloudEntries: wordCloudEntries.slice(-500),
     };
   }
 
@@ -1286,7 +1415,7 @@ export class ArenaRoomManager {
         : null;
 
       for (const sock of room.sockets) {
-        if (sock.ws.readyState !== WebSocket.OPEN) continue;
+        if (sock.ws.readyState !== WS_READY_STATE_OPEN) continue;
 
         if (snapshotStr) {
           sock.ws.send(snapshotStr);
@@ -1378,6 +1507,43 @@ export class ArenaRoomManager {
 
         for (const bot of slice) {
           if (room.roundAnswers.has(bot.id)) continue;
+
+          if (q.inputMode === 'word_cloud' || q.inputMode === 'text' || q.options.length === 0) {
+            const emojis = ['🔥', '🚀', '⚡', '😎', '🎯', '💡', '🦁', '🦅', '🐻', '🐭', '🎉', '💪'];
+            const superpowers = [
+              'วาร์ปได้',
+              'อ่านใจคน',
+              'หยุดเวลา',
+              'บินได้',
+              'ล่องหน',
+              'เสกเงิน',
+              'ย้อนเวลา',
+              'ไม่เหนื่อย',
+            ];
+            const phrases = [
+              'ทีมเวิร์กสุดยอด!',
+              'บรรยากาศสนุกและเป็นกันเอง',
+              'กล้าคิดกล้าทำ',
+              'เป้าหมายชัดเจน',
+              'เติบโตไปด้วยกัน',
+            ];
+            let botText: string;
+            if (q.inputMode === 'word_cloud') {
+              const pool = q.prompt.includes('อิโมจิ') ? emojis : superpowers;
+              // Natural clustering so frequent words stand out in Slido-style word cloud
+              const weightedIdx = Math.min(
+                pool.length - 1,
+                Math.floor(Math.pow(Math.random(), 1.6) * pool.length)
+              );
+              botText = pool[weightedIdx];
+            } else {
+              botText = phrases[Math.floor(Math.random() * phrases.length)];
+            }
+            const jitter = Math.round(Math.random() * 650);
+            this.handlePlayerAnswer(room, bot.id, q.id, 'text', delayMs + jitter, null, 0, botText);
+            continue;
+          }
+
           let pickedId = q.options[Math.floor(Math.random() * q.options.length)].id;
 
           if (q.correctOptionId) {
@@ -1406,7 +1572,12 @@ export class ArenaRoomManager {
           }
 
           const jitter = Math.round(Math.random() * 650);
-          this.handlePlayerAnswer(room, bot.id, q.id, pickedId, delayMs + jitter, powerUp);
+          const botSwitches =
+            (bot.profile.primaryStyle === 'C' || bot.profile.primaryStyle === 'S') &&
+            Math.random() < 0.25
+              ? 1
+              : 0;
+          this.handlePlayerAnswer(room, bot.id, q.id, pickedId, delayMs + jitter, powerUp, botSwitches);
         }
       }, delayMs);
 
@@ -1414,8 +1585,8 @@ export class ArenaRoomManager {
     }
   }
 
-  private safeSend(ws: WebSocket, obj: unknown): void {
-    if (ws.readyState === WebSocket.OPEN) {
+  private safeSend(ws: SocketLike, obj: unknown): void {
+    if (ws.readyState === WS_READY_STATE_OPEN) {
       ws.send(JSON.stringify(obj));
     }
   }

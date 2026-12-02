@@ -81,7 +81,8 @@ export function useArenaSocket(params: JoinParams | null) {
       if (disposed || !paramsRef.current) return;
       const current = paramsRef.current;
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      const pinQuery = current.roomId ? `?pin=${encodeURIComponent(current.roomId)}` : '';
+      const wsUrl = `${protocol}//${window.location.host}/ws${pinQuery}`;
 
       setStatus(attemptsRef.current === 0 ? 'connecting' : 'reconnecting');
 

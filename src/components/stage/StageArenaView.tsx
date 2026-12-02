@@ -29,6 +29,7 @@ import {
   POWER_UP_META,
   TEAMS,
   type DiscDimension,
+  type LiveRoomDiscPulse,
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
 
@@ -40,6 +41,16 @@ interface StageArenaViewProps {
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D'];
 const OPTION_COLORS = ['#FF4D6D', '#00E5FF', '#FFB703', '#06D6A0'];
+
+const ANIMAL_META: Record<
+  DiscDimension,
+  { emoji: string; thai: string; axis: string; color: string; motto: string }
+> = {
+  D: { emoji: '🐂', thai: 'กระทิง', axis: 'D-What', color: '#FF4D6D', motto: 'มุ่งเป้าหมาย · ตัดสินใจไว' },
+  I: { emoji: '🦅', thai: 'อินทรี', axis: 'I-Who', color: '#FFB703', motto: 'สร้างพลัง · ไอเดียนอกกรอบ' },
+  S: { emoji: '🐭', thai: 'หนู', axis: 'S-How', color: '#38BDF8', motto: 'ใส่ใจทีม · ประสานสัมพันธ์' },
+  C: { emoji: '🐻', thai: 'หมี', axis: 'C-Why', color: '#9B5DE5', motto: 'วิเคราะห์ลึก · ช้าแต่ชัวร์' },
+};
 
 export const StageArenaView: React.FC<StageArenaViewProps> = ({
   roomId,
@@ -339,13 +350,14 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 <div className="font-mono-num text-4xl font-extrabold text-[#00E5FF]">
                   {snapshot.questionStats.totalResponses} / {snapshot.playerCount}
                 </div>
-                <div className="text-sm text-slate-400">ทำครบ 10 ข้อแล้ว ({responsePct}%)</div>
+                <div className="text-sm text-slate-400">ทำแบบทดสอบครบแล้ว ({responsePct}%)</div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {(['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => {
                 const info = DISC_STYLE_INFO[dim];
+                const animal = ANIMAL_META[dim];
                 const count = snapshot.discDistribution[dim];
                 const pct = totalDisc > 0 ? Math.round((count / totalDisc) * 100) : 0;
                 return (
@@ -354,16 +366,28 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     className="rounded-3xl border border-white/10 bg-[#121A2B] p-6 flex flex-col justify-between"
                   >
                     <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-3xl">{animal.emoji}</span>
+                        <span
+                          className="rounded-full px-2.5 py-0.5 text-xs font-bold"
+                          style={{
+                            backgroundColor: `${animal.color}22`,
+                            color: animal.color,
+                          }}
+                        >
+                          {animal.axis}
+                        </span>
+                      </div>
                       <div
-                        className="font-display text-2xl font-extrabold"
-                        style={{ color: info.color }}
+                        className="mt-3 font-display text-2xl font-extrabold"
+                        style={{ color: animal.color }}
                       >
-                        {info.title}
+                        ทิศ{animal.thai} · {info.title}
                       </div>
                       <div className="mt-1 text-base font-semibold text-white">
                         {info.thaiTitle}
                       </div>
-                      <div className="mt-1 text-xs text-slate-400">{info.keywords}</div>
+                      <div className="mt-1 text-xs text-slate-400">{animal.motto}</div>
                     </div>
 
                     <div className="mt-8">
@@ -376,7 +400,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                       <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-white/10">
                         <div
                           className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${Math.max(4, pct)}%`, backgroundColor: info.color }}
+                          style={{ width: `${Math.max(4, pct)}%`, backgroundColor: animal.color }}
                         />
                       </div>
                     </div>
@@ -461,8 +485,11 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Challenge Visuals */}
-                  {snapshot.phase === 'CHALLENGE_MODE' && (
+                  {/* Visual Scenes (Challenge Mode + Crazy Choice image/video questions) */}
+                  {(snapshot.phase === 'CHALLENGE_MODE' ||
+                    Boolean(currentQuestion.visualSceneId) ||
+                    Boolean(currentQuestion.imageUrl) ||
+                    Boolean(currentQuestion.videoUrl)) && (
                     <div className="py-2">
                       <ChallengeVisuals question={currentQuestion} subState={snapshot.subState} />
                     </div>
@@ -485,9 +512,56 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     </div>
                   )}
 
-                  {/* 4 Choices Grid with Live Reveal Bars */}
-                  {snapshot.subState !== 'MEMORY_PREVIEW' && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Live Slido-Style Word Cloud / Open Text Wall OR 4 Choices Grid */}
+                  {snapshot.subState !== 'MEMORY_PREVIEW' &&
+                    (currentQuestion.inputMode === 'word_cloud' ? (
+                      <WordCloudWall
+                        entries={snapshot.wordCloudEntries ?? []}
+                        totalResponses={snapshot.questionStats.totalResponses}
+                      />
+                    ) : currentQuestion.inputMode === 'text' ? (
+                      <div className="rounded-3xl border border-white/10 bg-[#121A2B] p-6 min-h-[220px] flex flex-col justify-between">
+                        <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#00E5FF]">
+                          <span>LIVE TEAM PULSE WALL</span>
+                          <span className="font-mono-num text-slate-400">
+                            {(snapshot.wordCloudEntries ?? []).length} คำตอบบนจอ
+                          </span>
+                        </div>
+
+                        {(snapshot.wordCloudEntries ?? []).length === 0 ? (
+                          <div className="py-12 text-center text-base text-slate-400">
+                            รอคำตอบจากมือถือผู้เล่น กำลังเด้งขึ้นจอสดๆ...
+                          </div>
+                        ) : (
+                          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                            {(snapshot.wordCloudEntries ?? []).slice(-36).map((entry, idx) => {
+                              const team = TEAMS.find((t) => t.id === entry.teamId);
+                              return (
+                                <div
+                                  key={`${entry.nickname}-${idx}`}
+                                  className="inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 transition-all"
+                                  style={{
+                                    borderColor: `${team?.color ?? '#00E5FF'}55`,
+                                    backgroundColor: `${team?.color ?? '#00E5FF'}14`,
+                                  }}
+                                >
+                                  <span className="font-display text-base lg:text-lg font-bold text-white">
+                                    {entry.text}
+                                  </span>
+                                  <span
+                                    className="text-xs font-semibold"
+                                    style={{ color: team?.color ?? '#94A3B8' }}
+                                  >
+                                    {entry.nickname}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {currentQuestion.options.map((opt, idx) => {
                         const count = snapshot.questionStats.optionCounts[opt.id] ?? 0;
                         const totalAns = Math.max(1, snapshot.questionStats.totalResponses);
@@ -541,6 +615,13 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                 >
                                   {opt.emoji ?? OPTION_KEYS[idx]}
                                 </span>
+                                {opt.imageUrl && (
+                                  <img
+                                    src={opt.imageUrl}
+                                    alt={opt.label}
+                                    className="h-20 w-28 shrink-0 rounded-xl bg-white p-1.5 object-contain"
+                                  />
+                                )}
                                 <div className="min-w-0">
                                   <div className="font-display text-xl lg:text-2xl font-bold leading-snug">
                                     {opt.label}
@@ -574,10 +655,23 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                           </div>
                         );
                       })}
-                    </div>
+                      </div>
+                    ))}
+                  {/* Live Arena 4-Direction Instinct Pulse between/during rounds */}
+                  {snapshot.subState === 'REVEAL' && (
+                    <ArenaInstinctPulseStrip
+                      discDistribution={snapshot.discDistribution}
+                      discPulse={snapshot.discPulse}
+                    />
                   )}
                 </>
               ) : null}
+              {snapshot.subState === 'INTRO' && (
+                <ArenaInstinctPulseStrip
+                  discDistribution={snapshot.discDistribution}
+                  discPulse={snapshot.discPulse}
+                />
+              )}
             </div>
           )}
 
@@ -730,6 +824,11 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 player={snapshot.moments.luckyPlayer}
               />
             </div>
+
+            <ArenaInstinctPulseStrip
+              discDistribution={snapshot.discDistribution}
+              discPulse={snapshot.discPulse}
+            />
           </div>
         )}
 
@@ -787,7 +886,9 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                             className="text-xs font-semibold"
                             style={{ color: team?.color }}
                           >
-                            {team?.thaiName} · Style {p.primaryStyle}
+                            {team?.thaiName} · {ANIMAL_META[p.primaryStyle].emoji}{' '}
+                            {p.animalThai ?? ANIMAL_META[p.primaryStyle].thai} (
+                            {p.focusAxis ?? ANIMAL_META[p.primaryStyle].axis})
                           </div>
                           <div className="mt-3 font-display text-3xl font-extrabold tabular-nums text-white">
                             {p.score.toLocaleString()}
@@ -802,27 +903,58 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               )}
             </div>
 
-            {/* Room-wide DISC Culture Reveal */}
-            <div className="rounded-3xl border border-white/10 bg-[#121A2B] p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-2xl font-bold">
-                  สัดส่วน DISC Playing Styles ของทั้งห้อง
-                </h2>
+            {/* Room-wide Hybrid DISC & Team Chemistry Reveal */}
+            <div className="rounded-3xl border border-white/10 bg-[#121A2B] p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#00E5FF]">
+                    HYBRID DISC &amp; TEAM CHEMISTRY REVEAL
+                  </div>
+                  <h2 className="mt-0.5 font-display text-2xl font-bold">
+                    {snapshot.discPulse?.roomInstinctHeadline ??
+                      'สัดส่วนผู้นำสัตว์ 4 ทิศ (กระทิง · อินทรี · หนู · หมี) ของทั้งห้อง'}
+                  </h2>
+                </div>
                 <span className="text-xs text-slate-400">
-                  ผู้เข้าร่วมทุกคนสามารถดาวน์โหลดการ์ดตัวตน DISC ได้บนมือถือตอนนี้
+                  ผู้เข้าร่วมทุกคนสามารถดาวน์โหลดการ์ดตัวตน DISC 4 ทิศได้บนมือถือตอนนี้
                 </span>
               </div>
-              <div className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {(['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => {
                   const info = DISC_STYLE_INFO[dim];
-                  const count = snapshot.discDistribution[dim];
-                  const pct = totalDisc > 0 ? Math.round((count / totalDisc) * 100) : 0;
+                  const animal = ANIMAL_META[dim];
+                  const count =
+                    snapshot.discPulse?.telemetryAnimalCounts?.[dim] ??
+                    snapshot.discDistribution[dim];
+                  const total = snapshot.discPulse?.telemetryAnimalCounts
+                    ? Object.values(snapshot.discPulse.telemetryAnimalCounts).reduce(
+                        (a, b) => a + b,
+                        0
+                      )
+                    : totalDisc;
+                  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
                   return (
-                    <div key={dim} className="rounded-2xl bg-[#090D16] p-4">
-                      <div className="font-display text-lg font-bold" style={{ color: info.color }}>
-                        {info.title}
+                    <div
+                      key={dim}
+                      className="rounded-2xl border border-white/5 bg-[#090D16] p-4"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-2xl">{animal.emoji}</span>
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                          style={{ backgroundColor: `${animal.color}20`, color: animal.color }}
+                        >
+                          {animal.axis}
+                        </span>
                       </div>
-                      <div className="text-xs text-slate-400">{info.thaiTitle}</div>
+                      <div
+                        className="mt-2 font-display text-lg font-bold"
+                        style={{ color: animal.color }}
+                      >
+                        ทิศ{animal.thai} · {info.thaiTitle}
+                      </div>
+                      <div className="text-xs text-slate-400">{animal.motto}</div>
                       <div className="mt-3 flex items-baseline justify-between">
                         <span className="font-display text-3xl font-extrabold tabular-nums">
                           {pct}%
@@ -833,6 +965,35 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   );
                 })}
               </div>
+
+              {snapshot.discPulse && (
+                <div className="rounded-2xl border border-[#00E5FF]/25 bg-[#090D16] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="text-sm text-slate-200">
+                    <span className="font-bold text-[#00E5FF]">Team Chemistry Cue: </span>
+                    {snapshot.discPulse.facilitatorCue}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 text-xs font-mono-num text-slate-300">
+                    <span>
+                      ความเร็วเฉลี่ย{' '}
+                      <strong className="text-white">
+                        {snapshot.discPulse.avgReactionMs > 0
+                          ? `${(snapshot.discPulse.avgReactionMs / 1000).toFixed(2)}s`
+                          : '—'}
+                      </strong>
+                    </span>
+                    <span>
+                      ตัดสินใจไว{' '}
+                      <strong className="text-[#FF4D6D]">
+                        {Math.round(snapshot.discPulse.fastDecisionRatio * 100)}%
+                      </strong>
+                    </span>
+                    <span>
+                      Risk {snapshot.discPulse.riskPowerUpCount} · Shield{' '}
+                      {snapshot.discPulse.shieldPowerUpCount}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -866,6 +1027,156 @@ const MomentCard: React.FC<{
         ) : (
           <div className="text-sm text-slate-500">รอสถิติรอบถัดไป</div>
         )}
+      </div>
+    </div>
+  );
+};
+
+const CLOUD_PALETTE = ['#00E5FF', '#FFB703', '#FF4D6D', '#06D6A0', '#9B5DE5', '#38BDF8'];
+
+const WordCloudWall: React.FC<{
+  entries: Array<{ text: string; nickname: string; teamId: string }>;
+  totalResponses: number;
+}> = ({ entries, totalResponses }) => {
+  const { items, maxCount, minCount } = useMemo(() => {
+    const map = new Map<string, { label: string; count: number }>();
+    for (const e of entries) {
+      const raw = e.text.trim();
+      if (!raw) continue;
+      const key = raw.toLowerCase();
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(key, { label: raw, count: 1 });
+      }
+    }
+    const sorted = Array.from(map.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 45);
+
+    // Arrange highest-frequency words in the center (Slido-style organic cloud)
+    const left: typeof sorted = [];
+    const right: typeof sorted = [];
+    sorted.forEach((item, idx) => {
+      if (idx % 2 === 0) left.push(item);
+      else right.push(item);
+    });
+    const centered = [...left.reverse(), ...right];
+    const maxC = sorted[0]?.count ?? 1;
+    const minC = sorted[sorted.length - 1]?.count ?? 1;
+    return { items: centered, maxCount: maxC, minCount: minC };
+  }, [entries]);
+
+  return (
+    <div className="rounded-3xl border border-white/10 bg-[#121A2B] p-6 lg:p-8 min-h-[260px] flex flex-col justify-between">
+      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#00E5FF]">
+        <span>SLIDO-STYLE LIVE WORD CLOUD</span>
+        <span className="rounded-full bg-white/5 px-3 py-1 font-mono-num text-slate-300">
+          {totalResponses || entries.length} คำตอบ · {items.length} คำ
+        </span>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="py-16 text-center text-lg text-slate-400">
+          พิมพ์คำตอบจากมือถือได้เลย ยิ่งตอบซ้ำคำยิ่งใหญ่บนจอ!
+        </div>
+      ) : (
+        <div className="my-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 leading-none">
+          {items.map((item, idx) => {
+            const ratio =
+              maxCount === minCount
+                ? 1
+                : (item.count - minCount) / (maxCount - minCount);
+            const fontSizeRem = (1.35 + ratio * 2.65).toFixed(2);
+            const color = CLOUD_PALETTE[idx % CLOUD_PALETTE.length];
+            const isTop = item.count === maxCount && item.count > 1;
+            return (
+              <span
+                key={item.label}
+                className="inline-flex items-baseline gap-1.5 rounded-2xl px-3 py-1.5 font-display font-extrabold transition-all duration-300"
+                style={{
+                  fontSize: `${fontSizeRem}rem`,
+                  color,
+                  backgroundColor: isTop ? `${color}18` : 'transparent',
+                  textShadow: isTop ? `0 0 24px ${color}44` : undefined,
+                }}
+              >
+                <span>{item.label}</span>
+                {item.count > 1 && (
+                  <span className="font-mono-num text-xs font-bold text-slate-400">
+                    ×{item.count}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const ArenaInstinctPulseStrip: React.FC<{
+  discDistribution: Record<DiscDimension, number>;
+  discPulse?: LiveRoomDiscPulse;
+}> = ({ discDistribution, discPulse }) => {
+  const counts = discPulse?.telemetryAnimalCounts ?? discDistribution;
+  const total = counts.D + counts.I + counts.S + counts.C;
+  const avgSec =
+    discPulse && discPulse.avgReactionMs > 0
+      ? `${(discPulse.avgReactionMs / 1000).toFixed(2)}s`
+      : '—';
+
+  return (
+    <div className="rounded-2xl border border-white/10 bg-[#121A2B] px-5 py-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#00E5FF]">
+          <Zap className="h-4 w-4 text-[#FFB703]" />
+          <span>Arena 4-Direction Instinct Pulse</span>
+          {discPulse?.roomInstinctHeadline && (
+            <span className="text-slate-300 normal-case font-semibold">
+              · {discPulse.roomInstinctHeadline}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-xs font-mono-num text-slate-300">
+          <span>ความเร็วเฉลี่ย {avgSec}</span>
+          {discPulse && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>ตัดสินใจไว {Math.round(discPulse.fastDecisionRatio * 100)}%</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Risk {discPulse.riskPowerUpCount} / Shield {discPulse.shieldPowerUpCount}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {(['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => {
+          const animal = ANIMAL_META[dim];
+          const count = counts[dim] ?? 0;
+          const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+          return (
+            <div key={dim} className="rounded-xl bg-[#090D16] px-3.5 py-2.5">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span style={{ color: animal.color }}>
+                  {animal.emoji} {animal.thai} ({animal.axis})
+                </span>
+                <span className="font-mono-num text-white">{pct}%</span>
+              </div>
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{ width: `${Math.max(4, pct)}%`, backgroundColor: animal.color }}
+                />
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

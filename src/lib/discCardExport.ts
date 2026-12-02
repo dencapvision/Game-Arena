@@ -1,19 +1,21 @@
 import { TEAMS, type PlayerPrivateState } from '../shared/types';
 
-export function downloadShareableDiscCard(
+export function exportDiscCardDataUrl(
   player: PlayerPrivateState,
-  roomName: string
-): void {
+  roomName = 'Game Arena'
+): string | null {
   const width = 1080;
   const height = 1350;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return null;
 
   const team = TEAMS.find((t) => t.id === player.teamId) ?? TEAMS[0];
   const accent = player.profile.color;
+  const selfScores = player.profile.selfTestRadar ?? player.profile.radar;
+  const instinctScores = player.profile.telemetryRadar ?? player.telemetry.telemetryDisc;
 
   // Deep Midnight Navy backdrop
   ctx.fillStyle = '#090D16';
@@ -50,55 +52,67 @@ export function downloadShareableDiscCard(
 
   // Top team color accent strip
   ctx.fillStyle = team.color;
-  roundRect(ctx, 88, 88, 180, 10, 5);
+  roundRect(ctx, 88, 84, 180, 10, 5);
   ctx.fill();
 
   // Brand header
   ctx.fillStyle = '#94A3B8';
-  ctx.font = '600 26px "IBM Plex Sans Thai", sans-serif';
-  ctx.fillText('GAME ARENA · PLAY · COMPETE · DISCOVER', 88, 146);
+  ctx.font = '600 24px "IBM Plex Sans Thai", sans-serif';
+  ctx.fillText('GAME ARENA · CAP VISION 4-DIRECTION DISC', 88, 138);
 
   ctx.fillStyle = '#64748B';
   ctx.font = '500 24px "IBM Plex Sans Thai", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(roomName, width - 88, 146);
+  ctx.fillText(roomName, width - 88, 138);
   ctx.textAlign = 'left';
 
   // Player identity
   ctx.fillStyle = '#F8FAFC';
-  ctx.font = '800 68px "Kanit", sans-serif';
-  ctx.fillText(`${player.avatar} ${player.nickname}`, 88, 245);
+  ctx.font = '800 60px "Kanit", sans-serif';
+  ctx.fillText(`${player.avatar} ${player.nickname}`, 88, 224);
 
   ctx.fillStyle = team.color;
-  ctx.font = '600 30px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '600 28px "IBM Plex Sans Thai", sans-serif';
   ctx.fillText(
     `${team.thaiName} · อันดับ #${player.rank} · ${player.score.toLocaleString()} คะแนน`,
     88,
-    296
+    272
   );
+
+  // Animal Totem + Focus Axis Pill
+  const totemLabel = `${player.profile.animalEmoji} ผู้นำทิศ${player.profile.animalThai} · ${player.profile.focusAxis}`;
+  ctx.fillStyle = `${accent}24`;
+  roundRect(ctx, 88, 302, 430, 50, 25);
+  ctx.fill();
+  ctx.strokeStyle = `${accent}88`;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = accent;
+  ctx.font = '700 26px "Kanit", sans-serif';
+  ctx.fillText(totemLabel, 114, 336);
 
   // Playing Style headline
-  ctx.fillStyle = accent;
-  ctx.font = '800 54px "Kanit", sans-serif';
-  ctx.fillText(player.profile.discTitle, 88, 392);
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = '800 46px "Kanit", sans-serif';
+  ctx.fillText(player.profile.discTitle, 88, 404);
 
-  ctx.fillStyle = '#E2E8F0';
-  ctx.font = '700 34px "IBM Plex Sans Thai", sans-serif';
+  ctx.fillStyle = '#CBD5E1';
+  ctx.font = '600 30px "IBM Plex Sans Thai", sans-serif';
   ctx.fillText(
-    `${player.profile.archetypeName} (${player.profile.archetypeThai})`,
+    `${player.profile.archetypeName} (${player.profile.archetypeThai}) · รอง: ${player.profile.secondaryStyle}`,
     88,
-    444
+    448
   );
 
-  // Draw DISC Radar Chart centered at (540, 690)
+  // Draw Dual-Layer DISC Radar Chart centered at (540, 650)
   const cx = 540;
-  const cy = 695;
-  const radius = 175;
+  const cy = 650;
+  const radius = 148;
   const axes: Array<{ key: 'D' | 'I' | 'S' | 'C'; angle: number; label: string; color: string }> = [
-    { key: 'D', angle: -Math.PI / 2, label: 'D · Boss', color: '#FF4D6D' },
-    { key: 'I', angle: 0, label: 'I · Star', color: '#FFB703' },
-    { key: 'S', angle: Math.PI / 2, label: 'S · Team', color: '#06D6A0' },
-    { key: 'C', angle: Math.PI, label: 'C · Mind', color: '#38BDF8' },
+    { key: 'D', angle: -Math.PI / 2, label: 'D-What กระทิง', color: '#FF4D6D' },
+    { key: 'I', angle: 0, label: 'I-Who อินทรี', color: '#FFB703' },
+    { key: 'S', angle: Math.PI / 2, label: 'S-How หนู', color: '#38BDF8' },
+    { key: 'C', angle: Math.PI, label: 'C-Why หมี', color: '#9B5DE5' },
   ];
 
   // Radar rings
@@ -116,68 +130,146 @@ export function downloadShareableDiscCard(
     ctx.stroke();
   });
 
-  // Radar polygon
+  // Self-Test / Primary polygon
   ctx.beginPath();
   axes.forEach((a, idx) => {
-    const val = player.profile.radar[a.key] / 100;
+    const val = Math.max(0.15, (selfScores[a.key] || 25) / 100);
     const px = cx + Math.cos(a.angle) * radius * val;
     const py = cy + Math.sin(a.angle) * radius * val;
     if (idx === 0) ctx.moveTo(px, py);
     else ctx.lineTo(px, py);
   });
   ctx.closePath();
-  ctx.fillStyle = `${accent}44`;
+  ctx.fillStyle = `${accent}38`;
   ctx.fill();
   ctx.strokeStyle = accent;
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 4.5;
   ctx.stroke();
+
+  // In-Game Instinct (Telemetry) dashed overlay
+  if (instinctScores) {
+    ctx.save();
+    ctx.setLineDash([10, 7]);
+    ctx.beginPath();
+    axes.forEach((a, idx) => {
+      const val = Math.max(0.15, (instinctScores[a.key] || 25) / 100);
+      const px = cx + Math.cos(a.angle) * radius * val;
+      const py = cy + Math.sin(a.angle) * radius * val;
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.12)';
+    ctx.fill();
+    ctx.strokeStyle = '#00E5FF';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Axis labels + numeric values
   ctx.textAlign = 'center';
   axes.forEach((a) => {
-    const lx = cx + Math.cos(a.angle) * (radius + 54);
-    const ly = cy + Math.sin(a.angle) * (radius + 44);
+    const lx = cx + Math.cos(a.angle) * (radius + 68);
+    const ly = cy + Math.sin(a.angle) * (radius + 42);
     ctx.fillStyle = a.color;
-    ctx.font = '700 28px "Kanit", sans-serif';
-    ctx.fillText(`${a.label} ${player.profile.radar[a.key]}`, lx, ly + 8);
+    ctx.font = '700 25px "Kanit", sans-serif';
+    ctx.fillText(a.label, lx, ly);
+    ctx.fillStyle = '#CBD5E1';
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillText(
+      `${selfScores[a.key]} / ${instinctScores ? instinctScores[a.key] : selfScores[a.key]}`,
+      lx,
+      ly + 28
+    );
   });
   ctx.textAlign = 'left';
 
-  // Tagline box
+  // Radar legend
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = '500 21px "IBM Plex Sans Thai", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('● เส้นทึบ: ตัวตนที่รู้จัก (Self-Test)   --- เส้นประฟ้า: สัญชาตญาณในเกม (Instinct)', cx, 868);
+  ctx.textAlign = 'left';
+
+  // Hybrid Delta Insight box
   ctx.fillStyle = '#121A2B';
-  roundRect(ctx, 88, 955, width - 176, 155, 24);
+  roundRect(ctx, 88, 895, width - 176, 138, 22);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = '#F8FAFC';
-  ctx.font = '600 30px "IBM Plex Sans Thai", sans-serif';
-  wrapText(ctx, `"${player.profile.tagline}"`, 122, 1012, width - 244, 42);
+  ctx.fillStyle = '#00E5FF';
+  ctx.font = '700 21px "Kanit", sans-serif';
+  ctx.fillText('SELF-TEST VS IN-GAME INSTINCT', 118, 932);
 
-  // Telemetry footer strip
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = '500 25px "IBM Plex Sans Thai", sans-serif';
+  wrapText(
+    ctx,
+    player.profile.hybridDeltaSummary || `"${player.profile.tagline}"`,
+    118,
+    972,
+    width - 236,
+    34
+  );
+
+  // Behavioral Telemetry 4-stat cards
   const speedSec =
     player.telemetry.avgReactionMs > 0
       ? `${(player.telemetry.avgReactionMs / 1000).toFixed(2)}s`
       : '—';
   const accPct = `${Math.round(player.telemetry.accuracyRate * 100)}%`;
+  const riskPct = `${Math.round(player.telemetry.riskAppetite ?? 0)}%`;
+  const styleChoices = `${player.telemetry.independentChoices} อิสระ / ${player.telemetry.majorityMatches} ตามทีม`;
 
+  const stats = [
+    { label: 'ความเร็วเฉลี่ย', value: speedSec, color: '#00E5FF' },
+    { label: 'ความแม่นยำ', value: accPct, color: '#06D6A0' },
+    { label: 'ความกล้าเสี่ยง', value: riskPct, color: '#FF4D6D' },
+    { label: 'การตัดสินใจ', value: styleChoices, color: '#FFB703' },
+  ];
+
+  const cardW = (width - 176 - 48) / 4;
+  stats.forEach((st, i) => {
+    const bx = 88 + i * (cardW + 16);
+    const by = 1054;
+    ctx.fillStyle = '#121A2B';
+    roundRect(ctx, bx, by, cardW, 108, 18);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '500 20px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillText(st.label, bx + 18, by + 38);
+
+    ctx.fillStyle = st.color;
+    ctx.font = i === 3 ? '700 20px "Kanit", sans-serif' : '800 32px "Kanit", sans-serif';
+    ctx.fillText(st.value, bx + 18, by + 82);
+  });
+
+  // Communication Guide footer
+  const guideText =
+    player.profile.communicationGuide?.[0] ?? player.profile.teamTip;
   ctx.fillStyle = '#94A3B8';
-  ctx.font = '500 26px "IBM Plex Sans Thai", sans-serif';
-  ctx.fillText(
-    `ความเร็วเฉลี่ย ${speedSec}  ·  ความแม่นยำ ${accPct}  ·  สไตล์รอง: ${player.profile.secondaryStyle}`,
-    88,
-    1180
-  );
+  ctx.font = '700 22px "IBM Plex Sans Thai", sans-serif';
+  ctx.fillText('วิธีสื่อสารกับฉัน:', 88, 1212);
+  ctx.fillStyle = '#E2E8F0';
+  ctx.font = '500 23px "IBM Plex Sans Thai", sans-serif';
+  wrapText(ctx, guideText, 272, 1212, width - 360, 32);
 
-  ctx.fillStyle = '#64748B';
-  ctx.font = '500 24px "IBM Plex Sans Thai", sans-serif';
-  ctx.fillText('Team Tip:', 88, 1230);
-  ctx.fillStyle = '#CBD5E1';
-  wrapText(ctx, player.profile.teamTip, 210, 1230, width - 300, 34);
+  return canvas.toDataURL('image/png');
+}
 
-  // Trigger download
-  const url = canvas.toDataURL('image/png');
+export function downloadShareableDiscCard(
+  player: PlayerPrivateState,
+  roomName: string
+): void {
+  const url = exportDiscCardDataUrl(player, roomName);
+  if (!url) return;
   const link = document.createElement('a');
   link.download = `game-arena-disc-${player.nickname.replace(/\s+/g, '-')}.png`;
   link.href = url;

@@ -534,6 +534,8 @@ export async function updatePlayerScore(input: UpdateScoreInput): Promise<RoomPl
   }
 
   if (shouldLogResponse) {
+    const telemetrySnapshot =
+      (input.answer_payload?.telemetry_snapshot as Record<string, unknown> | undefined) ?? {};
     await restFetch<GameResponse[]>('game_responses', {
       method: 'POST',
       prefer: 'return=minimal',
@@ -544,11 +546,62 @@ export async function updatePlayerScore(input: UpdateScoreInput): Promise<RoomPl
         answer_payload: input.answer_payload ?? {},
         points_awarded: input.points_delta,
         response_time_ms: input.response_time_ms ?? null,
+        telemetry_snapshot: telemetrySnapshot,
       }),
     });
   }
 
   return updatedRows[0];
+}
+
+/**
+ * Persists live Hybrid DISC & behavioral telemetry snapshots for a player in `room_players`.
+ */
+export async function syncPlayerTelemetrySnapshot(
+  roomId: string,
+  playerId: string,
+  snapshot: {
+    telemetry?: Record<string, unknown>;
+    hybrid_profile?: Record<string, unknown>;
+    disc_test_scores?: Record<string, number>;
+  }
+): Promise<void> {
+  const now = new Date().toISOString();
+
+  if (!isSupabaseEnabled()) {
+    const allPlayers = readStorage<Record<string, RoomPlayer[]>>(LOCAL_PLAYERS_KEY, {});
+    const roomPlayers = allPlayers[roomId] ?? [];
+    const idx = roomPlayers.findIndex((p) => p.id === playerId);
+    if (idx === -1) return;
+
+    const updatedPlayer = {
+      ...roomPlayers[idx],
+      last_seen_at: now,
+      ...(snapshot.telemetry ? { telemetry: snapshot.telemetry } : {}),
+      ...(snapshot.hybrid_profile ? { hybrid_profile: snapshot.hybrid_profile } : {}),
+      ...(snapshot.disc_test_scores ? { disc_test_scores: snapshot.disc_test_scores } : {}),
+    } as RoomPlayer;
+
+    const nextPlayers = [...roomPlayers];
+    nextPlayers[idx] = updatedPlayer;
+    allPlayers[roomId] = nextPlayers;
+    writeStorage(LOCAL_PLAYERS_KEY, allPlayers);
+    return;
+  }
+
+  await restFetch<RoomPlayer[]>(
+    `room_players?id=eq.${encodeURIComponent(playerId)}&room_id=eq.${encodeURIComponent(roomId)}`,
+    {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({
+        last_seen_at: now,
+        ...(snapshot.telemetry ? { telemetry: snapshot.telemetry } : {}),
+        ...(snapshot.hybrid_profile ? { hybrid_profile: snapshot.hybrid_profile } : {}),
+        ...(snapshot.disc_test_scores ? { disc_test_scores: snapshot.disc_test_scores } : {}),
+      }),
+    }
+  );
 }
 
 /**
