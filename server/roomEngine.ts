@@ -1,0 +1,1422 @@
+import { WebSocket } from 'ws';
+import { createDefaultQuestionBank } from '../src/shared/defaultContent.ts';
+import {
+  computeHybridProfile,
+  createInitialTelemetry,
+} from '../src/shared/personalityEngine.ts';
+import {
+  AVATAR_OPTIONS,
+  POWER_UP_META,
+  TEAMS,
+  type ArenaPhase,
+  type ArenaQuestion,
+  type DiscDimension,
+  type LeaderboardMoments,
+  type LivePowerUpEvent,
+  type PlayerPrivateState,
+  type PlayerRecord,
+  type PowerUpType,
+  type QuestionSubState,
+  type RoomPublicSnapshot,
+  type TeamId,
+  type TeamStanding,
+} from '../src/shared/types.ts';
+
+interface ClientSocketMeta {
+  ws: WebSocket;
+  role: 'player' | 'stage' | 'host';
+  roomId: string;
+  playerId?: string;
+}
+
+interface RoundAnswerRecord {
+  optionId: string;
+  reactionMs: number;
+  powerUp: PowerUpType | null;
+}
+
+interface ActiveRoom {
+  roomId: string;
+  roomName: string;
+  createdAt: number;
+  phase: ArenaPhase;
+  subState: QuestionSubState;
+  questionIndex: number;
+  timerRemainingSec: number;
+  timerTotalSec: number;
+  questionStartedAt: number;
+  isPaused: boolean;
+  isFrozen: boolean;
+  isSuddenDeath: boolean;
+  questions: ArenaQuestion[];
+  players: Map<string, PlayerRecord>; // key: player.id
+  tokenToPlayerId: Map<string, string>;
+  roundAnswers: Map<string, RoundAnswerRecord>;
+  lastRoundResults: Map<
+    string,
+    { delta: number; correct: boolean; note: string }
+  >;
+  teamShields: Record<TeamId, boolean>;
+  teamBonusScore: Record<TeamId, number>;
+  recentPowerUps: LivePowerUpEvent[];
+  sockets: Set<ClientSocketMeta>;
+  dirty: boolean;
+  dirtyPlayers: Set<string>;
+  botTimers: NodeJS.Timeout[];
+  lastTickMs: number;
+}
+
+const BOT_FIRST_NAMES = [
+  'ต้น', 'แพรว', 'บอส', 'มิ้นท์', 'เจมส์', 'เมย์', 'กอล์ฟ', 'ออย', 'ปาล์ม', 'เฟิร์น',
+  'แบงค์', 'นุ่น', 'อาร์ม', 'จอย', 'ตั้ม', 'พลอย', 'เบียร์', 'แป้ง', 'เอิร์ธ', 'วิว',
+  'นิว', 'กิ๊ฟ', 'ท็อป', 'ฝ้าย', 'แมน', 'แอน', 'โอ๊ต', 'น้ำ', 'พีท', 'มายด์',
+  'เก่ง', 'ฟ้า', 'ปอนด์', 'เตย', 'ตูน', 'ปุ้ย', 'ซัน', 'จีน', 'บีม', 'ขวัญ',
+];
+
+const TEAM_IDS: TeamId[] = ['red', 'cyan', 'amber', 'emerald', 'violet'];
+const DISC_KEYS: DiscDimension[] = ['D', 'I', 'S', 'C'];
+
+function randomId(prefix: string): string {
+  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function generateRoomPin(existing: Set<string>): string {
+  for (let i = 0; i < 50; i++) {
+    const pin = String(Math.floor(100000 + Math.random() * 900000));
+    if (!existing.has(pin)) return pin;
+  }
+  return String(Date.now()).slice(-6);
+}
+
+export class ArenaRoomManager {
+  private rooms = new Map<string, ActiveRoom>();
+  private socketIndex = new Map<WebSocket, ClientSocketMeta>();
+  private broadcastInterval: NodeJS.Timeout;
+  private timerInterval: NodeJS.Timeout;
+
+  constructor() {
+    // Pre-create a ready-to-play flagship workshop room so users can test immediately
+    this.createRoom('Electric Arena Workshop', '888888');
+
+    // 150ms Throttled Batch Broadcast Loop (Guardrail for 500 concurrent players)
+    this.broadcastInterval = setInterval(() => {
+      this.flushDirtyRooms();
+    }, 150);
+
+    // 1-second authoritative game countdown clock
+    this.timerInterval = setInterval(() => {
+      this.tickRoomTimers();
+    }, 1000);
+  }
+
+  public dispose(): void {
+    clearInterval(this.broadcastInterval);
+    clearInterval(this.timerInterval);
+    for (const room of this.rooms.values()) {
+      this.clearBotTimers(room);
+    }
+  }
+
+  public createRoom(roomName = 'Game Arena Live', preferredPin?: string): RoomPublicSnapshot {
+    const existing = new Set(this.rooms.keys());
+    const roomId = preferredPin && !existing.has(preferredPin)
+      ? preferredPin
+      : generateRoomPin(existing);
+
+    const room: ActiveRoom = {
+      roomId,
+      roomName: roomName.trim() || 'Game Arena Live',
+      createdAt: Date.now(),
+      phase: 'LOBBY',
+      subState: 'INTRO',
+      questionIndex: 0,
+      timerRemainingSec: 0,
+      timerTotalSec: 0,
+      questionStartedAt: 0,
+      isPaused: false,
+      isFrozen: false,
+      isSuddenDeath: false,
+      questions: createDefaultQuestionBank(),
+      players: new Map(),
+      tokenToPlayerId: new Map(),
+      roundAnswers: new Map(),
+      lastRoundResults: new Map(),
+      teamShields: { red: false, cyan: false, amber: false, emerald: false, violet: false },
+      teamBonusScore: { red: 0, cyan: 0, amber: 0, emerald: 0, violet: 0 },
+      recentPowerUps: [],
+      sockets: new Set(),
+      dirty: true,
+      dirtyPlayers: new Set(),
+      botTimers: [],
+      lastTickMs: 1,
+    };
+
+    this.rooms.set(roomId, room);
+    return this.buildPublicSnapshot(room);
+  }
+
+  public listRooms(): Array<{
+    roomId: string;
+    roomName: string;
+    phase: ArenaPhase;
+    playerCount: number;
+    createdAt: number;
+  }> {
+    return Array.from(this.rooms.values())
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((r) => ({
+        roomId: r.roomId,
+        roomName: r.roomName,
+        phase: r.phase,
+        playerCount: r.players.size,
+        createdAt: r.createdAt,
+      }));
+  }
+
+  public getRoom(roomId: string): ActiveRoom | undefined {
+    return this.rooms.get(roomId);
+  }
+
+  public getRoomSnapshot(roomId: string): RoomPublicSnapshot | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    return this.buildPublicSnapshot(room);
+  }
+
+  public getRoomQuestions(roomId: string): ArenaQuestion[] | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    return room.questions;
+  }
+
+  public updateRoomQuestions(roomId: string, questions: ArenaQuestion[]): ArenaQuestion[] | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    room.questions = questions;
+    const phaseQs = this.getPhaseQuestions(room, room.phase);
+    if (room.questionIndex >= phaseQs.length) {
+      room.questionIndex = Math.max(0, phaseQs.length - 1);
+    }
+    room.dirty = true;
+    return room.questions;
+  }
+
+  public resetRoomQuestions(roomId: string): ArenaQuestion[] | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    room.questions = createDefaultQuestionBank();
+    room.questionIndex = 0;
+    room.dirty = true;
+    return room.questions;
+  }
+
+  public getPlayerByToken(roomId: string, token: string): PlayerRecord | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    const pid = room.tokenToPlayerId.get(token);
+    if (!pid) return null;
+    return room.players.get(pid) ?? null;
+  }
+
+  public attachSocket(
+    ws: WebSocket,
+    payload: {
+      roomId: string;
+      role: 'player' | 'stage' | 'host';
+      playerToken?: string;
+      nickname?: string;
+      teamId?: TeamId;
+      avatar?: string;
+    }
+  ): void {
+    const room = this.rooms.get(payload.roomId);
+    if (!room) {
+      this.safeSend(ws, { t: 'ERR', m: 'ไม่พบห้องที่ระบุ กรุณาตรวจสอบ Room PIN 6 หลัก' });
+      return;
+    }
+
+    // Remove previous socket binding if re-joining
+    this.detachSocket(ws);
+
+    const meta: ClientSocketMeta = {
+      ws,
+      role: payload.role,
+      roomId: room.roomId,
+    };
+
+    if (payload.role === 'player') {
+      let player: PlayerRecord | undefined;
+
+      if (payload.playerToken) {
+        const existingId = room.tokenToPlayerId.get(payload.playerToken);
+        if (existingId) {
+          player = room.players.get(existingId);
+        }
+      }
+
+      if (!player) {
+        const nickname = (payload.nickname ?? '').trim().slice(0, 22);
+        if (!nickname) {
+          this.safeSend(ws, { t: 'ERR', m: 'กรุณากรอกชื่อเล่นก่อนเข้าสู่ Game Arena' });
+          return;
+        }
+        const teamId: TeamId =
+          payload.teamId && TEAM_IDS.includes(payload.teamId)
+            ? payload.teamId
+            : this.pickBalancedTeam(room);
+        const avatar =
+          payload.avatar && AVATAR_OPTIONS.includes(payload.avatar)
+            ? payload.avatar
+            : AVATAR_OPTIONS[room.players.size % AVATAR_OPTIONS.length];
+
+        player = this.createPlayerRecord(nickname, teamId, avatar, false);
+        room.players.set(player.id, player);
+        room.tokenToPlayerId.set(player.token, player.id);
+        this.recalculateRanks(room);
+      } else {
+        player.connected = true;
+        if (payload.nickname && payload.nickname.trim()) {
+          player.nickname = payload.nickname.trim().slice(0, 22);
+        }
+        if (payload.teamId && TEAM_IDS.includes(payload.teamId) && room.phase === 'LOBBY') {
+          player.teamId = payload.teamId;
+        }
+      }
+
+      player.connected = true;
+      meta.playerId = player.id;
+    }
+
+    room.sockets.add(meta);
+    this.socketIndex.set(ws, meta);
+    room.dirty = true;
+
+    // Immediate initial sync on connect
+    this.safeSend(ws, { t: 'S', d: this.buildPublicSnapshot(room) });
+    if (meta.playerId) {
+      const player = room.players.get(meta.playerId);
+      if (player) {
+        this.safeSend(ws, { t: 'P', d: this.buildPlayerPrivateState(room, player) });
+        if (room.phase === 'DISC_TEST') {
+          this.safeSend(ws, { t: 'DQ', d: this.getPhaseQuestions(room, 'DISC_TEST') });
+        }
+      }
+    }
+  }
+
+  public detachSocket(ws: WebSocket): void {
+    const meta = this.socketIndex.get(ws);
+    if (!meta) return;
+    this.socketIndex.delete(ws);
+
+    const room = this.rooms.get(meta.roomId);
+    if (!room) return;
+    room.sockets.delete(meta);
+
+    if (meta.playerId) {
+      const stillConnected = Array.from(room.sockets).some(
+        (s) => s.playerId === meta.playerId
+      );
+      const player = room.players.get(meta.playerId);
+      if (player && !stillConnected) {
+        player.connected = false;
+        room.dirty = true;
+      }
+    }
+  }
+
+  public handleSocketMessage(ws: WebSocket, raw: string): void {
+    let msg: Record<string, unknown>;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+
+    const type = String(msg.t ?? '');
+
+    if (type === 'PING') {
+      this.safeSend(ws, { t: 'PONG', ts: Date.now() });
+      return;
+    }
+
+    if (type === 'JOIN') {
+      this.attachSocket(ws, {
+        roomId: String(msg.r ?? ''),
+        role: (msg.role as 'player' | 'stage' | 'host') || 'player',
+        playerToken: typeof msg.tk === 'string' ? msg.tk : undefined,
+        nickname: typeof msg.n === 'string' ? msg.n : undefined,
+        teamId: typeof msg.tm === 'string' ? (msg.tm as TeamId) : undefined,
+        avatar: typeof msg.av === 'string' ? msg.av : undefined,
+      });
+      return;
+    }
+
+    const meta = this.socketIndex.get(ws);
+    if (!meta) return;
+    const room = this.rooms.get(meta.roomId);
+    if (!room) return;
+
+    // Player answer submission (compact JSON keys: q=questionId, v=optionId, ms=reactionMs, pu=powerUp)
+    if (type === 'A' && meta.role === 'player' && meta.playerId) {
+      this.handlePlayerAnswer(
+        room,
+        meta.playerId,
+        String(msg.q ?? ''),
+        String(msg.v ?? ''),
+        Number(msg.ms ?? 3000),
+        typeof msg.pu === 'string' ? (msg.pu as PowerUpType) : null
+      );
+      return;
+    }
+
+    // Self-paced DISC Fun Test answer submission
+    if (type === 'DA' && meta.role === 'player' && meta.playerId) {
+      this.handleDiscAnswer(
+        room,
+        meta.playerId,
+        String(msg.q ?? ''),
+        String(msg.v ?? '')
+      );
+      return;
+    }
+
+    // Host commands
+    if (type === 'H' && meta.role === 'host') {
+      this.handleHostCommand(room, String(msg.cmd ?? ''), msg);
+    }
+  }
+
+  public spawnBots(roomId: string, count: number): RoomPublicSnapshot | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+
+    const clamped = Math.max(0, Math.min(500, Math.floor(count)));
+    if (clamped === 0) {
+      this.clearBotTimers(room);
+      for (const [id, player] of room.players.entries()) {
+        if (player.isBot) {
+          room.players.delete(id);
+          room.tokenToPlayerId.delete(player.token);
+          room.roundAnswers.delete(id);
+        }
+      }
+      this.recalculateRanks(room);
+      room.dirty = true;
+      return this.buildPublicSnapshot(room);
+    }
+
+    // Add up to clamped total bots
+    const currentBots = Array.from(room.players.values()).filter((p) => p.isBot).length;
+    const toAdd = Math.max(0, Math.min(500 - currentBots, clamped));
+
+    for (let i = 0; i < toAdd; i++) {
+      const idx = currentBots + i;
+      const baseName = BOT_FIRST_NAMES[idx % BOT_FIRST_NAMES.length];
+      const suffix = idx >= BOT_FIRST_NAMES.length ? `${Math.floor(idx / BOT_FIRST_NAMES.length) + 1}` : '';
+      const nickname = `${baseName}${suffix}`;
+      const teamId = TEAM_IDS[idx % TEAM_IDS.length];
+      const avatar = AVATAR_OPTIONS[idx % AVATAR_OPTIONS.length];
+      const bot = this.createPlayerRecord(nickname, teamId, avatar, true);
+
+      // Give each bot a realistic dominant DISC tendency
+      const favored = DISC_KEYS[idx % 4];
+      bot.discTestScores[favored] = 5;
+      bot.discTestScores[DISC_KEYS[(idx + 1) % 4]] = 3;
+      bot.discTestScores[DISC_KEYS[(idx + 2) % 4]] = 1;
+      bot.discTestScores[DISC_KEYS[(idx + 3) % 4]] = 1;
+      bot.profile = computeHybridProfile(bot.discTestScores, bot.telemetry);
+
+      room.players.set(bot.id, bot);
+      room.tokenToPlayerId.set(bot.token, bot.id);
+    }
+
+    this.recalculateRanks(room);
+
+    // If room is currently active in a question or DISC test, trigger bots immediately
+    if (room.phase === 'DISC_TEST' && room.subState === 'ACTIVE') {
+      this.scheduleBotDiscCompletions(room);
+    } else if (room.subState === 'ACTIVE') {
+      this.scheduleBotRoundAnswers(room);
+    }
+
+    room.dirty = true;
+    return this.buildPublicSnapshot(room);
+  }
+
+  private createPlayerRecord(
+    nickname: string,
+    teamId: TeamId,
+    avatar: string,
+    isBot: boolean
+  ): PlayerRecord {
+    const telemetry = createInitialTelemetry();
+    const discTestScores = { D: 0, I: 0, S: 0, C: 0 };
+    return {
+      id: randomId(isBot ? 'bot' : 'plr'),
+      token: randomId('tk'),
+      nickname,
+      teamId,
+      avatar,
+      isBot,
+      connected: true,
+      score: 0,
+      prevRank: 1,
+      rank: 1,
+      rankGain: 0,
+      streak: 0,
+      maxStreak: 0,
+      correctCount: 0,
+      answeredCount: 0,
+      fastestCorrectMs: null,
+      totalReactionMs: 0,
+      luckyPoints: 0,
+      powerUps: { double: true, steal: true, shield: true, risk: true },
+      discTestScores,
+      discAnsweredIds: [],
+      telemetry,
+      profile: computeHybridProfile(discTestScores, telemetry),
+    };
+  }
+
+  private pickBalancedTeam(room: ActiveRoom): TeamId {
+    const counts: Record<TeamId, number> = {
+      red: 0,
+      cyan: 0,
+      amber: 0,
+      emerald: 0,
+      violet: 0,
+    };
+    for (const p of room.players.values()) {
+      counts[p.teamId] += 1;
+    }
+    return TEAM_IDS.reduce((best, id) => (counts[id] < counts[best] ? id : best), 'red');
+  }
+
+  private getPhaseQuestions(room: ActiveRoom, phase: ArenaPhase): ArenaQuestion[] {
+    if (phase === 'LOBBY' || phase === 'CELEBRATE_REVEAL') return [];
+    return room.questions.filter((q) => q.phase === phase);
+  }
+
+  private getCurrentQuestion(room: ActiveRoom): ArenaQuestion | null {
+    const list = this.getPhaseQuestions(room, room.phase);
+    if (list.length === 0) return null;
+    return list[Math.min(room.questionIndex, list.length - 1)] ?? null;
+  }
+
+  private handleHostCommand(
+    room: ActiveRoom,
+    cmd: string,
+    payload: Record<string, unknown>
+  ): void {
+    switch (cmd) {
+      case 'SET_PHASE': {
+        const nextPhase = payload.phase as ArenaPhase;
+        if (!nextPhase) return;
+        this.transitionPhase(room, nextPhase);
+        break;
+      }
+      case 'START_QUESTION': {
+        this.startCurrentQuestion(room);
+        break;
+      }
+      case 'LOCK_AND_REVEAL': {
+        this.resolveAndRevealCurrentQuestion(room);
+        break;
+      }
+      case 'SHOW_LEADERBOARD': {
+        this.clearBotTimers(room);
+        room.subState = 'LEADERBOARD';
+        room.timerRemainingSec = 0;
+        room.dirty = true;
+        break;
+      }
+      case 'NEXT_QUESTION': {
+        const list = this.getPhaseQuestions(room, room.phase);
+        if (room.questionIndex + 1 < list.length) {
+          room.questionIndex += 1;
+          this.startCurrentQuestion(room);
+        } else {
+          this.advanceToNextPhase(room);
+        }
+        break;
+      }
+      case 'TOGGLE_PAUSE': {
+        room.isPaused = !room.isPaused;
+        room.dirty = true;
+        break;
+      }
+      case 'TOGGLE_FREEZE': {
+        room.isFrozen = !room.isFrozen;
+        room.dirty = true;
+        break;
+      }
+      case 'TOGGLE_SUDDEN_DEATH': {
+        room.isSuddenDeath = !room.isSuddenDeath;
+        room.dirty = true;
+        break;
+      }
+      case 'RESET_SCORES': {
+        this.clearBotTimers(room);
+        room.phase = 'LOBBY';
+        room.subState = 'INTRO';
+        room.questionIndex = 0;
+        room.isFrozen = false;
+        room.isPaused = false;
+        room.isSuddenDeath = false;
+        room.roundAnswers.clear();
+        room.lastRoundResults.clear();
+        room.recentPowerUps = [];
+        room.teamBonusScore = { red: 0, cyan: 0, amber: 0, emerald: 0, violet: 0 };
+        room.teamShields = { red: false, cyan: false, amber: false, emerald: false, violet: false };
+        for (const p of room.players.values()) {
+          p.score = 0;
+          p.prevRank = 1;
+          p.rank = 1;
+          p.rankGain = 0;
+          p.streak = 0;
+          p.maxStreak = 0;
+          p.correctCount = 0;
+          p.answeredCount = 0;
+          p.fastestCorrectMs = null;
+          p.totalReactionMs = 0;
+          p.luckyPoints = 0;
+          p.powerUps = { double: true, steal: true, shield: true, risk: true };
+          p.discTestScores = { D: 0, I: 0, S: 0, C: 0 };
+          p.discAnsweredIds = [];
+          p.telemetry = createInitialTelemetry();
+          p.profile = computeHybridProfile(p.discTestScores, p.telemetry);
+          room.dirtyPlayers.add(p.id);
+        }
+        room.dirty = true;
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private advanceToNextPhase(room: ActiveRoom): void {
+    const order: ArenaPhase[] = [
+      'LOBBY',
+      'WARMUP',
+      'DISC_TEST',
+      'SPEED_BATTLE',
+      'CRAZY_CHOICE',
+      'CHALLENGE_MODE',
+      'FINAL_BATTLE',
+      'CELEBRATE_REVEAL',
+    ];
+    const idx = order.indexOf(room.phase);
+    const next = order[Math.min(order.length - 1, idx + 1)];
+    this.transitionPhase(room, next);
+  }
+
+  private transitionPhase(room: ActiveRoom, nextPhase: ArenaPhase): void {
+    this.clearBotTimers(room);
+    room.phase = nextPhase;
+    room.questionIndex = 0;
+    room.isPaused = false;
+    room.roundAnswers.clear();
+    room.lastRoundResults.clear();
+    room.teamShields = { red: false, cyan: false, amber: false, emerald: false, violet: false };
+
+    if (nextPhase === 'LOBBY') {
+      room.subState = 'INTRO';
+      room.timerRemainingSec = 0;
+      room.timerTotalSec = 0;
+      room.isFrozen = false;
+    } else if (nextPhase === 'DISC_TEST') {
+      room.subState = 'ACTIVE';
+      room.timerTotalSec = 180;
+      room.timerRemainingSec = 180;
+      room.questionStartedAt = Date.now();
+      // Push all DISC questions to connected players immediately
+      const discQuestions = this.getPhaseQuestions(room, 'DISC_TEST');
+      for (const sock of room.sockets) {
+        if (sock.role === 'player') {
+          this.safeSend(sock.ws, { t: 'DQ', d: discQuestions });
+        }
+      }
+      this.scheduleBotDiscCompletions(room);
+    } else if (nextPhase === 'CELEBRATE_REVEAL') {
+      room.isFrozen = false;
+      room.subState = 'REVEAL';
+      room.timerRemainingSec = 0;
+      room.timerTotalSec = 0;
+      this.recalculateRanks(room);
+      for (const p of room.players.values()) {
+        p.profile = computeHybridProfile(p.discTestScores, p.telemetry);
+        room.dirtyPlayers.add(p.id);
+      }
+    } else {
+      room.subState = 'INTRO';
+      room.timerRemainingSec = 0;
+      room.timerTotalSec = 0;
+    }
+
+    for (const p of room.players.values()) {
+      room.dirtyPlayers.add(p.id);
+    }
+    room.dirty = true;
+  }
+
+  private startCurrentQuestion(room: ActiveRoom): void {
+    this.clearBotTimers(room);
+
+    if (room.phase === 'DISC_TEST') {
+      room.subState = 'ACTIVE';
+      room.timerTotalSec = 180;
+      room.timerRemainingSec = 180;
+      room.dirty = true;
+      this.scheduleBotDiscCompletions(room);
+      return;
+    }
+
+    const q = this.getCurrentQuestion(room);
+    if (!q) return;
+
+    room.roundAnswers.clear();
+    room.lastRoundResults.clear();
+    room.teamShields = { red: false, cyan: false, amber: false, emerald: false, violet: false };
+    room.isPaused = false;
+
+    for (const p of room.players.values()) {
+      room.dirtyPlayers.add(p.id);
+    }
+
+    // Memory Challenge starts with a 6-second visual memorization window before unlocking answers
+    if (q.challengeKind === 'memory') {
+      room.subState = 'MEMORY_PREVIEW';
+      room.timerTotalSec = 6;
+      room.timerRemainingSec = 6;
+      room.questionStartedAt = Date.now();
+      room.dirty = true;
+      return;
+    }
+
+    room.subState = 'ACTIVE';
+    const limit = room.isSuddenDeath ? Math.max(8, Math.floor(q.timeLimitSec * 0.65)) : q.timeLimitSec;
+    room.timerTotalSec = limit;
+    room.timerRemainingSec = limit;
+    room.questionStartedAt = Date.now();
+    room.dirty = true;
+    this.scheduleBotRoundAnswers(room);
+  }
+
+  private handleDiscAnswer(
+    room: ActiveRoom,
+    playerId: string,
+    questionId: string,
+    optionId: string
+  ): void {
+    if (room.phase !== 'DISC_TEST') return;
+    const player = room.players.get(playerId);
+    if (!player) return;
+    if (player.discAnsweredIds.includes(questionId)) return;
+
+    const q = room.questions.find((item) => item.id === questionId && item.phase === 'DISC_TEST');
+    if (!q) return;
+    const opt = q.options.find((o) => o.id === optionId);
+    if (!opt || !opt.discWeight) return;
+
+    player.discAnsweredIds.push(questionId);
+    player.discTestScores[opt.discWeight] += 1;
+    player.score += 50; // Small engagement reward per DISC card
+    player.profile = computeHybridProfile(player.discTestScores, player.telemetry);
+
+    this.recalculateRanks(room);
+    room.dirtyPlayers.add(player.id);
+    room.dirty = true;
+  }
+
+  private handlePlayerAnswer(
+    room: ActiveRoom,
+    playerId: string,
+    questionId: string,
+    optionId: string,
+    clientReactionMs: number,
+    powerUp: PowerUpType | null
+  ): void {
+    if (room.subState !== 'ACTIVE' || room.isPaused) return;
+    const q = this.getCurrentQuestion(room);
+    if (!q || q.id !== questionId) return;
+    if (room.roundAnswers.has(playerId)) return; // Idempotent guard
+
+    const player = room.players.get(playerId);
+    if (!player) return;
+    if (!q.options.some((o) => o.id === optionId)) return;
+
+    const serverElapsed = Math.max(250, Date.now() - room.questionStartedAt);
+    const reactionMs = Math.min(
+      q.timeLimitSec * 1000,
+      Math.max(250, Math.min(clientReactionMs || serverElapsed, serverElapsed + 400))
+    );
+
+    let appliedPowerUp: PowerUpType | null = null;
+    if (room.phase === 'FINAL_BATTLE' && powerUp && player.powerUps[powerUp]) {
+      appliedPowerUp = powerUp;
+      player.powerUps[powerUp] = false;
+
+      if (powerUp === 'shield') {
+        room.teamShields[player.teamId] = true;
+        player.telemetry.collaborativePowerUps += 1;
+      } else if (powerUp === 'double') {
+        player.telemetry.collaborativePowerUps += 1;
+      } else {
+        player.telemetry.competitivePowerUps += 1;
+      }
+
+      const meta = POWER_UP_META[powerUp];
+      const evt: LivePowerUpEvent = {
+        id: randomId('pu'),
+        playerName: player.nickname,
+        teamId: player.teamId,
+        powerUp,
+        message: `${player.nickname} เปิดการ์ด ${meta.name}!`,
+        timestamp: Date.now(),
+      };
+      room.recentPowerUps = [evt, ...room.recentPowerUps].slice(0, 6);
+    }
+
+    // Update reaction speed telemetry immediately
+    player.answeredCount += 1;
+    player.totalReactionMs += reactionMs;
+    player.telemetry.totalAnswers = player.answeredCount;
+    player.telemetry.avgReactionMs = Math.round(player.totalReactionMs / player.answeredCount);
+    if (reactionMs <= 3800) {
+      player.telemetry.fastDecisions += 1;
+    } else if (reactionMs >= 6500) {
+      player.telemetry.carefulDecisions += 1;
+    }
+
+    // Warm-up option also subtly enriches DISC weight
+    const pickedOption = q.options.find((o) => o.id === optionId);
+    if (room.phase === 'WARMUP' && pickedOption?.discWeight) {
+      player.discTestScores[pickedOption.discWeight] += 0.5;
+    }
+
+    room.roundAnswers.set(playerId, {
+      optionId,
+      reactionMs,
+      powerUp: appliedPowerUp,
+    });
+
+    player.profile = computeHybridProfile(player.discTestScores, player.telemetry);
+    room.dirtyPlayers.add(player.id);
+    room.dirty = true;
+  }
+
+  private resolveAndRevealCurrentQuestion(room: ActiveRoom): void {
+    this.clearBotTimers(room);
+
+    if (room.phase === 'DISC_TEST') {
+      room.subState = 'REVEAL';
+      room.timerRemainingSec = 0;
+      room.dirty = true;
+      return;
+    }
+
+    const q = this.getCurrentQuestion(room);
+    if (!q || room.subState === 'REVEAL') return;
+
+    // Save previous ranks before updating scores for "Biggest Climber" moment
+    for (const p of room.players.values()) {
+      p.prevRank = p.rank;
+    }
+
+    // Tally option counts for Crazy Choice & stats
+    const optionCounts: Record<string, number> = {};
+    for (const opt of q.options) optionCounts[opt.id] = 0;
+    for (const ans of room.roundAnswers.values()) {
+      optionCounts[ans.optionId] = (optionCounts[ans.optionId] ?? 0) + 1;
+    }
+
+    let majorityOptionId: string | null = null;
+    let majorityCount = -1;
+    let minorityOptionId: string | null = null;
+    let minorityCount = Infinity;
+
+    for (const [optId, cnt] of Object.entries(optionCounts)) {
+      if (cnt > majorityCount) {
+        majorityCount = cnt;
+        majorityOptionId = optId;
+      }
+      if (cnt > 0 && cnt < minorityCount) {
+        minorityCount = cnt;
+        minorityOptionId = optId;
+      }
+    }
+    if (minorityOptionId === majorityOptionId) {
+      minorityOptionId = null;
+    }
+
+    const basePoints = q.pointsBase ?? 600;
+    const suddenMultiplier = room.isSuddenDeath ? 1.5 : 1;
+
+    // Score every answering player
+    for (const [playerId, ans] of room.roundAnswers.entries()) {
+      const player = room.players.get(playerId);
+      if (!player) continue;
+
+      let delta = 0;
+      let isCorrect = false;
+      let note = '';
+
+      if (room.phase === 'WARMUP') {
+        isCorrect = true;
+        const speedBonus = Math.round(
+          Math.max(0, 1 - ans.reactionMs / (q.timeLimitSec * 1000)) * 150
+        );
+        delta = basePoints + speedBonus;
+        note = 'อุ่นเครื่องสำเร็จ! รับคะแนนแรกเริ่ม';
+      } else if (room.phase === 'CRAZY_CHOICE') {
+        if (ans.optionId === majorityOptionId) {
+          isCorrect = true;
+          player.telemetry.majorityMatches += 1;
+          player.streak += 1;
+          player.maxStreak = Math.max(player.maxStreak, player.streak);
+          player.correctCount += 1;
+          delta = Math.round((basePoints + Math.min(player.streak * 60, 300)) * suddenMultiplier);
+          note = 'ใจตรงกับคนส่วนใหญ่ในห้อง!';
+        } else if (q.minorityBonus && ans.optionId === minorityOptionId) {
+          isCorrect = true;
+          player.telemetry.independentChoices += 1;
+          player.luckyPoints += 500;
+          delta = Math.round(500 * suddenMultiplier);
+          note = 'Lucky Minority Bonus! คิดต่างแต่ได้แต้ม!';
+        } else {
+          player.telemetry.independentChoices += 1;
+          player.streak = 0;
+          delta = 0;
+          note = 'สไตล์คิดต่าง ไม่ซ้ำเสียงส่วนใหญ่';
+        }
+      } else {
+        // SPEED_BATTLE, CHALLENGE_MODE, FINAL_BATTLE
+        isCorrect = ans.optionId === q.correctOptionId;
+        if (isCorrect) {
+          player.correctCount += 1;
+          player.streak += 1;
+          player.maxStreak = Math.max(player.maxStreak, player.streak);
+          if (player.fastestCorrectMs === null || ans.reactionMs < player.fastestCorrectMs) {
+            player.fastestCorrectMs = ans.reactionMs;
+          }
+          const speedRatio = Math.max(0, 1 - ans.reactionMs / (q.timeLimitSec * 1000));
+          const speedBonus = Math.round(speedRatio * 400);
+          const streakBonus = Math.min((player.streak - 1) * 100, 400);
+          delta = Math.round((basePoints + speedBonus + streakBonus) * suddenMultiplier);
+          note = player.streak >= 3 ? `Combo x${player.streak}! ตอบถูกและไวมาก` : 'ตอบถูกต้อง!';
+        } else {
+          player.streak = 0;
+          delta = 0;
+          note = 'เกือบแล้ว! ลุยต่อข้อถัดไป';
+        }
+
+        // Resolve Final Battle Power-Up cards
+        if (room.phase === 'FINAL_BATTLE' && ans.powerUp) {
+          if (ans.powerUp === 'double' && isCorrect) {
+            delta *= 2;
+            note = '2X Point สำเร็จ! คะแนนพุ่งคูณสอง';
+          } else if (ans.powerUp === 'risk') {
+            if (isCorrect) {
+              delta = Math.round(delta * 2.5);
+              player.luckyPoints += 800;
+              note = 'Risk It แตก! รับคะแนน 2.5 เท่า!';
+            } else {
+              delta = -400;
+              note = 'Risk It พลาดเป้า โดนหัก 400 แต้ม';
+            }
+          } else if (ans.powerUp === 'shield') {
+            delta += 150;
+            note = isCorrect ? 'ตอบถูก + กางโล่พิทักษ์ทีม (+150)' : 'กางโล่พิทักษ์ทีม (+150)';
+          } else if (ans.powerUp === 'steal') {
+            const target = this.findRivalTeamToSteal(room, player.teamId);
+            if (target && !room.teamShields[target]) {
+              room.teamBonusScore[target] -= 350;
+              delta += 350;
+              note = `ขโมย +350 แต้มจากทีมคู่แข่งสำเร็จ!`;
+            } else if (target && room.teamShields[target]) {
+              note = `ทีมคู่แข่งกาง Shield กันไว้ได้!`;
+            }
+          }
+        }
+      }
+
+      player.score = Math.max(0, player.score + delta);
+      player.telemetry.accuracyRate =
+        player.answeredCount > 0 ? player.correctCount / player.answeredCount : 0;
+      player.profile = computeHybridProfile(player.discTestScores, player.telemetry);
+
+      room.lastRoundResults.set(player.id, { delta, correct: isCorrect, note });
+      room.dirtyPlayers.add(player.id);
+    }
+
+    // Mark non-answering players' round result
+    for (const p of room.players.values()) {
+      if (!room.roundAnswers.has(p.id)) {
+        p.streak = 0;
+        room.lastRoundResults.set(p.id, {
+          delta: 0,
+          correct: false,
+          note: 'หมดเวลาก่อนส่งคำตอบ',
+        });
+        room.dirtyPlayers.add(p.id);
+      }
+    }
+
+    this.recalculateRanks(room);
+    room.subState = 'REVEAL';
+    room.timerRemainingSec = 0;
+    room.dirty = true;
+  }
+
+  private findRivalTeamToSteal(room: ActiveRoom, myTeam: TeamId): TeamId | null {
+    const standings = this.computeTeamStandings(room);
+    const rival = standings.find((t) => t.teamId !== myTeam && t.score > 0);
+    return rival ? rival.teamId : null;
+  }
+
+  private recalculateRanks(room: ActiveRoom): void {
+    const sorted = Array.from(room.players.values()).sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return (a.fastestCorrectMs ?? 99999) - (b.fastestCorrectMs ?? 99999);
+    });
+    sorted.forEach((p, idx) => {
+      const nextRank = idx + 1;
+      const gain = p.prevRank > 0 ? p.prevRank - nextRank : 0;
+      p.rank = nextRank;
+      p.rankGain = gain;
+    });
+  }
+
+  private computeTeamStandings(room: ActiveRoom): TeamStanding[] {
+    const buckets: Record<
+      TeamId,
+      { total: number; count: number; combos: number }
+    > = {
+      red: { total: 0, count: 0, combos: 0 },
+      cyan: { total: 0, count: 0, combos: 0 },
+      amber: { total: 0, count: 0, combos: 0 },
+      emerald: { total: 0, count: 0, combos: 0 },
+      violet: { total: 0, count: 0, combos: 0 },
+    };
+
+    for (const p of room.players.values()) {
+      const b = buckets[p.teamId];
+      b.total += p.score;
+      b.count += 1;
+      if (p.streak >= 2) b.combos += 1;
+    }
+
+    return TEAMS.map((team) => {
+      const b = buckets[team.id];
+      const totalWithBonus = Math.max(0, b.total + room.teamBonusScore[team.id]);
+      const avgScore = b.count > 0 ? Math.round(totalWithBonus / b.count) : 0;
+      return {
+        teamId: team.id,
+        score: totalWithBonus,
+        avgScore,
+        memberCount: b.count,
+        comboCount: b.combos,
+        shieldActive: room.teamShields[team.id],
+      };
+    }).sort((a, b) => b.score - a.score);
+  }
+
+  private computeMoments(room: ActiveRoom): LeaderboardMoments {
+    const players = Array.from(room.players.values());
+    if (players.length === 0) {
+      return {
+        fastestPlayer: null,
+        biggestClimber: null,
+        mostAccurate: null,
+        luckyPlayer: null,
+      };
+    }
+
+    const fastest = players
+      .filter((p) => p.fastestCorrectMs !== null)
+      .sort((a, b) => (a.fastestCorrectMs ?? 99999) - (b.fastestCorrectMs ?? 99999))[0];
+
+    const climber = players
+      .filter((p) => p.rankGain > 0)
+      .sort((a, b) => b.rankGain - a.rankGain)[0];
+
+    const accurate = players
+      .filter((p) => p.answeredCount >= 2 && p.correctCount > 0)
+      .sort((a, b) => {
+        const diff = b.telemetry.accuracyRate - a.telemetry.accuracyRate;
+        if (Math.abs(diff) > 0.001) return diff;
+        return b.correctCount - a.correctCount;
+      })[0];
+
+    const lucky = players
+      .filter((p) => p.luckyPoints > 0)
+      .sort((a, b) => b.luckyPoints - a.luckyPoints)[0];
+
+    return {
+      fastestPlayer: fastest
+        ? {
+            nickname: fastest.nickname,
+            teamId: fastest.teamId,
+            value: `${((fastest.fastestCorrectMs ?? 1000) / 1000).toFixed(2)}s`,
+          }
+        : null,
+      biggestClimber: climber
+        ? {
+            nickname: climber.nickname,
+            teamId: climber.teamId,
+            value: `+${climber.rankGain} อันดับ`,
+          }
+        : null,
+      mostAccurate: accurate
+        ? {
+            nickname: accurate.nickname,
+            teamId: accurate.teamId,
+            value: `${Math.round(accurate.telemetry.accuracyRate * 100)}%`,
+          }
+        : null,
+      luckyPlayer: lucky
+        ? {
+            nickname: lucky.nickname,
+            teamId: lucky.teamId,
+            value: `+${lucky.luckyPoints.toLocaleString()} แต้ม`,
+          }
+        : null,
+    };
+  }
+
+  private buildPublicSnapshot(room: ActiveRoom): RoomPublicSnapshot {
+    const t0 = Date.now();
+    const players = Array.from(room.players.values());
+    const humanPlayers = players.filter((p) => !p.isBot);
+    const botCount = players.length - humanPlayers.length;
+    const connectedCount = players.filter((p) => p.isBot || p.connected).length;
+
+    const currentQuestion = this.getCurrentQuestion(room);
+    const optionCounts: Record<string, number> = {};
+    if (currentQuestion) {
+      for (const o of currentQuestion.options) optionCounts[o.id] = 0;
+    }
+
+    let totalReaction = 0;
+    let totalResponses = room.roundAnswers.size;
+
+    if (room.phase === 'DISC_TEST') {
+      const discTotal = Math.max(1, this.getPhaseQuestions(room, 'DISC_TEST').length);
+      totalResponses = players.filter((p) => p.discAnsweredIds.length >= discTotal).length;
+    } else {
+      for (const ans of room.roundAnswers.values()) {
+        optionCounts[ans.optionId] = (optionCounts[ans.optionId] ?? 0) + 1;
+        totalReaction += ans.reactionMs;
+      }
+    }
+
+    let majorityOptionId: string | null = null;
+    let majorityCount = -1;
+    let minorityOptionId: string | null = null;
+    let minorityCount = Infinity;
+    for (const [k, v] of Object.entries(optionCounts)) {
+      if (v > majorityCount) {
+        majorityCount = v;
+        majorityOptionId = k;
+      }
+      if (v > 0 && v < minorityCount) {
+        minorityCount = v;
+        minorityOptionId = k;
+      }
+    }
+    if (minorityOptionId === majorityOptionId) minorityOptionId = null;
+
+    const discDistribution: Record<DiscDimension, number> = { D: 0, I: 0, S: 0, C: 0 };
+    for (const p of players) {
+      discDistribution[p.profile.primaryStyle] += 1;
+    }
+
+    const topPlayers = [...players]
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, 10)
+      .map((p) => ({
+        id: p.id,
+        nickname: p.nickname,
+        teamId: p.teamId,
+        avatar: p.avatar,
+        score: p.score,
+        rank: p.rank,
+        rankGain: p.rankGain,
+        streak: p.streak,
+        primaryStyle: p.profile.primaryStyle,
+      }));
+
+    const responseRatio = players.length > 0 ? totalResponses / players.length : 0;
+    const avgStreak =
+      players.length > 0
+        ? players.reduce((acc, p) => acc + Math.min(p.streak, 4), 0) / players.length
+        : 0;
+    const roomEnergy = Math.min(
+      100,
+      Math.round(
+        (players.length > 0 ? 35 : 0) +
+          responseRatio * 45 +
+          Math.min(20, avgStreak * 10)
+      )
+    );
+
+    const phaseCounts: Record<Exclude<ArenaPhase, 'LOBBY' | 'CELEBRATE_REVEAL'>, number> = {
+      WARMUP: this.getPhaseQuestions(room, 'WARMUP').length,
+      DISC_TEST: this.getPhaseQuestions(room, 'DISC_TEST').length,
+      SPEED_BATTLE: this.getPhaseQuestions(room, 'SPEED_BATTLE').length,
+      CRAZY_CHOICE: this.getPhaseQuestions(room, 'CRAZY_CHOICE').length,
+      CHALLENGE_MODE: this.getPhaseQuestions(room, 'CHALLENGE_MODE').length,
+      FINAL_BATTLE: this.getPhaseQuestions(room, 'FINAL_BATTLE').length,
+    };
+
+    const maskedQuestion =
+      currentQuestion && room.subState !== 'REVEAL'
+        ? { ...currentQuestion, correctOptionId: undefined }
+        : currentQuestion;
+
+    room.lastTickMs = Math.max(1, Date.now() - t0);
+
+    return {
+      roomId: room.roomId,
+      roomName: room.roomName,
+      phase: room.phase,
+      subState: room.subState,
+      questionIndex: room.questionIndex,
+      totalPhaseQuestions: this.getPhaseQuestions(room, room.phase).length,
+      currentQuestion: maskedQuestion,
+      timerRemainingSec: room.timerRemainingSec,
+      timerTotalSec: room.timerTotalSec,
+      isPaused: room.isPaused,
+      isFrozen: room.isFrozen,
+      isSuddenDeath: room.isSuddenDeath,
+      playerCount: players.length,
+      humanCount: humanPlayers.length,
+      botCount,
+      connectedCount,
+      roomEnergy,
+      questionStats: {
+        totalResponses,
+        optionCounts,
+        majorityOptionId,
+        minorityOptionId,
+        avgReactionMs:
+          room.roundAnswers.size > 0
+            ? Math.round(totalReaction / room.roundAnswers.size)
+            : 0,
+      },
+      teamStandings: this.computeTeamStandings(room),
+      topPlayers,
+      discDistribution,
+      recentPowerUps: room.recentPowerUps,
+      moments: this.computeMoments(room),
+      phaseCounts,
+      tickMs: room.lastTickMs,
+    };
+  }
+
+  private buildPlayerPrivateState(
+    room: ActiveRoom,
+    player: PlayerRecord
+  ): PlayerPrivateState {
+    const ans = room.roundAnswers.get(player.id);
+    const lastRes = room.lastRoundResults.get(player.id);
+    return {
+      id: player.id,
+      token: player.token,
+      nickname: player.nickname,
+      teamId: player.teamId,
+      avatar: player.avatar,
+      score: player.score,
+      rank: player.rank,
+      rankGain: player.rankGain,
+      streak: player.streak,
+      powerUps: { ...player.powerUps },
+      hasAnsweredCurrent: Boolean(ans),
+      currentAnswerOptionId: ans?.optionId ?? null,
+      currentPowerUp: ans?.powerUp ?? null,
+      lastRoundDelta: lastRes?.delta ?? null,
+      lastRoundCorrect: lastRes?.correct ?? null,
+      lastRoundNote: lastRes?.note ?? null,
+      discAnsweredCount: player.discAnsweredIds.length,
+      discTotalQuestions: this.getPhaseQuestions(room, 'DISC_TEST').length,
+      profile: player.profile,
+      telemetry: player.telemetry,
+    };
+  }
+
+  private tickRoomTimers(): void {
+    for (const room of this.rooms.values()) {
+      if (room.isPaused) continue;
+      if (room.subState !== 'ACTIVE' && room.subState !== 'MEMORY_PREVIEW') continue;
+
+      if (room.timerRemainingSec > 0) {
+        room.timerRemainingSec -= 1;
+        room.dirty = true;
+      }
+
+      if (room.timerRemainingSec <= 0) {
+        if (room.subState === 'MEMORY_PREVIEW') {
+          const q = this.getCurrentQuestion(room);
+          if (q) {
+            room.subState = 'ACTIVE';
+            const limit = room.isSuddenDeath
+              ? Math.max(8, Math.floor(q.timeLimitSec * 0.65))
+              : q.timeLimitSec;
+            room.timerTotalSec = limit;
+            room.timerRemainingSec = limit;
+            room.questionStartedAt = Date.now();
+            room.dirty = true;
+            this.scheduleBotRoundAnswers(room);
+          }
+        } else if (room.subState === 'ACTIVE') {
+          this.resolveAndRevealCurrentQuestion(room);
+        }
+      }
+    }
+  }
+
+  private flushDirtyRooms(): void {
+    for (const room of this.rooms.values()) {
+      if (!room.dirty && room.dirtyPlayers.size === 0) continue;
+
+      const snapshotStr = room.dirty
+        ? JSON.stringify({ t: 'S', d: this.buildPublicSnapshot(room) })
+        : null;
+
+      for (const sock of room.sockets) {
+        if (sock.ws.readyState !== WebSocket.OPEN) continue;
+
+        if (snapshotStr) {
+          sock.ws.send(snapshotStr);
+        }
+
+        if (sock.playerId && room.dirtyPlayers.has(sock.playerId)) {
+          const player = room.players.get(sock.playerId);
+          if (player) {
+            this.safeSend(sock.ws, {
+              t: 'P',
+              d: this.buildPlayerPrivateState(room, player),
+            });
+          }
+        }
+      }
+
+      room.dirty = false;
+      room.dirtyPlayers.clear();
+    }
+  }
+
+  private clearBotTimers(room: ActiveRoom): void {
+    for (const t of room.botTimers) clearTimeout(t);
+    room.botTimers = [];
+  }
+
+  private scheduleBotDiscCompletions(room: ActiveRoom): void {
+    const discQs = this.getPhaseQuestions(room, 'DISC_TEST');
+    if (discQs.length === 0) return;
+
+    const bots = Array.from(room.players.values()).filter(
+      (p) => p.isBot && p.discAnsweredIds.length < discQs.length
+    );
+    if (bots.length === 0) return;
+
+    // Complete bots in 10 smooth waves across 5 seconds so Stage DISC bar animates smoothly
+    const waves = 10;
+    const chunkSize = Math.ceil(bots.length / waves);
+
+    for (let w = 0; w < waves; w++) {
+      const slice = bots.slice(w * chunkSize, (w + 1) * chunkSize);
+      const timer = setTimeout(() => {
+        if (room.phase !== 'DISC_TEST') return;
+        for (const bot of slice) {
+          const favored = bot.profile.primaryStyle;
+          for (const q of discQs) {
+            if (bot.discAnsweredIds.includes(q.id)) continue;
+            const matchOpt =
+              Math.random() < 0.68
+                ? q.options.find((o) => o.discWeight === favored) ?? q.options[0]
+                : q.options[Math.floor(Math.random() * q.options.length)];
+            bot.discAnsweredIds.push(q.id);
+            if (matchOpt?.discWeight) {
+              bot.discTestScores[matchOpt.discWeight] += 1;
+            }
+          }
+          bot.score += 500;
+          bot.profile = computeHybridProfile(bot.discTestScores, bot.telemetry);
+        }
+        this.recalculateRanks(room);
+        room.dirty = true;
+      }, 450 + w * 480);
+      room.botTimers.push(timer);
+    }
+  }
+
+  private scheduleBotRoundAnswers(room: ActiveRoom): void {
+    const q = this.getCurrentQuestion(room);
+    if (!q) return;
+
+    const bots = Array.from(room.players.values()).filter(
+      (p) => p.isBot && !room.roundAnswers.has(p.id)
+    );
+    if (bots.length === 0) return;
+
+    // Wave-based execution supports 500 bots with minimal timers and smooth real-time progress bar
+    const waves = 12;
+    const chunkSize = Math.ceil(bots.length / waves);
+    const maxDelayMs = Math.max(2500, (room.timerTotalSec - 2) * 1000);
+
+    for (let w = 0; w < waves; w++) {
+      const slice = bots.slice(w * chunkSize, (w + 1) * chunkSize);
+      const delayMs = Math.round(700 + (w / waves) * maxDelayMs);
+
+      const timer = setTimeout(() => {
+        if (room.subState !== 'ACTIVE' || room.isPaused) return;
+        const curr = this.getCurrentQuestion(room);
+        if (!curr || curr.id !== q.id) return;
+
+        for (const bot of slice) {
+          if (room.roundAnswers.has(bot.id)) continue;
+          let pickedId = q.options[Math.floor(Math.random() * q.options.length)].id;
+
+          if (q.correctOptionId) {
+            // C & D bots have slightly higher accuracy, D & I answer faster
+            const acc = bot.profile.primaryStyle === 'C' ? 0.78 : bot.profile.primaryStyle === 'D' ? 0.72 : 0.64;
+            if (Math.random() < acc) {
+              pickedId = q.correctOptionId;
+            }
+          } else if (room.phase === 'CRAZY_CHOICE') {
+            // Realistic social clustering so one choice becomes a clear majority
+            const r = Math.random();
+            if (r < 0.48) pickedId = q.options[1]?.id ?? q.options[0].id;
+            else if (r < 0.76) pickedId = q.options[0].id;
+            else if (r < 0.92) pickedId = q.options[2]?.id ?? q.options[0].id;
+            else pickedId = q.options[3]?.id ?? q.options[0].id;
+          }
+
+          let powerUp: PowerUpType | null = null;
+          if (room.phase === 'FINAL_BATTLE' && Math.random() < 0.35) {
+            const avail = (Object.keys(bot.powerUps) as PowerUpType[]).filter(
+              (k) => bot.powerUps[k]
+            );
+            if (avail.length > 0) {
+              powerUp = avail[Math.floor(Math.random() * avail.length)];
+            }
+          }
+
+          const jitter = Math.round(Math.random() * 650);
+          this.handlePlayerAnswer(room, bot.id, q.id, pickedId, delayMs + jitter, powerUp);
+        }
+      }, delayMs);
+
+      room.botTimers.push(timer);
+    }
+  }
+
+  private safeSend(ws: WebSocket, obj: unknown): void {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(obj));
+    }
+  }
+}

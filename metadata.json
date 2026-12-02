@@ -1,0 +1,8 @@
+{
+  "name": "Game Arena",
+  "description": "Interactive real-time workshop & team building game arena with smartphone controller, live big-screen leaderboard, and hybrid DISC personality discovery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

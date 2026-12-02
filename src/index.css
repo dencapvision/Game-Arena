@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Kanit", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Thai", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  --arena-bg: #F8FAFC;
+  --arena-surface: #FFFFFF;
+  --arena-stage-bg: #090D16;
+  --arena-stage-surface: #121A2B;
+  --team-red: #FF4D6D;
+  --team-cyan: #00E5FF;
+  --team-amber: #FFB703;
+  --team-emerald: #06D6A0;
+  --team-violet: #9B5DE5;
+}
+
+.dark {
+  --arena-bg: #0F172A;
+  --arena-surface: #1E293B;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.player-viewport-lock {
+  height: 100dvh;
+  max-height: 100dvh;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

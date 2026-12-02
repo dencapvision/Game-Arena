@@ -1,0 +1,641 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  Bot,
+  Check,
+  Copy,
+  Edit3,
+  Eye,
+  Flame,
+  Lock,
+  Monitor,
+  Pause,
+  Play,
+  Printer,
+  RotateCcw,
+  SkipForward,
+  Sparkles,
+  Trophy,
+  Unlock,
+  Users,
+  Zap,
+} from 'lucide-react';
+import { useArenaSocket } from '../../hooks/useArenaSocket';
+import {
+  PHASE_META,
+  TEAMS,
+  type ArenaPhase,
+  type ArenaQuestion,
+  type TeamDynamicsReport,
+} from '../../shared/types';
+import { QuestionBankEditor } from './QuestionBankEditor';
+
+interface HostConsoleViewProps {
+  roomId: string;
+  onExit: () => void;
+  onSwitchToStage: () => void;
+  onSwitchToPlayer: () => void;
+}
+
+const ORDERED_PHASES: ArenaPhase[] = [
+  'LOBBY',
+  'WARMUP',
+  'DISC_TEST',
+  'SPEED_BATTLE',
+  'CRAZY_CHOICE',
+  'CHALLENGE_MODE',
+  'FINAL_BATTLE',
+  'CELEBRATE_REVEAL',
+];
+
+export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
+  roomId,
+  onExit,
+  onSwitchToStage,
+  onSwitchToPlayer,
+}) => {
+  const joinParams = useMemo(() => ({ roomId, role: 'host' as const }), [roomId]);
+  const { snapshot, status, errorMessage, sendHostCommand } = useArenaSocket(joinParams);
+
+  const [activeTab, setActiveTab] = useState<'control' | 'questions' | 'report'>('control');
+  const [questions, setQuestions] = useState<ArenaQuestion[]>([]);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [botBusy, setBotBusy] = useState(false);
+  const [report, setReport] = useState<TeamDynamicsReport | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/rooms/${roomId}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.questions)) setQuestions(d.questions as ArenaQuestion[]);
+      })
+      .catch(() => {});
+  }, [roomId]);
+
+  const handleCopyJoinLink = () => {
+    const url = `${window.location.origin}/?join=${roomId}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedLink(true);
+    window.setTimeout(() => setCopiedLink(false), 1800);
+  };
+
+  const handleSpawnBots = async (count: number) => {
+    setBotBusy(true);
+    try {
+      await fetch(`/api/rooms/${roomId}/bots`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ count }),
+      });
+    } finally {
+      setBotBusy(false);
+    }
+  };
+
+  const handleGenerateTeamReport = async () => {
+    setReportLoading(true);
+    setReportError(null);
+    try {
+      const res = await fetch('/api/ai/team-report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'ไม่สามารถสร้างรายงานทีมได้');
+      }
+      setReport(data.report as TeamDynamicsReport);
+    } catch (err) {
+      setReportError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI');
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
+  if (errorMessage) {
+    return (
+      <div className="min-h-screen bg-[#090D16] text-slate-100 flex flex-col items-center justify-center p-8 text-center">
+        <h2 className="font-display text-2xl font-bold text-[#FF4D6D]">{errorMessage}</h2>
+        <button
+          type="button"
+          onClick={onExit}
+          className="mt-5 rounded-xl bg-[#00E5FF] px-6 py-2.5 text-sm font-bold text-[#090D16] cursor-pointer"
+        >
+          กลับหน้าหลัก
+        </button>
+      </div>
+    );
+  }
+
+  if (!snapshot) {
+    return (
+      <div className="min-h-screen bg-[#090D16] text-slate-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="font-display text-xl font-bold text-[#00E5FF]">
+            กำลังเชื่อมต่อ Host Console...
+          </div>
+          <div className="mt-1 text-xs text-slate-400">Room PIN {roomId}</div>
+        </div>
+      </div>
+    );
+  }
+
+  const phaseMeta = PHASE_META[snapshot.phase];
+  const responseRatePct =
+    snapshot.playerCount > 0
+      ? Math.min(100, Math.round((snapshot.questionStats.totalResponses / snapshot.playerCount) * 100))
+      : 0;
+
+  return (
+    <div className="min-h-screen bg-[#090D16] text-slate-50 flex flex-col">
+      {/* Host Top Bar */}
+      <header className="border-b border-white/10 bg-[#090D16]/95 px-5 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4 print:hidden">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onExit}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer shrink-0"
+            aria-label="กลับหน้าหลัก"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div className="min-w-0">
+            <div className="font-display text-lg font-extrabold truncate">
+              Host Console · {snapshot.roomName}
+            </div>
+            <div className="flex items-center gap-2 text-xs text-slate-400">
+              <span className="font-mono-num font-bold text-[#00E5FF]">PIN {snapshot.roomId}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-num">{snapshot.playerCount} ผู้เล่น</span>
+              <span aria-hidden="true">·</span>
+              <span>{status === 'connected' ? 'เชื่อมต่อสด' : 'กำลังต่อใหม่'}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Workspace View Tabs */}
+        <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-[#121A2B] p-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('control')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'control'
+                ? 'bg-[#00E5FF] text-[#090D16]'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            <Zap className="h-3.5 w-3.5" />
+            แผงคุมเกม
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('questions')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'questions'
+                ? 'bg-[#00E5FF] text-[#090D16]'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            <Edit3 className="h-3.5 w-3.5" />
+            แก้ไขโจทย์ ({questions.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('report')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'report'
+                ? 'bg-[#00E5FF] text-[#090D16]'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            รายงานทีม AI
+          </button>
+        </div>
+
+        {/* Quick Screen Jump & Copy Link */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleCopyJoinLink}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {copiedLink ? <Check className="h-3.5 w-3.5 text-[#06D6A0]" /> : <Copy className="h-3.5 w-3.5" />}
+            {copiedLink ? 'คัดลอกลิงก์แล้ว' : 'ลิงก์ผู้เล่น'}
+          </button>
+          <button
+            type="button"
+            onClick={onSwitchToPlayer}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            ดูจอมือถือ
+          </button>
+          <button
+            type="button"
+            onClick={onSwitchToStage}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFB703] px-4 py-2 text-xs font-bold text-[#090D16] hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Monitor className="h-3.5 w-3.5" />
+            เปิดจอใหญ่ Stage
+          </button>
+        </div>
+      </header>
+
+      <main className="flex-1 mx-auto w-full max-w-[1440px] px-5 lg:px-8 py-6">
+        {/* ==================== TAB 1: LIVE FACILITATOR CONTROL ==================== */}
+        {activeTab === 'control' && (
+          <div className="space-y-6">
+            {/* Phase Stepper Rail */}
+            <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-4">
+              <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
+                <span>ลำดับกิจกรรม 90 นาที (กดข้ามหรือสลับเฟสได้ทันที)</span>
+                <span style={{ color: phaseMeta.accent }} className="font-semibold">
+                  กำลังอยู่ที่: {phaseMeta.step}. {phaseMeta.label}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                {ORDERED_PHASES.map((phase) => {
+                  const meta = PHASE_META[phase];
+                  const active = snapshot.phase === phase;
+                  return (
+                    <button
+                      key={phase}
+                      type="button"
+                      onClick={() => sendHostCommand('SET_PHASE', { phase })}
+                      className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#090D16] text-white'
+                          : 'border-white/10 bg-white/[0.02] text-slate-400 hover:bg-white/5 hover:text-slate-200'
+                      }`}
+                      style={active ? { borderColor: meta.accent } : undefined}
+                    >
+                      <div
+                        className="font-mono-num text-[11px] font-bold"
+                        style={{ color: active ? meta.accent : undefined }}
+                      >
+                        {meta.step} · {meta.duration}
+                      </div>
+                      <div className="mt-0.5 text-xs font-semibold truncate">{meta.label}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 2-Column Main Cockpit */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left 7 cols: Active Pacing Deck + Current Question Preview */}
+              <div className="lg:col-span-7 space-y-6">
+                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <div className="text-xs font-semibold" style={{ color: phaseMeta.accent }}>
+                        {phaseMeta.label} · สถานะ: {snapshot.subState}
+                      </div>
+                      <h2 className="mt-1 font-display text-2xl font-extrabold">
+                        {snapshot.currentQuestion
+                          ? `ข้อ ${snapshot.questionIndex + 1}/${snapshot.totalPhaseQuestions}: ${snapshot.currentQuestion.prompt}`
+                          : phaseMeta.thaiLabel}
+                      </h2>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-mono-num text-3xl font-extrabold text-[#00E5FF]">
+                        {snapshot.timerRemainingSec}s
+                      </div>
+                      <div className="text-[11px] text-slate-400">เวลาที่เหลือ</div>
+                    </div>
+                  </div>
+
+                  {/* Primary Pacing Buttons */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <button
+                      type="button"
+                      disabled={snapshot.phase === 'LOBBY' || snapshot.phase === 'CELEBRATE_REVEAL'}
+                      onClick={() => sendHostCommand('START_QUESTION')}
+                      className="min-h-[52px] rounded-xl bg-[#06D6A0] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-35 whitespace-nowrap"
+                    >
+                      <Play className="h-4 w-4" />
+                      เริ่มข้อนี้
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={
+                        snapshot.phase === 'LOBBY' ||
+                        snapshot.phase === 'CELEBRATE_REVEAL' ||
+                        snapshot.subState === 'REVEAL'
+                      }
+                      onClick={() => sendHostCommand('LOCK_AND_REVEAL')}
+                      className="min-h-[52px] rounded-xl bg-[#FFB703] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-35 whitespace-nowrap"
+                    >
+                      <Eye className="h-4 w-4" />
+                      เฉลยคำตอบ
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={snapshot.phase === 'LOBBY' || snapshot.phase === 'CELEBRATE_REVEAL'}
+                      onClick={() => sendHostCommand('SHOW_LEADERBOARD')}
+                      className="min-h-[52px] rounded-xl bg-[#9B5DE5] px-4 py-3 text-sm font-bold text-white flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-35 whitespace-nowrap"
+                    >
+                      <Trophy className="h-4 w-4" />
+                      Leaderboard
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        snapshot.phase === 'LOBBY'
+                          ? sendHostCommand('SET_PHASE', { phase: 'WARMUP' })
+                          : sendHostCommand('NEXT_QUESTION')
+                      }
+                      className="min-h-[52px] rounded-xl bg-[#00E5FF] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer whitespace-nowrap"
+                    >
+                      <SkipForward className="h-4 w-4" />
+                      {snapshot.phase === 'LOBBY' ? 'เริ่ม Warm-up' : 'ข้อ / ด่านถัดไป'}
+                    </button>
+                  </div>
+
+                  {/* Secondary Facilitator Modifiers */}
+                  <div className="flex flex-wrap items-center gap-2.5 border-t border-white/10 pt-4">
+                    <button
+                      type="button"
+                      onClick={() => sendHostCommand('TOGGLE_PAUSE')}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                        snapshot.isPaused
+                          ? 'border-[#FFB703] bg-[#FFB703]/15 text-[#FFB703]'
+                          : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                      }`}
+                    >
+                      <Pause className="h-3.5 w-3.5" />
+                      {snapshot.isPaused ? 'กำลังพัก (กดเล่นต่อ)' : 'Pause เวลา'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => sendHostCommand('TOGGLE_FREEZE')}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                        snapshot.isFrozen
+                          ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF]'
+                          : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                      }`}
+                    >
+                      {snapshot.isFrozen ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                      {snapshot.isFrozen ? 'ปลดล็อกคะแนน' : 'Score Freeze'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => sendHostCommand('TOGGLE_SUDDEN_DEATH')}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                        snapshot.isSuddenDeath
+                          ? 'border-[#FF4D6D] bg-[#FF4D6D]/15 text-[#FF4D6D]'
+                          : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                      }`}
+                    >
+                      <Flame className="h-3.5 w-3.5" />
+                      Sudden Death (1.5X)
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => sendHostCommand('RESET_SCORES')}
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-400 hover:text-[#FF4D6D] cursor-pointer whitespace-nowrap"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      รีเซ็ตคะแนนทั้งห้อง
+                    </button>
+                  </div>
+                </section>
+
+                {/* Bot Swarm Simulator for 500-User Load & Solo Demo Testing */}
+                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Bot className="h-5 w-5 text-[#00E5FF]" />
+                      <h3 className="font-display text-lg font-bold">
+                        โหมดจำลองผู้เล่น (Bot Swarm &amp; 500-User Load Test)
+                      </h3>
+                    </div>
+                    <span className="font-mono-num text-xs text-slate-400">
+                      ผู้เล่นจริง {snapshot.humanCount} · บอท {snapshot.botCount} · Broadcast Tick{' '}
+                      {snapshot.tickMs}ms
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    จำลองผู้เข้าร่วมที่มีโปรไฟล์ DISC แตกต่างกันให้เข้ามาตอบคำถาม ใช้ Power-up และไต่อันดับบนจอใหญ่พร้อมกันสูงสุด 500 คนได้ทันที
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {[10, 50, 100, 500].map((qty) => (
+                      <button
+                        key={qty}
+                        type="button"
+                        disabled={botBusy}
+                        onClick={() => handleSpawnBots(qty)}
+                        className="rounded-xl border border-white/15 bg-[#090D16] px-4 py-2 text-xs font-bold text-white hover:border-[#00E5FF] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      >
+                        +{qty} บอท
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={botBusy || snapshot.botCount === 0}
+                      onClick={() => handleSpawnBots(0)}
+                      className="rounded-xl border border-[#FF4D6D]/30 bg-[#FF4D6D]/10 px-4 py-2 text-xs font-bold text-[#FF4D6D] hover:bg-[#FF4D6D]/20 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                    >
+                      ล้างบอททั้งหมด
+                    </button>
+                  </div>
+                </section>
+              </div>
+
+              {/* Right 5 cols: Room Energy, Live Response Rate & Team Standings */}
+              <div className="lg:col-span-5 space-y-6">
+                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-5">
+                  <h3 className="font-display text-lg font-bold">Room Energy &amp; Response Rate</h3>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="rounded-xl bg-[#090D16] p-4">
+                      <div className="text-xs text-slate-400">อัตราการตอบสด</div>
+                      <div className="mt-1 font-display text-3xl font-extrabold tabular-nums text-white">
+                        {snapshot.questionStats.totalResponses}
+                        <span className="text-lg text-slate-500">/{snapshot.playerCount}</span>
+                      </div>
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full bg-[#06D6A0] transition-all duration-300"
+                          style={{ width: `${responseRatePct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-[#090D16] p-4">
+                      <div className="text-xs text-slate-400">Room Energy</div>
+                      <div className="mt-1 font-display text-3xl font-extrabold tabular-nums text-[#FFB703]">
+                        {snapshot.roomEnergy}%
+                      </div>
+                      <div className="mt-2 text-[11px] font-mono-num text-slate-400">
+                        ความเร็วเฉลี่ย{' '}
+                        {snapshot.questionStats.avgReactionMs > 0
+                          ? `${(snapshot.questionStats.avgReactionMs / 1000).toFixed(2)}s`
+                          : '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Team Standings Live Compact Table */}
+                  <div className="border-t border-white/10 pt-4">
+                    <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
+                      <span>อันดับคะแนน 5 ทีม</span>
+                      <span className="flex items-center gap-1">
+                        <Users className="h-3.5 w-3.5" /> อัปเดตทุก 150ms
+                      </span>
+                    </div>
+                    <div className="space-y-2.5">
+                      {snapshot.teamStandings.map((st, idx) => {
+                        const team = TEAMS.find((t) => t.id === st.teamId)!;
+                        return (
+                          <div
+                            key={st.teamId}
+                            className="flex items-center justify-between rounded-xl bg-[#090D16] px-3.5 py-2.5 text-sm"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="font-mono-num text-xs text-slate-500">#{idx + 1}</span>
+                              <span
+                                className="font-semibold truncate"
+                                style={{ color: team.color }}
+                              >
+                                {team.thaiName}
+                              </span>
+                              <span className="text-xs text-slate-500 font-mono-num">
+                                ({st.memberCount})
+                              </span>
+                            </div>
+                            <span className="font-mono-num font-bold text-white">
+                              {st.score.toLocaleString()}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 2: QUESTION BANK EDITOR ==================== */}
+        {activeTab === 'questions' && (
+          <QuestionBankEditor
+            roomId={roomId}
+            questions={questions}
+            onQuestionsUpdated={setQuestions}
+          />
+        )}
+
+        {/* ==================== TAB 3: AI TEAM DYNAMICS REPORT ==================== */}
+        {activeTab === 'report' && (
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
+              <div>
+                <h2 className="font-display text-2xl font-bold">
+                  AI Team Dynamics &amp; Facilitator Debrief Kit
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  สรุปจุดแข็งขององค์กร สัดส่วน DISC และคำแนะนำการโค้ชทีมจากข้อมูลการเล่นจริงในห้องนี้ด้วย Gemini AI
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5">
+                {report && (
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10 cursor-pointer whitespace-nowrap"
+                  >
+                    <Printer className="h-4 w-4" />
+                    พิมพ์ / บันทึก PDF
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={reportLoading}
+                  onClick={handleGenerateTeamReport}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#00E5FF] px-5 py-2.5 text-xs font-bold text-[#090D16] hover:opacity-90 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  {reportLoading ? 'กำลังวิเคราะห์ข้อมูลทั้งห้อง...' : 'สร้างรายงานสรุปองค์กร AI'}
+                </button>
+              </div>
+            </div>
+
+            {reportError && (
+              <div className="rounded-2xl border border-[#FF4D6D]/40 bg-[#FF4D6D]/10 p-4 text-sm text-[#FF4D6D]">
+                {reportError}
+              </div>
+            )}
+
+            {report ? (
+              <article className="rounded-3xl border border-white/10 bg-[#121A2B] p-8 space-y-6 print:border-slate-300 print:bg-white print:text-slate-900">
+                <div className="border-b border-white/10 pb-5 print:border-slate-200">
+                  <div className="text-xs font-semibold text-[#00E5FF] print:text-slate-600">
+                    GAME ARENA EXECUTIVE REPORT · {snapshot.roomName} · {snapshot.playerCount} PLAYERS
+                  </div>
+                  <h1 className="mt-2 font-display text-3xl font-extrabold">{report.headline}</h1>
+                  <div className="mt-2 text-sm font-semibold text-[#FFB703] print:text-slate-700">
+                    วัฒนธรรมหลักของห้องนี้: {report.dominantCulture}
+                  </div>
+                </div>
+
+                <p className="text-base leading-relaxed text-slate-200 print:text-slate-800">
+                  {report.executiveSummary}
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {report.teamHighlights.map((th, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-2xl border border-white/10 bg-[#090D16] p-5 space-y-2 print:border-slate-200 print:bg-slate-50"
+                    >
+                      <div className="font-display text-lg font-bold text-[#00E5FF] print:text-slate-900">
+                        {th.teamName}
+                      </div>
+                      <p className="text-sm text-slate-300 print:text-slate-700">
+                        <strong>จุดแข็ง:</strong> {th.strength}
+                      </p>
+                      <p className="text-xs text-slate-400 print:text-slate-600">
+                        <strong>Coaching Tip:</strong> {th.coachingTip}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-[#090D16] p-5 print:border-slate-200 print:bg-slate-50">
+                  <h3 className="font-display text-lg font-bold">
+                    แนวทาง Debrief สำหรับวิทยากรและผู้นำทีม
+                  </h3>
+                  <ul className="mt-3 space-y-2 text-sm text-slate-300 print:text-slate-800 list-disc list-inside">
+                    {report.facilitatorActions.map((act, idx) => (
+                      <li key={idx}>{act}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <blockquote className="border-t border-white/10 pt-5 font-display text-xl font-bold text-[#FFB703] print:border-slate-200 print:text-slate-900">
+                  “{report.closingQuote}”
+                </blockquote>
+              </article>
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-[#121A2B] p-12 text-center text-slate-400">
+                กดปุ่ม “สร้างรายงานสรุปองค์กร AI” ด้านบนหลังจากมีผู้เล่นหรือบอทแข่งขันในห้องแล้ว เพื่อสร้างบทวิเคราะห์พร้อมสั่งพิมพ์เป็น PDF
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};
