@@ -14,7 +14,7 @@ import type { ArenaQuestion } from './src/shared/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const PORT = Number(process.env.PORT || 3000);
+const PORT = 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
 async function startServer() {
@@ -125,7 +125,7 @@ async function startServer() {
 
   // ==================== HTTP + WEBSOCKET SERVER ====================
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({ noServer: true });
 
   wss.on('connection', (ws) => {
     ws.on('message', (data) => {
@@ -139,13 +139,72 @@ async function startServer() {
     });
   });
 
+  server.on('upgrade', (request, socket, head) => {
+    const pathname = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`).pathname;
+    if (pathname === '/ws') {
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        wss.emit('connection', ws, request);
+      });
+    }
+  });
+
   // ==================== VITE DEV / PROD STATIC ====================
   if (!isProduction) {
+    process.env.DISABLE_HMR = 'true';
+
+    // HMR is disabled in AI Studio; serve a clean no-WebSocket client shim with full style support
+    // so /@vite/client never opens a failing HMR WebSocket on port 24678.
+    app.get('/@vite/client', (_req, res) => {
+      res.type('application/javascript; charset=utf-8').send(`
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    decline() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (!url || !queryToInject) return url;
+  return url.includes('?') ? url + '&' + queryToInject : url + '?' + queryToInject;
+}
+export class ErrorOverlay extends HTMLElement {}
+`);
+    });
+
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
         hmr: false,
+        ws: false,
       },
       appType: 'spa',
     });
