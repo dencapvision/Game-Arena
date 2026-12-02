@@ -5,11 +5,19 @@
 
 import { useEffect, useState } from 'react';
 import { HostConsoleView } from './components/host/HostConsoleView';
+import { HostLoginView } from './components/host/HostLoginView';
 import { PlayerArenaView } from './components/player/PlayerArenaView';
 import { ArenaEntryPortal } from './components/portal/ArenaEntryPortal';
 import { OfflineIndicator } from './components/shared/PWAControls';
 import { StageArenaView } from './components/stage/StageArenaView';
 import { getSavedPlayerToken } from './hooks/useArenaSocket';
+import {
+  clearAuthSession,
+  fetchCurrentController,
+  getStoredAuthToken,
+  getStoredUser,
+  type ControllerUser,
+} from './services/authService';
 import type { TeamId } from './shared/types';
 
 type ActiveRoute =
@@ -23,19 +31,33 @@ type ActiveRoute =
       playerToken?: string;
     }
   | { view: 'stage'; roomId: string }
+  | { view: 'host-login'; initialRoomId?: string }
   | { view: 'host'; roomId: string };
+
+function isHostUrl(pathname: string, params: URLSearchParams): boolean {
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  return normalizedPath === '/host' || normalizedPath === '/gm' || params.has('host');
+}
 
 function getInitialRouteFromUrl(): ActiveRoute {
   if (typeof window === 'undefined') return { view: 'portal' };
   const params = new URLSearchParams(window.location.search);
+
   const stagePin = params.get('stage');
   if (stagePin && /^\d{6}$/.test(stagePin)) {
     return { view: 'stage', roomId: stagePin };
   }
-  const hostPin = params.get('host');
-  if (hostPin && /^\d{6}$/.test(hostPin)) {
-    return { view: 'host', roomId: hostPin };
+
+  if (isHostUrl(window.location.pathname, params)) {
+    const hostParam = params.get('host');
+    const validRoomId = hostParam && /^\d{6}$/.test(hostParam) ? hostParam : undefined;
+    const token = getStoredAuthToken();
+    if (token && validRoomId) {
+      return { view: 'host', roomId: validRoomId };
+    }
+    return { view: 'host-login', initialRoomId: validRoomId };
   }
+
   const joinPin = params.get('join');
   if (joinPin && /^\d{6}$/.test(joinPin)) {
     const saved = getSavedPlayerToken(joinPin);
@@ -44,11 +66,13 @@ function getInitialRouteFromUrl(): ActiveRoute {
     }
     return { view: 'portal', initialPin: joinPin };
   }
+
   return { view: 'portal' };
 }
 
 export default function App() {
   const [route, setRoute] = useState<ActiveRoute>(() => getInitialRouteFromUrl());
+  const [currentUser, setCurrentUser] = useState<ControllerUser | null>(() => getStoredUser());
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('ga_theme');
@@ -73,25 +97,81 @@ export default function App() {
     }
   }, [isDark]);
 
-  const updateUrlQuery = (query: string) => {
+  // Verify stored controller token on mount when a token is present
+  useEffect(() => {
+    const token = getStoredAuthToken();
+    if (!token) {
+      setCurrentUser(null);
+      return;
+    }
+    let cancelled = false;
+    fetchCurrentController()
+      .then((user) => {
+        if (cancelled) return;
+        if (user) {
+          setCurrentUser(user);
+        } else {
+          clearAuthSession();
+          setCurrentUser(null);
+          setRoute((prev) =>
+            prev.view === 'host' ? { view: 'host-login', initialRoomId: prev.roomId } : prev,
+          );
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        clearAuthSession();
+        setCurrentUser(null);
+        setRoute((prev) =>
+          prev.view === 'host' ? { view: 'host-login', initialRoomId: prev.roomId } : prev,
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const updateUrl = (query: string) => {
     if (typeof window === 'undefined') return;
-    const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+    const nextUrl = query ? `/?${query}` : '/';
     window.history.replaceState({}, '', nextUrl);
   };
 
   const goPortal = () => {
-    updateUrlQuery('');
+    updateUrl('');
     setRoute({ view: 'portal' });
   };
 
   const goStage = (roomId: string) => {
-    updateUrlQuery(`stage=${roomId}`);
+    updateUrl(`stage=${roomId}`);
     setRoute({ view: 'stage', roomId });
   };
 
+  const goHostLogin = (initialRoomId?: string) => {
+    updateUrl(initialRoomId ? `host=${initialRoomId}` : 'host=login');
+    setRoute({ view: 'host-login', initialRoomId });
+  };
+
   const goHost = (roomId: string) => {
-    updateUrlQuery(`host=${roomId}`);
+    const token = getStoredAuthToken();
+    if (!token || !currentUser) {
+      goHostLogin(roomId);
+      return;
+    }
+    updateUrl(`host=${roomId}`);
     setRoute({ view: 'host', roomId });
+  };
+
+  const handleHostAuthenticated = (user: ControllerUser, roomId: string) => {
+    setCurrentUser(user);
+    updateUrl(`host=${roomId}`);
+    setRoute({ view: 'host', roomId });
+  };
+
+  const handleLogout = () => {
+    clearAuthSession();
+    setCurrentUser(null);
+    goHostLogin();
   };
 
   const goPlayer = (args: {
@@ -101,7 +181,7 @@ export default function App() {
     avatar?: string;
     playerToken?: string;
   }) => {
-    updateUrlQuery(`join=${args.roomId}`);
+    updateUrl(`join=${args.roomId}`);
     setRoute({ view: 'player', ...args });
   };
 
@@ -111,8 +191,7 @@ export default function App() {
         <ArenaEntryPortal
           initialRoomPin={route.initialPin}
           onJoinAsPlayer={goPlayer}
-          onOpenStage={goStage}
-          onOpenHost={goHost}
+          onOpenHostLogin={() => goHostLogin()}
         />
       )}
 
@@ -137,9 +216,19 @@ export default function App() {
         />
       )}
 
+      {route.view === 'host-login' && (
+        <HostLoginView
+          initialRoomId={route.initialRoomId}
+          onAuthenticated={handleHostAuthenticated}
+          onBackToPlayer={goPortal}
+        />
+      )}
+
       {route.view === 'host' && (
         <HostConsoleView
           roomId={route.roomId}
+          currentUser={currentUser}
+          onLogout={handleLogout}
           onExit={goPortal}
           onSwitchToStage={() => goStage(route.roomId)}
           onSwitchToPlayer={() =>

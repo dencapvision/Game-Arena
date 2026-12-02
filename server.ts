@@ -9,6 +9,15 @@ import {
   generatePlayerAIInsight,
   generateTeamDynamicsReport,
 } from './server/aiService.ts';
+import {
+  createStaff,
+  deleteStaff,
+  listStaff,
+  login,
+  updateStaff,
+  verifyToken,
+  type ControllerUser,
+} from './server/authService.ts';
 import { ArenaRoomManager } from './server/roomEngine.ts';
 import type { ArenaQuestion } from './src/shared/types.ts';
 
@@ -16,6 +25,36 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = 3000;
 const isProduction = process.env.NODE_ENV === 'production';
+
+function extractBearerToken(req: express.Request): string | null {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) {
+    return null;
+  }
+  const token = header.slice('Bearer '.length).trim();
+  return token || null;
+}
+
+function requireGameMaster(
+  req: express.Request,
+  res: express.Response
+): ControllerUser | null {
+  const token = extractBearerToken(req);
+  if (!token) {
+    res.status(401).json({ error: 'กรุณาเข้าสู่ระบบก่อนดำเนินการ' });
+    return null;
+  }
+  const user = verifyToken(token);
+  if (!user) {
+    res.status(401).json({ error: 'เซสชันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่' });
+    return null;
+  }
+  if (user.role !== 'GAME_MASTER') {
+    res.status(403).json({ error: 'เฉพาะ Game Master เท่านั้นที่สามารถจัดการทีมงานได้' });
+    return null;
+  }
+  return user;
+}
 
 async function startServer() {
   const app = express();
@@ -26,6 +65,101 @@ async function startServer() {
   // ==================== REST API ROUTES ====================
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, rooms: roomManager.listRooms().length });
+  });
+
+  // ==================== AUTH & STAFF ROUTES ====================
+  app.post('/api/auth/login', (req, res) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const result = login(email, password);
+    if (!result) {
+      res.status(401).json({
+        error: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกระงับการใช้งาน',
+      });
+      return;
+    }
+    res.json(result);
+  });
+
+  app.get('/api/auth/me', (req, res) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'ไม่พบโทเค็นยืนยันตัวตน' });
+      return;
+    }
+    const user = verifyToken(token);
+    if (!user) {
+      res.status(401).json({ error: 'เซสชันหมดอายุหรือไม่ถูกต้อง' });
+      return;
+    }
+    res.json({ user });
+  });
+
+  app.post('/api/auth/logout', (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  app.get('/api/staff', (req, res) => {
+    if (!requireGameMaster(req, res)) return;
+    res.json({ staff: listStaff() });
+  });
+
+  app.post('/api/staff', (req, res) => {
+    if (!requireGameMaster(req, res)) return;
+    try {
+      const user = createStaff({
+        email: req.body?.email,
+        name: req.body?.name,
+        password: req.body?.password,
+        role: req.body?.role,
+        permissions: req.body?.permissions,
+        active: req.body?.active,
+      });
+      res.status(201).json({ user });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'ไม่สามารถสร้างบัญชีทีมงานได้';
+      res.status(400).json({ error: message });
+    }
+  });
+
+  app.patch('/api/staff/:id', (req, res) => {
+    if (!requireGameMaster(req, res)) return;
+    try {
+      const updated = updateStaff(req.params.id, {
+        name: req.body?.name,
+        email: req.body?.email,
+        password: req.body?.password,
+        role: req.body?.role,
+        permissions: req.body?.permissions,
+        active: req.body?.active,
+      });
+      if (!updated) {
+        res.status(404).json({ error: 'ไม่พบบัญชีทีมงานที่ระบุ' });
+        return;
+      }
+      res.json({ user: updated });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'ไม่สามารถแก้ไขบัญชีทีมงานได้';
+      res.status(400).json({ error: message });
+    }
+  });
+
+  app.delete('/api/staff/:id', (req, res) => {
+    if (!requireGameMaster(req, res)) return;
+    try {
+      const deleted = deleteStaff(req.params.id);
+      if (!deleted) {
+        res.status(404).json({ error: 'ไม่พบบัญชีทีมงานที่ระบุ' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'ไม่สามารถลบบัญชีทีมงานได้';
+      res.status(400).json({ error: message });
+    }
   });
 
   app.get('/api/rooms', (_req, res) => {

@@ -6,10 +6,12 @@ import {
   Check,
   Compass,
   Copy,
+  Crown,
   Edit3,
   Eye,
   Flame,
   Lock,
+  LogOut,
   Monitor,
   Pause,
   Play,
@@ -33,12 +35,20 @@ import {
   type TeamDynamicsReport,
 } from '../../shared/types';
 import { QuestionBankEditor } from './QuestionBankEditor';
+import { StaffManagementModal } from './StaffManagementModal';
+import {
+  ROLE_META,
+  hasControllerPermission,
+  type ControllerUser,
+} from '../../services/authService';
 
 interface HostConsoleViewProps {
   roomId: string;
   onExit: () => void;
   onSwitchToStage: () => void;
   onSwitchToPlayer: () => void;
+  currentUser?: ControllerUser | null;
+  onLogout?: () => void;
 }
 
 const ORDERED_PHASES: ArenaPhase[] = [
@@ -104,6 +114,8 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
   onExit,
   onSwitchToStage,
   onSwitchToPlayer,
+  currentUser,
+  onLogout,
 }) => {
   const joinParams = useMemo(() => ({ roomId, role: 'host' as const }), [roomId]);
   const { snapshot, status, errorMessage, sendHostCommand } = useArenaSocket(joinParams);
@@ -115,6 +127,13 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
   const [report, setReport] = useState<TeamDynamicsReport | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [staffModalOpen, setStaffModalOpen] = useState(false);
+
+  const isGameMaster = currentUser?.role === 'GAME_MASTER';
+  const canEditQuestions = hasControllerPermission(currentUser, 'edit_questions');
+  const canViewReport = hasControllerPermission(currentUser, 'view_report');
+  const canControlStage = hasControllerPermission(currentUser, 'stage_control');
+  const currentRoleMeta = currentUser ? ROLE_META[currentUser.role] ?? ROLE_META.CO_HOST : null;
 
   useEffect(() => {
     fetch(`/api/rooms/${roomId}`)
@@ -277,34 +296,70 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
             <Zap className="h-3.5 w-3.5" />
             แผงคุมเกม
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('questions')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'questions'
-                ? 'bg-[#00E5FF] text-[#090D16]'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-            แก้ไขโจทย์ ({questions.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('report')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'report'
-                ? 'bg-[#00E5FF] text-[#090D16]'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            รายงานทีม AI
-          </button>
+          {canEditQuestions && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('questions')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'questions'
+                  ? 'bg-[#00E5FF] text-[#090D16]'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              แก้ไขโจทย์ ({questions.length})
+            </button>
+          )}
+          {canViewReport && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('report')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'report'
+                  ? 'bg-[#00E5FF] text-[#090D16]'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              รายงานทีม AI
+            </button>
+          )}
         </div>
 
-        {/* Quick Screen Jump & Copy Link */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Quick Screen Jump, Staff Management & Auth Controls */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {currentUser && currentRoleMeta && (
+            <div
+              className="inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold"
+              style={{
+                borderColor: `${currentRoleMeta.accent}40`,
+                backgroundColor: `${currentRoleMeta.accent}15`,
+                color: currentRoleMeta.accent,
+              }}
+              title={currentRoleMeta.description}
+            >
+              {isGameMaster ? (
+                <Crown className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Shield className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span className="truncate max-w-[180px]">
+                {currentUser.name} · {currentRoleMeta.shortLabel}
+              </span>
+            </div>
+          )}
+
+          {isGameMaster && (
+            <button
+              type="button"
+              onClick={() => setStaffModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#FFB703]/40 bg-[#FFB703]/15 px-3.5 py-2 text-xs font-bold text-[#FFB703] hover:bg-[#FFB703]/25 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Users className="h-3.5 w-3.5" />
+              จัดการทีมงาน
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleCopyJoinLink}
@@ -320,14 +375,27 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
           >
             ดูจอมือถือ
           </button>
-          <button
-            type="button"
-            onClick={onSwitchToStage}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFB703] px-4 py-2 text-xs font-bold text-[#090D16] hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Monitor className="h-3.5 w-3.5" />
-            เปิดจอใหญ่ Stage
-          </button>
+          {canControlStage && (
+            <button
+              type="button"
+              onClick={onSwitchToStage}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFB703] px-4 py-2 text-xs font-bold text-[#090D16] hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Monitor className="h-3.5 w-3.5" />
+              เปิดจอใหญ่ Stage
+            </button>
+          )}
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-[#FF4D6D]/40 hover:bg-[#FF4D6D]/15 hover:text-[#FF8FA3] whitespace-nowrap shrink-0 cursor-pointer"
+              title="ออกจากระบบ Host Console"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              ออกจากระบบ
+            </button>
+          )}
         </div>
       </header>
 
@@ -861,6 +929,14 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
           </div>
         )}
       </main>
+
+      {isGameMaster && currentUser && (
+        <StaffManagementModal
+          open={staffModalOpen}
+          onClose={() => setStaffModalOpen(false)}
+          currentUser={currentUser}
+        />
+      )}
     </div>
   );
 };

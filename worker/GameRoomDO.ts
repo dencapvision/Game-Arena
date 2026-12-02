@@ -1,5 +1,17 @@
 import { ArenaRoomManager } from '../server/roomEngine.ts';
 import type { ArenaQuestion } from '../src/shared/types.ts';
+import {
+  createStaff,
+  deleteStaff,
+  listStaff,
+  login,
+  updateStaff,
+  verifyToken,
+  type ControllerUser,
+  type StaffCreateInput,
+  type StaffStorageAdapter,
+  type StaffUpdateInput,
+} from './auth.ts';
 import type { DurableObjectState, WorkerEnv, WorkerWebSocket } from './types.ts';
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -14,13 +26,163 @@ function jsonResponse(data: unknown, status = 200): Response {
 
 export class GameRoomDO {
   private readonly roomManager: ArenaRoomManager;
+  private readonly state: DurableObjectState;
+  private readonly env: WorkerEnv;
   private timersStarted = false;
 
-  constructor(_state: DurableObjectState, _env: WorkerEnv) {
+  constructor(state: DurableObjectState, env: WorkerEnv) {
+    this.state = state;
+    this.env = env;
     this.roomManager = new ArenaRoomManager({
       autoStartTimers: false,
       defaultRoomPin: null,
     });
+  }
+
+  private getAuthStorage(): StaffStorageAdapter {
+    return (this.state as unknown as { storage: StaffStorageAdapter }).storage;
+  }
+
+  private getAuthSecret(): string | undefined {
+    return (this.env as unknown as { AUTH_SECRET?: string }).AUTH_SECRET;
+  }
+
+  private extractBearerToken(request: Request): string | null {
+    const authHeader = request.headers.get('Authorization');
+    if (typeof authHeader !== 'string') return null;
+    if (authHeader.startsWith('Bearer ')) {
+      return authHeader.slice(7).trim();
+    }
+    return null;
+  }
+
+  private async requireGameMaster(request: Request): Promise<ControllerUser | Response> {
+    const token = this.extractBearerToken(request);
+    if (!token) {
+      return jsonResponse({ error: 'ไม่พบโทเค็นยืนยันตัวตน' }, 401);
+    }
+    const user = await verifyToken(this.getAuthStorage(), token, this.getAuthSecret());
+    if (!user) {
+      return jsonResponse(
+        { error: 'เซสชันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่' },
+        401
+      );
+    }
+    if (user.role !== 'GAME_MASTER') {
+      return jsonResponse(
+        { error: 'เฉพาะ Game Master เท่านั้นที่สามารถจัดการทีมงานได้' },
+        403
+      );
+    }
+    return user;
+  }
+
+  private async handleAuthRequest(request: Request, pathname: string): Promise<Response> {
+    const storage = this.getAuthStorage();
+    const secret = this.getAuthSecret();
+
+    if (pathname === '/internal/auth/login' && request.method === 'POST') {
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const email = typeof body.email === 'string' ? body.email : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+      const result = await login(storage, email, password, secret);
+      if (!result) {
+        return jsonResponse(
+          { error: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกระงับการใช้งาน' },
+          401
+        );
+      }
+      return jsonResponse(result);
+    }
+
+    if (pathname === '/internal/auth/me' && request.method === 'GET') {
+      const token = this.extractBearerToken(request);
+      if (!token) {
+        return jsonResponse({ error: 'ไม่พบโทเค็นยืนยันตัวตน' }, 401);
+      }
+      const user = await verifyToken(storage, token, secret);
+      if (!user) {
+        return jsonResponse({ error: 'เซสชันหมดอายุหรือไม่ถูกต้อง' }, 401);
+      }
+      return jsonResponse({ user });
+    }
+
+    if (pathname === '/internal/auth/logout' && request.method === 'POST') {
+      return jsonResponse({ ok: true });
+    }
+
+    if (pathname === '/internal/auth/staff' && request.method === 'GET') {
+      const auth = await this.requireGameMaster(request);
+      if (auth instanceof Response) return auth;
+      const staff = await listStaff(storage);
+      return jsonResponse({ staff });
+    }
+
+    if (pathname === '/internal/auth/staff' && request.method === 'POST') {
+      const auth = await this.requireGameMaster(request);
+      if (auth instanceof Response) return auth;
+      try {
+        const body = (await request.json().catch(() => ({}))) as StaffCreateInput;
+        const user = await createStaff(storage, {
+          email: body?.email,
+          name: body?.name,
+          password: body?.password,
+          role: body?.role,
+          permissions: body?.permissions,
+          active: body?.active,
+        });
+        return jsonResponse({ user }, 201);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'ไม่สามารถสร้างบัญชีทีมงานได้';
+        return jsonResponse({ error: message }, 400);
+      }
+    }
+
+    const staffMatch = pathname.match(/^\/internal\/auth\/staff\/([^/]+)$/);
+    if (staffMatch) {
+      const staffId = decodeURIComponent(staffMatch[1]);
+      const auth = await this.requireGameMaster(request);
+      if (auth instanceof Response) return auth;
+
+      if (request.method === 'PATCH') {
+        try {
+          const body = (await request.json().catch(() => ({}))) as StaffUpdateInput;
+          const updated = await updateStaff(storage, staffId, {
+            name: body?.name,
+            email: body?.email,
+            password: body?.password,
+            role: body?.role,
+            permissions: body?.permissions,
+            active: body?.active,
+          });
+          if (!updated) {
+            return jsonResponse({ error: 'ไม่พบบัญชีทีมงานที่ระบุ' }, 404);
+          }
+          return jsonResponse({ user: updated });
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : 'ไม่สามารถแก้ไขบัญชีทีมงานได้';
+          return jsonResponse({ error: message }, 400);
+        }
+      }
+
+      if (request.method === 'DELETE') {
+        try {
+          const deleted = await deleteStaff(storage, staffId);
+          if (!deleted) {
+            return jsonResponse({ error: 'ไม่พบบัญชีทีมงานที่ระบุ' }, 404);
+          }
+          return jsonResponse({ ok: true });
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : 'ไม่สามารถลบบัญชีทีมงานได้';
+          return jsonResponse({ error: message }, 400);
+        }
+      }
+    }
+
+    return jsonResponse({ error: 'Not found' }, 404);
   }
 
   private ensureTimers(): void {
@@ -81,9 +243,14 @@ export class GameRoomDO {
   }
 
   public async fetch(request: Request): Promise<Response> {
-    this.ensureTimers();
     const url = new URL(request.url);
     const pathname = url.pathname;
+
+    if (pathname.startsWith('/internal/auth/')) {
+      return this.handleAuthRequest(request, pathname);
+    }
+
+    this.ensureTimers();
 
     // WebSocket upgrade
     if (pathname === '/ws' || request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {

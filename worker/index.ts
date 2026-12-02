@@ -72,6 +72,24 @@ export default {
       );
     }
 
+    // 1.5. Auth & Staff Management -> route to dedicated __AUTH_STORE__ DO
+    if (pathname === '/api/auth/logout' && request.method === 'POST') {
+      return jsonResponse({ ok: true });
+    }
+    if (
+      pathname === '/api/auth/login' ||
+      pathname === '/api/auth/me' ||
+      pathname === '/api/staff' ||
+      pathname.startsWith('/api/staff/')
+    ) {
+      const internalUrl = new URL(request.url);
+      internalUrl.pathname = pathname.startsWith('/api/auth/')
+        ? pathname.replace(/^\/api\/auth\//, '/internal/auth/')
+        : pathname.replace(/^\/api\/staff/, '/internal/auth/staff');
+      const authStub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName('__AUTH_STORE__'));
+      return authStub.fetch(new Request(internalUrl.toString(), request));
+    }
+
     // 2. R2 Media Upload: POST /api/media/upload
     if (pathname === '/api/media/upload' && request.method === 'POST') {
       if (!env.ARENA_ASSETS) {
