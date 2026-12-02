@@ -1,0 +1,799 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  Download,
+  Flame,
+  LogOut,
+  Moon,
+  RefreshCw,
+  Shield,
+  Sparkles,
+  Sun,
+  Trophy,
+  Zap,
+} from 'lucide-react';
+import { useArenaSocket } from '../../hooks/useArenaSocket';
+import { downloadShareableDiscCard } from '../../lib/discCardExport';
+import {
+  playPowerUpSound,
+  playRevealChime,
+  playTapSound,
+  triggerHaptic,
+} from '../../lib/soundFx';
+import {
+  PHASE_META,
+  POWER_UP_META,
+  TEAMS,
+  type PlayerAIInsight,
+  type PowerUpType,
+  type TeamId,
+} from '../../shared/types';
+import { ChallengeVisuals } from '../shared/ChallengeVisuals';
+import { DiscRadarChart } from '../shared/DiscRadarChart';
+
+interface PlayerArenaViewProps {
+  roomId: string;
+  nickname?: string;
+  teamId?: TeamId;
+  avatar?: string;
+  playerToken?: string;
+  isDark: boolean;
+  onToggleTheme: () => void;
+  onExit: () => void;
+}
+
+const OPTION_KEYS = ['A', 'B', 'C', 'D'];
+const OPTION_ACCENTS = ['#FF4D6D', '#00E5FF', '#FFB703', '#06D6A0'];
+
+export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
+  roomId,
+  nickname,
+  teamId,
+  avatar,
+  playerToken,
+  isDark,
+  onToggleTheme,
+  onExit,
+}) => {
+  const joinParams = useMemo(
+    () => ({
+      roomId,
+      role: 'player' as const,
+      nickname,
+      teamId,
+      avatar,
+      playerToken,
+    }),
+    [roomId, nickname, teamId, avatar, playerToken]
+  );
+
+  const {
+    status,
+    snapshot,
+    playerState,
+    discQuestions,
+    errorMessage,
+    sendAnswer,
+    sendDiscAnswer,
+  } = useArenaSocket(joinParams);
+
+  // Optimistic UI states for zero-latency mobile tap feedback
+  const [optimisticOptionId, setOptimisticOptionId] = useState<string | null>(null);
+  const [armedPowerUp, setArmedPowerUp] = useState<PowerUpType | null>(null);
+  const [localDiscIdx, setLocalDiscIdx] = useState(0);
+  const [localDiscLocked, setLocalDiscLocked] = useState<Record<string, string>>({});
+  const [aiInsight, setAiInsight] = useState<PlayerAIInsight | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  const questionAppearRef = useRef<number>(Date.now());
+  const prevSubStateRef = useRef<string>('');
+
+  const currentQuestion = snapshot?.currentQuestion ?? null;
+
+  // Reset optimistic state when question changes
+  useEffect(() => {
+    setOptimisticOptionId(null);
+    setArmedPowerUp(null);
+    questionAppearRef.current = Date.now();
+  }, [currentQuestion?.id, snapshot?.phase]);
+
+  // Sync DISC progress index with server if reconnecting mid-test
+  useEffect(() => {
+    if (playerState && playerState.discAnsweredCount > localDiscIdx) {
+      setLocalDiscIdx(playerState.discAnsweredCount);
+    }
+  }, [playerState?.discAnsweredCount, localDiscIdx]);
+
+  // Subtle reveal sound/haptic when round transitions to REVEAL
+  useEffect(() => {
+    if (snapshot?.subState === 'REVEAL' && prevSubStateRef.current !== 'REVEAL') {
+      playRevealChime();
+      triggerHaptic([20, 40, 20]);
+    }
+    prevSubStateRef.current = snapshot?.subState ?? '';
+  }, [snapshot?.subState]);
+
+  const teamConfig = useMemo(() => {
+    const id = playerState?.teamId ?? teamId ?? 'cyan';
+    return TEAMS.find((t) => t.id === id) ?? TEAMS[1];
+  }, [playerState?.teamId, teamId]);
+
+  const handleSelectOption = (optionId: string) => {
+    if (!currentQuestion || !snapshot || snapshot.subState !== 'ACTIVE' || snapshot.isPaused) {
+      return;
+    }
+    if (optimisticOptionId || playerState?.hasAnsweredCurrent) return;
+
+    const elapsed = Math.max(250, Date.now() - questionAppearRef.current);
+    setOptimisticOptionId(optionId);
+    triggerHaptic(24);
+    playTapSound();
+    sendAnswer(currentQuestion.id, optionId, elapsed, armedPowerUp);
+  };
+
+  const handleSelectDiscOption = (questionId: string, optionId: string) => {
+    if (localDiscLocked[questionId]) return;
+    setLocalDiscLocked((prev) => ({ ...prev, [questionId]: optionId }));
+    triggerHaptic(18);
+    playTapSound();
+    sendDiscAnswer(questionId, optionId);
+    window.setTimeout(() => {
+      setLocalDiscIdx((i) => i + 1);
+    }, 180);
+  };
+
+  const handleTogglePowerUp = (pu: PowerUpType) => {
+    if (!playerState?.powerUps[pu] || optimisticOptionId || playerState.hasAnsweredCurrent) return;
+    triggerHaptic(15);
+    playPowerUpSound();
+    setArmedPowerUp((prev) => (prev === pu ? null : pu));
+  };
+
+  const handleRequestAIInsight = async () => {
+    if (!playerState) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const res = await fetch('/api/ai/player-insight', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomId, playerToken: playerState.token }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'ไม่สามารถวิเคราะห์ข้อมูลได้ในขณะนี้');
+      }
+      setAiInsight(data.insight as PlayerAIInsight);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  if (errorMessage) {
+    return (
+      <div className="player-viewport-lock flex flex-col items-center justify-center bg-slate-50 dark:bg-[#0F172A] px-6 text-center text-slate-900 dark:text-slate-100">
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6">
+          <h2 className="font-display text-xl font-bold text-[#FF4D6D]">ไม่สามารถเข้าห้องได้</h2>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{errorMessage}</p>
+          <button
+            type="button"
+            onClick={onExit}
+            className="mt-5 w-full min-h-[48px] rounded-xl bg-slate-900 dark:bg-[#00E5FF] text-sm font-bold text-white dark:text-[#090D16] cursor-pointer"
+          >
+            กลับหน้าหลัก
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!snapshot || !playerState) {
+    return (
+      <div className="player-viewport-lock flex flex-col items-center justify-center bg-slate-50 dark:bg-[#0F172A] px-6 text-slate-900 dark:text-slate-100">
+        <RefreshCw className="h-8 w-8 animate-spin text-[#00E5FF]" />
+        <p className="mt-3 font-display text-lg font-bold">กำลังเชื่อมต่อ Game Arena...</p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Room PIN {roomId}</p>
+      </div>
+    );
+  }
+
+  const phaseMeta = PHASE_META[snapshot.phase];
+  const answeredId = optimisticOptionId ?? playerState.currentAnswerOptionId;
+  const hasAnswered = Boolean(answeredId || playerState.hasAnsweredCurrent);
+  const discTotal = discQuestions.length || playerState.discTotalQuestions || 10;
+  const discCompleted =
+    playerState.discAnsweredCount >= discTotal || localDiscIdx >= discTotal;
+  const activeDiscQ = discQuestions[Math.min(localDiscIdx, Math.max(0, discQuestions.length - 1))];
+
+  return (
+    <div className="player-viewport-lock flex flex-col bg-[#F8FAFC] dark:bg-[#0F172A] text-slate-900 dark:text-slate-50 overflow-hidden">
+      {/* Compact Top HUD Bar (<= 56px to respect 15% mobile sticky cap) */}
+      <header className="shrink-0 h-14 px-4 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0F172A]/95 backdrop-blur-md">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg font-bold"
+            style={{ backgroundColor: teamConfig.bgTint, border: `1.5px solid ${teamConfig.color}` }}
+          >
+            {playerState.avatar}
+          </span>
+          <div className="min-w-0">
+            <div className="truncate font-display text-sm font-bold leading-tight">
+              {playerState.nickname}
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <span style={{ color: teamConfig.color }} className="font-semibold">
+                {teamConfig.thaiName}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-num">#{playerState.rank}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="text-right pr-1">
+            <div className="font-display text-base font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
+              {playerState.score.toLocaleString()}
+            </div>
+            <div className="text-[10px] text-slate-500 dark:text-slate-400">
+              {playerState.streak >= 2 ? `Combo x${playerState.streak}` : 'คะแนน'}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 active:scale-95 transition-transform cursor-pointer"
+            aria-label="สลับโหมดมืดหรือสว่าง"
+          >
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onExit}
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 active:scale-95 transition-transform cursor-pointer"
+            aria-label="ออกจากห้อง"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Auto-Reconnect Banner when connection drops */}
+      {status === 'reconnecting' && (
+        <div className="shrink-0 bg-[#FFB703] px-4 py-1.5 text-center text-xs font-bold text-[#090D16]">
+          กำลังเชื่อมต่อห้องเดิมอัตโนมัติ (คะแนนและทีมเดิมยังอยู่ครบ)...
+        </div>
+      )}
+
+      {/* Main Content Area — Scrollable Stretch Zone + Thumb-Zone Controls */}
+      <main className="flex-1 flex flex-col overflow-y-auto px-4 py-4 max-w-xl w-full mx-auto">
+        {/* ==================== LOBBY ==================== */}
+        {snapshot.phase === 'LOBBY' && (
+          <div className="flex-1 flex flex-col justify-between py-2">
+            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6 text-center">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Room PIN {snapshot.roomId} · ผู้เล่นในสนาม {snapshot.playerCount} คน
+              </div>
+              <h1 className="mt-2 font-display text-2xl font-extrabold text-balance">
+                พร้อมลงสนามแล้ว!
+              </h1>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                เงยหน้ามองจอใหญ่รอสัญญาณจากวิทยากร เมื่อเริ่มเกมปุ่มจะเด้งขึ้นมาบนจอมือถือทันที
+              </p>
+
+              <div className="mt-5 grid grid-cols-2 gap-3 text-left">
+                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3.5">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">ทีมของคุณ</div>
+                  <div
+                    className="mt-1 font-display text-base font-bold"
+                    style={{ color: teamConfig.color }}
+                  >
+                    {teamConfig.thaiName}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    {teamConfig.tagline}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3.5">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">การ์ดพลังรอบชิง</div>
+                  <div className="mt-1 font-display text-base font-bold">4 ใบพร้อมใช้</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    2X · Steal · Shield · Risk
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-4">
+              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                กติกา 3 ข้อสำหรับผู้เล่น
+              </div>
+              <ul className="mt-2 space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
+                <li>1. กดตอบให้ไวและแม่นยำ ยิ่งเร็วยิ่งได้โบนัสความเร็ว</li>
+                <li>2. ทุกการตัดสินใจจะถูกวิเคราะห์เป็น DISC Playing Style ของคุณ</li>
+                <li>3. สลับแอปไปตอบแชทได้ กลับมากดต่อทีมและคะแนนเดิมทันที</li>
+              </ul>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== DISC FUN TEST (SELF-PACED 10 CARDS) ==================== */}
+        {snapshot.phase === 'DISC_TEST' && (
+          <div className="flex-1 flex flex-col justify-between">
+            {!discCompleted && activeDiscQ ? (
+              <>
+                <div>
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>DISC Fun Test · ค้นหา Playing Style</span>
+                    <span className="font-mono-num font-bold">
+                      {Math.min(localDiscIdx + 1, discTotal)} / {discTotal}
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-[#9B5DE5] transition-all duration-300"
+                      style={{
+                        width: `${Math.min(100, ((localDiscIdx + 1) / discTotal) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="mt-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5">
+                    <h2 className="font-display text-xl font-bold leading-snug text-balance">
+                      {activeDiscQ.prompt}
+                    </h2>
+                    <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                      เลือกข้อที่ตรงกับสัญชาตญาณแรกของคุณมากที่สุด
+                    </p>
+                  </div>
+                </div>
+
+                {/* Thumb-zone 4 big answer cards */}
+                <div className="mt-4 grid grid-cols-1 gap-2.5 pb-2">
+                  {activeDiscQ.options.map((opt, idx) => {
+                    const picked = localDiscLocked[activeDiscQ.id] === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleSelectDiscOption(activeDiscQ.id, opt.id)}
+                        className={`min-h-[58px] w-full rounded-2xl border px-4 py-3 text-left flex items-center gap-3 transition-transform active:scale-[0.98] cursor-pointer ${
+                          picked
+                            ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-slate-900 dark:text-white'
+                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] hover:border-slate-300 dark:hover:border-white/25'
+                        }`}
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-white/10 text-lg">
+                          {opt.emoji ?? OPTION_KEYS[idx]}
+                        </span>
+                        <span className="text-sm font-medium leading-snug">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              /* Instant DISC Playing Style Reveal on Player Smartphone */
+              <div className="flex-1 flex flex-col justify-center">
+                <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 text-center">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Playing Style เบื้องต้นของคุณ
+                  </div>
+                  <h2
+                    className="mt-1 font-display text-2xl font-extrabold"
+                    style={{ color: playerState.profile.color }}
+                  >
+                    {playerState.profile.discTitle}
+                  </h2>
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    {playerState.profile.archetypeName} · {playerState.profile.archetypeThai}
+                  </p>
+                  <div className="my-2">
+                    <DiscRadarChart
+                      scores={playerState.profile.radar}
+                      accentColor={playerState.profile.color}
+                      size={210}
+                      lightSurface={!isDark}
+                    />
+                  </div>
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    “{playerState.profile.tagline}”
+                  </p>
+                  <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                    ระบบจะวิเคราะห์พฤติกรรมจริงของคุณต่อในเกม 1–4 เพื่อสรุปผลฉบับสมบูรณ์ท้ายงาน
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== GAMEPLAY PHASES (WARMUP / SPEED / CRAZY / CHALLENGE / FINAL) ==================== */}
+        {snapshot.phase !== 'LOBBY' &&
+          snapshot.phase !== 'DISC_TEST' &&
+          snapshot.phase !== 'CELEBRATE_REVEAL' && (
+            <div className="flex-1 flex flex-col justify-between">
+              {/* Phase intro or intermission */}
+              {(snapshot.subState === 'INTRO' || snapshot.subState === 'LEADERBOARD') && (
+                <div className="flex-1 flex flex-col items-center justify-center text-center">
+                  <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6">
+                    <div
+                      className="text-xs font-semibold"
+                      style={{ color: phaseMeta.accent }}
+                    >
+                      {phaseMeta.label} · {phaseMeta.duration}
+                    </div>
+                    <h2 className="mt-2 font-display text-2xl font-extrabold text-balance">
+                      {snapshot.subState === 'LEADERBOARD'
+                        ? 'เช็กอันดับบนจอใหญ่!'
+                        : phaseMeta.thaiLabel}
+                    </h2>
+                    <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                      {snapshot.subState === 'LEADERBOARD'
+                        ? `ตอนนี้อยู่อันดับ #${playerState.rank} (${playerState.score.toLocaleString()} คะแนน) เตรียมตัวสำหรับข้อถัดไป`
+                        : 'ตั้งสมาธิเตรียมนิ้วให้พร้อม วิทยากรกำลังจะกดเริ่มข้อต่อไป'}
+                    </p>
+                    {snapshot.isFrozen && (
+                      <div className="mt-4 rounded-xl bg-[#00E5FF]/15 px-4 py-2.5 text-xs font-bold text-[#00E5FF]">
+                        SCORE FREEZE — คะแนนถูกล็อกชั่วคราวเพื่อลุ้นผลรอบตัดสิน!
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Memory Preview Phase */}
+              {snapshot.subState === 'MEMORY_PREVIEW' && currentQuestion && (
+                <div className="flex-1 flex flex-col items-center justify-center gap-4">
+                  <div className="text-center">
+                    <div className="font-mono-num text-3xl font-extrabold text-[#FFB703]">
+                      {snapshot.timerRemainingSec}s
+                    </div>
+                    <h2 className="mt-1 font-display text-lg font-bold">
+                      จำภาพในตารางให้แม่นก่อนภาพหายไป!
+                    </h2>
+                  </div>
+                  <ChallengeVisuals question={currentQuestion} subState="MEMORY_PREVIEW" compact />
+                </div>
+              )}
+
+              {/* Active Question + Thumb-Zone Controls */}
+              {snapshot.subState === 'ACTIVE' && currentQuestion && (
+                <>
+                  <div>
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                      <span className="truncate">
+                        {currentQuestion.category} · ข้อ {snapshot.questionIndex + 1}/
+                        {snapshot.totalPhaseQuestions}
+                      </span>
+                      <span
+                        className={`font-mono-num text-sm font-bold ${
+                          snapshot.timerRemainingSec <= 5
+                            ? 'text-[#FF4D6D]'
+                            : 'text-slate-900 dark:text-white'
+                        }`}
+                      >
+                        {snapshot.isPaused ? 'PAUSED' : `${snapshot.timerRemainingSec}s`}
+                      </span>
+                    </div>
+
+                    {/* Timer bar */}
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{
+                          width: `${
+                            snapshot.timerTotalSec > 0
+                              ? (snapshot.timerRemainingSec / snapshot.timerTotalSec) * 100
+                              : 0
+                          }%`,
+                          backgroundColor:
+                            snapshot.timerRemainingSec <= 5 ? '#FF4D6D' : phaseMeta.accent,
+                        }}
+                      />
+                    </div>
+
+                    <div className="mt-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-4">
+                      {snapshot.isSuddenDeath && (
+                        <div className="mb-1 text-xs font-bold text-[#FF4D6D]">
+                          SUDDEN DEATH · คะแนน x1.5
+                        </div>
+                      )}
+                      <h2 className="font-display text-lg sm:text-xl font-bold leading-snug text-balance">
+                        {currentQuestion.prompt}
+                      </h2>
+                      {currentQuestion.subtitle && (
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {currentQuestion.subtitle}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Challenge visual clues on phone as well */}
+                    {snapshot.phase === 'CHALLENGE_MODE' && (
+                      <div className="mt-3">
+                        <ChallengeVisuals question={currentQuestion} subState="ACTIVE" compact />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bottom Natural Thumb Zone: Power-Ups (Final Battle) + 4 Big Tap Cards */}
+                  <div className="mt-4 space-y-2.5 pb-1">
+                    {snapshot.phase === 'FINAL_BATTLE' && !hasAnswered && (
+                      <div>
+                        <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          <span>เลือก Power-up Card ก่อนกดคำตอบ (ถ้าต้องการ)</span>
+                          {armedPowerUp && (
+                            <span style={{ color: POWER_UP_META[armedPowerUp].color }}>
+                              เปิดใช้ {POWER_UP_META[armedPowerUp].name}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-4 gap-2">
+                          {(['double', 'steal', 'shield', 'risk'] as PowerUpType[]).map((pu) => {
+                            const meta = POWER_UP_META[pu];
+                            const avail = playerState.powerUps[pu];
+                            const selected = armedPowerUp === pu;
+                            return (
+                              <button
+                                key={pu}
+                                type="button"
+                                disabled={!avail}
+                                onClick={() => handleTogglePowerUp(pu)}
+                                className={`min-h-[46px] rounded-xl border px-1.5 py-2 text-center transition-transform active:scale-95 cursor-pointer ${
+                                  !avail
+                                    ? 'opacity-35 border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 cursor-not-allowed'
+                                    : selected
+                                    ? 'bg-[#090D16] text-white'
+                                    : 'border-slate-200 dark:border-white/15 bg-white dark:bg-[#1E293B]'
+                                }`}
+                                style={
+                                  selected
+                                    ? { borderColor: meta.color, boxShadow: `0 0 0 1px ${meta.color}` }
+                                    : undefined
+                                }
+                              >
+                                <div
+                                  className="font-display text-xs font-extrabold whitespace-nowrap"
+                                  style={{ color: avail ? meta.color : undefined }}
+                                >
+                                  {meta.shortTag}
+                                </div>
+                                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                  {avail ? (selected ? 'พร้อมใช้' : 'กดเลือก') : 'ใช้แล้ว'}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Optimistic confirmation or Active buttons */}
+                    {hasAnswered ? (
+                      <div className="rounded-2xl border border-[#06D6A0]/40 bg-[#06D6A0]/10 p-5 text-center">
+                        <CheckCircle2 className="mx-auto h-9 w-9 text-[#06D6A0]" />
+                        <div className="mt-2 font-display text-xl font-bold text-[#06D6A0]">
+                          ส่งคำตอบแล้ว!
+                        </div>
+                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                          ลุ้นเฉลยและคะแนนสดบนจอใหญ่พร้อมกัน (ตอบแล้ว{' '}
+                          {snapshot.questionStats.totalResponses}/{snapshot.playerCount} คน)
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-2.5">
+                        {currentQuestion.options.map((opt, idx) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            disabled={snapshot.isPaused}
+                            onClick={() => handleSelectOption(opt.id)}
+                            className="min-h-[58px] w-full rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#1E293B] px-4 py-3 text-left flex items-center gap-3 active:scale-[0.97] transition-transform cursor-pointer disabled:opacity-50"
+                          >
+                            <span
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-base font-extrabold text-[#090D16]"
+                              style={{ backgroundColor: OPTION_ACCENTS[idx % OPTION_ACCENTS.length] }}
+                            >
+                              {opt.emoji ?? OPTION_KEYS[idx]}
+                            </span>
+                            <span className="text-sm sm:text-base font-semibold leading-snug">
+                              {opt.label}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {/* Round Result Feedback */}
+              {snapshot.subState === 'REVEAL' && (
+                <div className="flex-1 flex flex-col items-center justify-center">
+                  <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6 text-center">
+                    <div
+                      className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${
+                        playerState.lastRoundCorrect
+                          ? 'bg-[#06D6A0]/15 text-[#06D6A0]'
+                          : 'bg-[#FF4D6D]/15 text-[#FF4D6D]'
+                      }`}
+                    >
+                      {playerState.lastRoundCorrect ? (
+                        <Zap className="h-8 w-8" />
+                      ) : (
+                        <Flame className="h-8 w-8" />
+                      )}
+                    </div>
+
+                    <div className="mt-3 font-display text-3xl font-extrabold tabular-nums">
+                      {(playerState.lastRoundDelta ?? 0) >= 0 ? '+' : ''}
+                      {(playerState.lastRoundDelta ?? 0).toLocaleString()} แต้ม
+                    </div>
+
+                    <p className="mt-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      {playerState.lastRoundNote ?? 'รอข้อถัดไปจากวิทยากร'}
+                    </p>
+
+                    <div className="mt-5 grid grid-cols-3 gap-2 border-t border-slate-200 dark:border-white/10 pt-4 text-center">
+                      <div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">อันดับ</div>
+                        <div className="font-display text-lg font-bold tabular-nums">
+                          #{playerState.rank}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">คะแนนรวม</div>
+                        <div className="font-display text-lg font-bold tabular-nums">
+                          {playerState.score.toLocaleString()}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Streak</div>
+                        <div className="font-display text-lg font-bold tabular-nums text-[#FFB703]">
+                          x{playerState.streak}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+        {/* ==================== CELEBRATE & HYBRID DISC FINAL CARD ==================== */}
+        {snapshot.phase === 'CELEBRATE_REVEAL' && (
+          <div className="space-y-4 pb-6">
+            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 text-center">
+              <div className="flex items-center justify-center gap-2 text-xs font-semibold text-[#FFB703]">
+                <Trophy className="h-4 w-4" />
+                <span>จบการแข่งขัน · อันดับ #{playerState.rank} จาก {snapshot.playerCount} คน</span>
+              </div>
+
+              <h1
+                className="mt-2 font-display text-2xl font-extrabold"
+                style={{ color: playerState.profile.color }}
+              >
+                {playerState.profile.discTitle}
+              </h1>
+              <div className="text-sm font-bold">
+                {playerState.profile.archetypeName} ({playerState.profile.archetypeThai})
+              </div>
+
+              <div className="my-2">
+                <DiscRadarChart
+                  scores={playerState.profile.radar}
+                  accentColor={playerState.profile.color}
+                  size={225}
+                  lightSurface={!isDark}
+                />
+              </div>
+
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                “{playerState.profile.tagline}”
+              </p>
+
+              {/* Behavioral Telemetry Summary */}
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-200 dark:border-white/10 pt-4 text-center">
+                <div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">ความเร็วเฉลี่ย</div>
+                  <div className="font-mono-num text-sm font-bold">
+                    {playerState.telemetry.avgReactionMs > 0
+                      ? `${(playerState.telemetry.avgReactionMs / 1000).toFixed(2)}s`
+                      : '—'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">ความแม่นยำ</div>
+                  <div className="font-mono-num text-sm font-bold">
+                    {Math.round(playerState.telemetry.accuracyRate * 100)}%
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">สไตล์รอง</div>
+                  <div className="font-mono-num text-sm font-bold">
+                    {playerState.profile.secondaryStyle}
+                  </div>
+                </div>
+              </div>
+
+              {/* Action buttons */}
+              <div className="mt-5 grid grid-cols-1 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => downloadShareableDiscCard(playerState, snapshot.roomName)}
+                  className="min-h-[48px] w-full rounded-xl bg-[#00E5FF] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer"
+                >
+                  <Download className="h-4 w-4" />
+                  ดาวน์โหลดการ์ดตัวตน DISC (PNG)
+                </button>
+
+                <button
+                  type="button"
+                  disabled={aiLoading}
+                  onClick={handleRequestAIInsight}
+                  className="min-h-[48px] w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-100 dark:bg-white/5 px-4 py-3 text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-60"
+                >
+                  <Sparkles className="h-4 w-4 text-[#FFB703]" />
+                  {aiLoading ? 'กำลังวิเคราะห์พฤติกรรมด้วย AI...' : 'วิเคราะห์เจาะลึกด้วย AI ส่วนตัว'}
+                </button>
+              </div>
+
+              {aiError && (
+                <p className="mt-3 text-xs text-[#FF4D6D]">{aiError}</p>
+              )}
+            </div>
+
+            {/* Strengths & Team Tip */}
+            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold">
+                <Shield className="h-4 w-4 text-[#06D6A0]" />
+                <span>จุดแข็งของคุณในทีม</span>
+              </div>
+              <ul className="space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
+                {playerState.profile.strengths.map((s, idx) => (
+                  <li key={idx}>{s}</li>
+                ))}
+              </ul>
+              <div className="border-t border-slate-200 dark:border-white/10 pt-3 text-xs text-slate-600 dark:text-slate-300">
+                <strong className="text-slate-900 dark:text-white">เคล็ดลับทำงานกับทีม: </strong>
+                {playerState.profile.teamTip}
+              </div>
+            </div>
+
+            {/* Personalized AI Insight Card */}
+            {aiInsight && (
+              <div className="rounded-2xl border border-[#00E5FF]/30 bg-white dark:bg-[#1E293B] p-5 space-y-2.5">
+                <div className="text-xs font-semibold text-[#00E5FF]">
+                  AI Behavioral Insight
+                </div>
+                <h3 className="font-display text-lg font-bold">{aiInsight.headline}</h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  {aiInsight.behavioralObservation}
+                </p>
+                <div className="space-y-1.5 pt-2 text-xs text-slate-600 dark:text-slate-300">
+                  <div>
+                    <strong className="text-[#06D6A0]">Superpower: </strong>
+                    {aiInsight.superpower}
+                  </div>
+                  <div>
+                    <strong className="text-[#FFB703]">จุดสังเกต: </strong>
+                    {aiInsight.blindSpot}
+                  </div>
+                  <div>
+                    <strong className="text-[#00E5FF]">ลองทำพรุ่งนี้: </strong>
+                    {aiInsight.actionTomorrow}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};

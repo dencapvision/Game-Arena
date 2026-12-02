@@ -1,0 +1,228 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  ArenaQuestion,
+  PlayerPrivateState,
+  PowerUpType,
+  RoomPublicSnapshot,
+  TeamId,
+} from '../shared/types';
+
+export type SocketRole = 'player' | 'stage' | 'host';
+
+export interface JoinParams {
+  roomId: string;
+  role: SocketRole;
+  playerToken?: string;
+  nickname?: string;
+  teamId?: TeamId;
+  avatar?: string;
+}
+
+export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
+const TOKEN_STORAGE_PREFIX = 'ga_token_';
+
+export function getSavedPlayerToken(roomId: string): string | null {
+  try {
+    return localStorage.getItem(`${TOKEN_STORAGE_PREFIX}${roomId}`);
+  } catch {
+    return null;
+  }
+}
+
+export function savePlayerToken(roomId: string, token: string): void {
+  try {
+    localStorage.setItem(`${TOKEN_STORAGE_PREFIX}${roomId}`, token);
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+export function clearPlayerToken(roomId: string): void {
+  try {
+    localStorage.removeItem(`${TOKEN_STORAGE_PREFIX}${roomId}`);
+  } catch {
+    // Ignore
+  }
+}
+
+export function useArenaSocket(params: JoinParams | null) {
+  const [status, setStatus] = useState<ConnectionStatus>('disconnected');
+  const [snapshot, setSnapshot] = useState<RoomPublicSnapshot | null>(null);
+  const [playerState, setPlayerState] = useState<PlayerPrivateState | null>(null);
+  const [discQuestions, setDiscQuestions] = useState<ArenaQuestion[]>([]);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const heartbeatTimerRef = useRef<number | null>(null);
+  const attemptsRef = useRef(0);
+  const paramsRef = useRef<JoinParams | null>(params);
+  paramsRef.current = params;
+
+  const sendRaw = useCallback((payload: Record<string, unknown>) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(payload));
+      return true;
+    }
+    return false;
+  }, []);
+
+  useEffect(() => {
+    if (!params) {
+      setStatus('disconnected');
+      return;
+    }
+
+    let disposed = false;
+
+    const connect = () => {
+      if (disposed || !paramsRef.current) return;
+      const current = paramsRef.current;
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws`;
+
+      setStatus(attemptsRef.current === 0 ? 'connecting' : 'reconnecting');
+
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        if (disposed) {
+          ws.close();
+          return;
+        }
+        attemptsRef.current = 0;
+        setStatus('connected');
+        setErrorMessage(null);
+
+        const storedToken =
+          current.role === 'player'
+            ? current.playerToken ?? getSavedPlayerToken(current.roomId) ?? undefined
+            : undefined;
+
+        ws.send(
+          JSON.stringify({
+            t: 'JOIN',
+            r: current.roomId,
+            role: current.role,
+            tk: storedToken,
+            n: current.nickname,
+            tm: current.teamId,
+            av: current.avatar,
+          })
+        );
+
+        if (heartbeatTimerRef.current) window.clearInterval(heartbeatTimerRef.current);
+        heartbeatTimerRef.current = window.setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ t: 'PING' }));
+          }
+        }, 15000);
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(String(event.data));
+          if (msg.t === 'S') {
+            setSnapshot(msg.d as RoomPublicSnapshot);
+          } else if (msg.t === 'P') {
+            const p = msg.d as PlayerPrivateState;
+            setPlayerState(p);
+            if (paramsRef.current?.roomId && p.token) {
+              savePlayerToken(paramsRef.current.roomId, p.token);
+            }
+          } else if (msg.t === 'DQ') {
+            setDiscQuestions(msg.d as ArenaQuestion[]);
+          } else if (msg.t === 'ERR') {
+            setErrorMessage(String(msg.m || 'เกิดข้อผิดพลาดในการเชื่อมต่อ'));
+          }
+        } catch {
+          // Ignore malformed frame
+        }
+      };
+
+      ws.onclose = () => {
+        if (heartbeatTimerRef.current) {
+          window.clearInterval(heartbeatTimerRef.current);
+          heartbeatTimerRef.current = null;
+        }
+        if (disposed) return;
+        attemptsRef.current += 1;
+        setStatus('reconnecting');
+        const delay = Math.min(4000, 450 * Math.pow(1.5, Math.min(attemptsRef.current, 6)));
+        reconnectTimerRef.current = window.setTimeout(connect, delay);
+      };
+
+      ws.onerror = () => {
+        // Error triggers onclose which handles auto-reconnect
+      };
+    };
+
+    connect();
+
+    return () => {
+      disposed = true;
+      if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
+      if (heartbeatTimerRef.current) window.clearInterval(heartbeatTimerRef.current);
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+    };
+  }, [
+    params?.roomId,
+    params?.role,
+    params?.playerToken,
+    params?.nickname,
+    params?.teamId,
+    params?.avatar,
+  ]);
+
+  const sendAnswer = useCallback(
+    (questionId: string, optionId: string, reactionMs: number, powerUp: PowerUpType | null) => {
+      return sendRaw({
+        t: 'A',
+        q: questionId,
+        v: optionId,
+        ms: Math.round(reactionMs),
+        pu: powerUp,
+      });
+    },
+    [sendRaw]
+  );
+
+  const sendDiscAnswer = useCallback(
+    (questionId: string, optionId: string) => {
+      return sendRaw({
+        t: 'DA',
+        q: questionId,
+        v: optionId,
+      });
+    },
+    [sendRaw]
+  );
+
+  const sendHostCommand = useCallback(
+    (cmd: string, extra?: Record<string, unknown>) => {
+      return sendRaw({
+        t: 'H',
+        cmd,
+        ...(extra ?? {}),
+      });
+    },
+    [sendRaw]
+  );
+
+  return {
+    status,
+    snapshot,
+    playerState,
+    discQuestions,
+    errorMessage,
+    sendAnswer,
+    sendDiscAnswer,
+    sendHostCommand,
+  };
+}
