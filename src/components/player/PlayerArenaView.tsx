@@ -23,16 +23,13 @@ import {
   exportDiscCardDataUrl,
 } from '../../lib/discCardExport';
 import {
-  playPowerUpSound,
   playRevealChime,
   playTapSound,
   triggerHaptic,
 } from '../../lib/soundFx';
 import {
   PHASE_META,
-  POWER_UP_META,
   type PlayerAIInsight,
-  type PowerUpType,
   type TeamId,
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
@@ -77,7 +74,7 @@ const PHASE_RULES_RECAP: Record<string, string[]> = {
   ],
   FINAL_BATTLE: [
     'รอบชิงสุดเดือด คะแนนสูงขึ้นและลุ้นพลิกเกมได้ทุกข้อ',
-    'ใช้การ์ดพลัง (2X · Steal · Shield · Risk) ให้ถูกจังหวะ!',
+    'ผู้เข้ารอบบนเวทีดวลชิงแชมป์ ส่วนกองเชียร์ด้านล่างร่วมโหวตและส่งพลังเชียร์!',
   ],
 };
 
@@ -121,7 +118,6 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   // Optimistic UI states for zero-latency mobile tap feedback
   const [optimisticOptionId, setOptimisticOptionId] = useState<string | null>(null);
   const [textInput, setTextInput] = useState('');
-  const [armedPowerUp, setArmedPowerUp] = useState<PowerUpType | null>(null);
   const [localDiscIdx, setLocalDiscIdx] = useState(0);
   const [localDiscLocked, setLocalDiscLocked] = useState<Record<string, string>>({});
   const [aiInsight, setAiInsight] = useState<PlayerAIInsight | null>(null);
@@ -142,7 +138,6 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   useEffect(() => {
     setOptimisticOptionId(null);
     setTextInput('');
-    setArmedPowerUp(null);
     questionAppearRef.current = Date.now();
   }, [currentQuestion?.id, snapshot?.phase]);
 
@@ -176,7 +171,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     setOptimisticOptionId(optionId);
     triggerHaptic(24);
     playTapSound();
-    sendAnswer(currentQuestion.id, optionId, elapsed, armedPowerUp);
+    sendAnswer(currentQuestion.id, optionId, elapsed, null);
   };
 
   const handleSubmitTextAnswer = (value: string) => {
@@ -190,7 +185,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     setOptimisticOptionId(trimmed);
     triggerHaptic(24);
     playTapSound();
-    sendAnswer(currentQuestion.id, trimmed, elapsed, armedPowerUp);
+    sendAnswer(currentQuestion.id, trimmed, elapsed, null);
   };
 
   const handleSelectDiscOption = (questionId: string, optionId: string) => {
@@ -202,13 +197,6 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     window.setTimeout(() => {
       setLocalDiscIdx((i) => i + 1);
     }, 180);
-  };
-
-  const handleTogglePowerUp = (pu: PowerUpType) => {
-    if (!playerState?.powerUps[pu] || optimisticOptionId || playerState.hasAnsweredCurrent) return;
-    triggerHaptic(15);
-    playPowerUpSound();
-    setArmedPowerUp((prev) => (prev === pu ? null : pu));
   };
 
   const handleRequestAIInsight = async () => {
@@ -745,58 +733,8 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     )}
                   </div>
 
-                  {/* Bottom Natural Thumb Zone: Power-Ups (Final Battle) + 4 Big Tap Cards */}
+                  {/* Bottom Natural Thumb Zone: Big Tap Cards */}
                   <div className="mt-4 space-y-2.5 pb-1">
-                    {snapshot.phase === 'FINAL_BATTLE' && !hasAnswered && (
-                      <div>
-                        <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          <span>เลือก Power-up Card ก่อนกดคำตอบ (ถ้าต้องการ)</span>
-                          {armedPowerUp && (
-                            <span style={{ color: POWER_UP_META[armedPowerUp].color }}>
-                              เปิดใช้ {POWER_UP_META[armedPowerUp].name}
-                            </span>
-                          )}
-                        </div>
-                        <div className="grid grid-cols-4 gap-2">
-                          {(['double', 'steal', 'shield', 'risk'] as PowerUpType[]).map((pu) => {
-                            const meta = POWER_UP_META[pu];
-                            const avail = playerState.powerUps[pu];
-                            const selected = armedPowerUp === pu;
-                            return (
-                              <button
-                                key={pu}
-                                type="button"
-                                disabled={!avail}
-                                onClick={() => handleTogglePowerUp(pu)}
-                                className={`min-h-[46px] rounded-xl border px-1.5 py-2 text-center transition-transform active:scale-95 cursor-pointer ${
-                                  !avail
-                                    ? 'opacity-35 border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 cursor-not-allowed'
-                                    : selected
-                                    ? 'bg-[#090D16] text-white'
-                                    : 'border-slate-200 dark:border-white/15 bg-white dark:bg-[#1E293B]'
-                                }`}
-                                style={
-                                  selected
-                                    ? { borderColor: meta.color, boxShadow: `0 0 0 1px ${meta.color}` }
-                                    : undefined
-                                }
-                              >
-                                <div
-                                  className="font-display text-xs font-extrabold whitespace-nowrap"
-                                  style={{ color: avail ? meta.color : undefined }}
-                                >
-                                  {meta.shortTag}
-                                </div>
-                                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                                  {avail ? (selected ? 'พร้อมใช้' : 'กดเลือก') : 'ใช้แล้ว'}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
                     {/* Optimistic confirmation or Active controls (Choice vs Word Cloud / Text) */}
                     {hasAnswered ? (
                       <div className="rounded-2xl border border-[#06D6A0]/40 bg-[#06D6A0]/10 p-5 text-center">
