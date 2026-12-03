@@ -1196,34 +1196,63 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2">
           {dockVisible ? (
             <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-[#090D16]/90 backdrop-blur-xl px-3 py-2 shadow-2xl">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2 py-1 text-[10px] font-bold rounded-lg ${
+                  status === 'connected'
+                    ? 'text-[#06D6A0]'
+                    : 'text-[#FFB703]'
+                }`}
+                title={status === 'connected' ? 'เชื่อมต่อสดแล้ว' : 'กำลังเชื่อมต่อ...'}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    status === 'connected'
+                      ? 'bg-[#06D6A0] animate-pulse'
+                      : 'bg-[#FFB703] animate-ping'
+                  }`}
+                />
+                {status === 'connected' ? 'LIVE' : 'SYNC'}
+              </span>
               <button
                 type="button"
-                onClick={() => sendHostCommand('START_QUESTION')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#06D6A0] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 cursor-pointer whitespace-nowrap"
+                disabled={status !== 'connected'}
+                onClick={() =>
+                  snapshot.phase === 'LOBBY'
+                    ? sendHostCommand('SET_PHASE', { phase: 'WARMUP' })
+                    : sendHostCommand('START_QUESTION')
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#06D6A0] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5" />
                 เริ่มข้อนี้
               </button>
               <button
                 type="button"
+                disabled={status !== 'connected'}
                 onClick={() => sendHostCommand('LOCK_AND_REVEAL')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFB703] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFB703] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
               >
                 <Eye className="h-3.5 w-3.5" />
                 เฉลยคำตอบ
               </button>
               <button
                 type="button"
+                disabled={status !== 'connected'}
                 onClick={() => sendHostCommand('SHOW_LEADERBOARD')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-45 cursor-pointer whitespace-nowrap"
               >
                 <Trophy className="h-3.5 w-3.5 text-[#FFB703]" />
                 Leaderboard
               </button>
               <button
                 type="button"
-                onClick={() => sendHostCommand('NEXT_STEP')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#00E5FF] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 cursor-pointer whitespace-nowrap"
+                disabled={status !== 'connected'}
+                onClick={() =>
+                  snapshot.phase === 'LOBBY'
+                    ? sendHostCommand('SET_PHASE', { phase: 'WARMUP' })
+                    : sendHostCommand('NEXT_QUESTION')
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#00E5FF] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
               >
                 <SkipForward className="h-3.5 w-3.5" />
                 ข้อ / ด่านถัดไป

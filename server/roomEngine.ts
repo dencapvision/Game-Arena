@@ -738,7 +738,11 @@ export class ArenaRoomManager {
         break;
       }
       case 'START_QUESTION': {
-        this.startCurrentQuestion(room);
+        if (room.phase === 'LOBBY') {
+          this.transitionPhase(room, 'WARMUP');
+        } else {
+          this.startCurrentQuestion(room);
+        }
         break;
       }
       case 'LOCK_AND_REVEAL': {
@@ -752,6 +756,7 @@ export class ArenaRoomManager {
         room.dirty = true;
         break;
       }
+      case 'NEXT_STEP':
       case 'NEXT_QUESTION': {
         const list = this.getPhaseQuestions(room, room.phase);
         if (room.questionIndex + 1 < list.length) {
