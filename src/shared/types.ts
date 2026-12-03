@@ -95,7 +95,52 @@ export type FocusAxis = 'D-What' | 'I-Who' | 'S-How' | 'C-Why';
 
 export type PowerUpType = 'double' | 'steal' | 'shield' | 'risk';
 
-export type StageCutoff = 'ALL' | 'TOP_20' | 'TOP_10' | 'TOP_5';
+export type StageCutoff = 'ALL' | 'TOP_10' | 'TOP_5' | 'TOP_3';
+
+export type GiftType = 'rose' | 'coffee' | 'diamond' | 'crown';
+
+export const GIFT_META: Record<
+  GiftType,
+  { name: string; emoji: string; points: number; color: string }
+> = {
+  rose: { name: 'Rose', emoji: '🌹', points: 10, color: '#FF4D6D' },
+  coffee: { name: 'Coffee', emoji: '☕', points: 30, color: '#FFB703' },
+  diamond: { name: 'Diamond', emoji: '💎', points: 100, color: '#00E5FF' },
+  crown: { name: 'Crown', emoji: '👑', points: 300, color: '#9B5DE5' },
+};
+
+export interface LiveGiftEvent {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderEmployeeId?: string;
+  targetPlayerId: string;
+  targetPlayerName: string;
+  giftType: GiftType;
+  points: number;
+  timestamp: number;
+}
+
+export interface GifterSummary {
+  id: string;
+  nickname: string;
+  fullName?: string;
+  employeeId?: string;
+  avatar: string;
+  giftScoreSent: number;
+  lastTargetName?: string;
+}
+
+export interface WinnerAwardSummary {
+  rank: number;
+  id: string;
+  nickname: string;
+  fullName?: string;
+  employeeId?: string;
+  avatar: string;
+  score: number;
+  primaryStyle: DiscDimension;
+}
 
 export interface AudienceCheerEvent {
   id: string;
@@ -120,11 +165,13 @@ export interface StageContenderSummary {
   id: string;
   nickname: string;
   fullName?: string;
+  employeeId?: string;
   avatar: string;
   score: number;
   rank: number;
   cheerCount: number;
   supporterCount: number;
+  giftScore: number;
   shieldActive: boolean;
   savedByAudience?: boolean;
 }
@@ -133,6 +180,7 @@ export interface SupporterSummary {
   id: string;
   nickname: string;
   fullName?: string;
+  employeeId?: string;
   avatar: string;
   backedPlayerName: string;
   supporterScore: number;
@@ -143,6 +191,7 @@ export interface HrDiscPlayerReport {
   rank: number;
   nickname: string;
   fullName: string;
+  employeeId?: string;
   displayName: string;
   score: number;
   primaryStyle: DiscDimension;
@@ -159,6 +208,10 @@ export interface HrDiscPlayerReport {
   accuracyPct: number;
   superpower: string;
   growthTip: string;
+  giftScoreSent: number;
+  giftScoreReceived: number;
+  limitations: string;
+  hrDevelopmentPlan: string;
 }
 
 export type ChallengeKind = 'memory' | 'audio' | 'whats_wrong' | 'visual_logic';
@@ -297,6 +350,7 @@ export interface PlayerRecord {
   token: string;
   nickname: string;
   fullName?: string;
+  employeeId?: string;
   teamId: TeamId;
   avatar: string;
   isBot: boolean;
@@ -377,6 +431,7 @@ export interface RoomPublicSnapshot {
     id: string;
     nickname: string;
     fullName?: string;
+    employeeId?: string;
     teamId: TeamId;
     avatar: string;
     score: number;
@@ -402,6 +457,11 @@ export interface RoomPublicSnapshot {
   audienceCheers: AudienceCheerEvent[];
   audienceVote: AudienceVotePoll | null;
   topSupporters: SupporterSummary[];
+  recentGifts: LiveGiftEvent[];
+  topGifters: GifterSummary[];
+  top10Winners: WinnerAwardSummary[];
+  bestPredictorWinner: SupporterSummary | null;
+  mvpGifterWinner: GifterSummary | null;
 }
 
 export interface PlayerPrivateState {
@@ -409,6 +469,7 @@ export interface PlayerPrivateState {
   token: string;
   nickname: string;
   fullName?: string;
+  employeeId?: string;
   teamId: TeamId;
   avatar: string;
   score: number;
@@ -432,6 +493,8 @@ export interface PlayerPrivateState {
   cheersSent: number;
   votedPollId: string | null;
   votedOptionId: string | null;
+  giftScoreSent: number;
+  giftScoreReceived: number;
 }
 
 export interface TeamDynamicsReport {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ArenaQuestion,
+  GiftType,
   PlayerPrivateState,
   PowerUpType,
   RoomPublicSnapshot,
@@ -15,6 +16,7 @@ export interface JoinParams {
   playerToken?: string;
   nickname?: string;
   fullName?: string;
+  employeeId?: string;
   teamId?: TeamId;
   avatar?: string;
 }
@@ -113,6 +115,8 @@ export function useArenaSocket(params: JoinParams | null) {
             n: current.nickname,
             fn: current.fullName,
             fullName: current.fullName,
+            eid: current.employeeId,
+            employeeId: current.employeeId,
             tm: current.teamId ?? 'cyan',
             av: current.avatar,
           })
@@ -181,6 +185,7 @@ export function useArenaSocket(params: JoinParams | null) {
     params?.playerToken,
     params?.nickname,
     params?.fullName,
+    params?.employeeId,
     params?.teamId,
     params?.avatar,
   ]);
@@ -222,7 +227,7 @@ export function useArenaSocket(params: JoinParams | null) {
 
   const sendAudienceAction = useCallback(
     (
-      type: 'audience_back_player' | 'audience_cheer' | 'audience_vote',
+      type: 'audience_back_player' | 'audience_cheer' | 'audience_vote' | 'audience_send_gift',
       payload: Record<string, unknown>
     ) => {
       return sendRaw({
@@ -265,6 +270,17 @@ export function useArenaSocket(params: JoinParams | null) {
     [sendRaw]
   );
 
+  const sendGift = useCallback(
+    (targetPlayerId: string, giftType: GiftType) => {
+      return sendRaw({
+        t: 'audience_send_gift',
+        targetPlayerId,
+        giftType,
+      });
+    },
+    [sendRaw]
+  );
+
   return {
     status,
     snapshot,
@@ -278,5 +294,6 @@ export function useArenaSocket(params: JoinParams | null) {
     backPlayer,
     sendCheer,
     castAudienceVote,
+    sendGift,
   };
 }

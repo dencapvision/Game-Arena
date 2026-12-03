@@ -126,12 +126,12 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
 
   const stageLabel =
-    stageCutoff === 'TOP_20'
-      ? 'Top 20'
-      : stageCutoff === 'TOP_10'
+    stageCutoff === 'TOP_10'
       ? 'Top 10'
       : stageCutoff === 'TOP_5'
       ? 'Top 5'
+      : stageCutoff === 'TOP_3'
+      ? 'Top 3'
       : null;
 
   const topThree = useMemo(() => leaderboard.slice(0, 3), [leaderboard]);

@@ -7,6 +7,7 @@ import {
 } from '../src/shared/personalityEngine.ts';
 import {
   AVATAR_OPTIONS,
+  GIFT_META,
   POWER_UP_META,
   TEAMS,
   type ArenaPhase,
@@ -14,8 +15,11 @@ import {
   type AudienceCheerEvent,
   type AudienceVotePoll,
   type DiscDimension,
+  type GifterSummary,
+  type GiftType,
   type HrDiscPlayerReport,
   type LeaderboardMoments,
+  type LiveGiftEvent,
   type LivePowerUpEvent,
   type PlayerPrivateState,
   type PlayerRecord,
@@ -27,6 +31,7 @@ import {
   type SupporterSummary,
   type TeamId,
   type TeamStanding,
+  type WinnerAwardSummary,
 } from '../src/shared/types.ts';
 
 export interface SocketLike {
@@ -87,6 +92,10 @@ interface ActiveRoom {
   contenderCheerCounts: Map<string, number>;
   audienceCheers: AudienceCheerEvent[];
   audienceVote: AudienceVotePoll | null;
+  playerGiftScoreSent: Map<string, number>;
+  playerGiftScoreReceived: Map<string, number>;
+  playerLastGiftTargetName: Map<string, string>;
+  recentGifts: LiveGiftEvent[];
   sockets: Set<ClientSocketMeta>;
   dirty: boolean;
   dirtyPlayers: Set<string>;
@@ -209,6 +218,10 @@ export class ArenaRoomManager {
       contenderCheerCounts: new Map(),
       audienceCheers: [],
       audienceVote: null,
+      playerGiftScoreSent: new Map(),
+      playerGiftScoreReceived: new Map(),
+      playerLastGiftTargetName: new Map(),
+      recentGifts: [],
       sockets: new Set(),
       dirty: true,
       dirtyPlayers: new Set(),
@@ -302,6 +315,10 @@ export class ArenaRoomManager {
     room.contenderCheerCounts.clear();
     room.audienceCheers = [];
     room.audienceVote = null;
+    room.playerGiftScoreSent.clear();
+    room.playerGiftScoreReceived.clear();
+    room.playerLastGiftTargetName.clear();
+    room.recentGifts = [];
     room.phase = 'LOBBY';
     room.subState = 'INTRO';
     room.questionIndex = 0;
@@ -343,6 +360,7 @@ export class ArenaRoomManager {
         rank: p.rank,
         nickname: p.nickname,
         fullName,
+        employeeId: p.employeeId,
         displayName: fullName ? `${fullName} (${p.nickname})` : p.nickname,
         score: p.score,
         primaryStyle: p.profile.primaryStyle,
@@ -358,7 +376,11 @@ export class ArenaRoomManager {
         riskAppetite: p.telemetry.riskAppetite,
         accuracyPct: Math.round((p.telemetry.accuracyRate ?? 0) * 100),
         superpower: p.profile.strengths[0] || p.profile.tagline,
-        growthTip: p.profile.limitations[0] || p.profile.teamTip,
+        growthTip: p.profile.growthTip || p.profile.teamTip,
+        giftScoreSent: room.playerGiftScoreSent.get(p.id) ?? 0,
+        giftScoreReceived: room.playerGiftScoreReceived.get(p.id) ?? 0,
+        limitations: p.profile.blindSpot || p.profile.limitations[0] || '',
+        hrDevelopmentPlan: p.profile.growthTip || p.profile.teamTip,
       };
     });
   }
@@ -371,6 +393,7 @@ export class ArenaRoomManager {
       playerToken?: string;
       nickname?: string;
       fullName?: string;
+      employeeId?: string;
       teamId?: TeamId;
       avatar?: string;
     }
@@ -407,6 +430,7 @@ export class ArenaRoomManager {
           return;
         }
         const fullName = (payload.fullName ?? '').trim().slice(0, 60) || undefined;
+        const employeeId = (payload.employeeId ?? '').trim().slice(0, 20) || undefined;
         const teamId: TeamId =
           payload.teamId && TEAM_IDS.includes(payload.teamId)
             ? payload.teamId
@@ -418,7 +442,7 @@ export class ArenaRoomManager {
             ? payload.avatar
             : AVATAR_OPTIONS[room.players.size % AVATAR_OPTIONS.length];
 
-        player = this.createPlayerRecord(nickname, teamId, avatar, false, fullName);
+        player = this.createPlayerRecord(nickname, teamId, avatar, false, fullName, employeeId);
         room.players.set(player.id, player);
         room.tokenToPlayerId.set(player.token, player.id);
         this.recalculateRanks(room);
@@ -429,6 +453,9 @@ export class ArenaRoomManager {
         }
         if (payload.fullName && payload.fullName.trim()) {
           player.fullName = payload.fullName.trim().slice(0, 60);
+        }
+        if (payload.employeeId && payload.employeeId.trim()) {
+          player.employeeId = payload.employeeId.trim().slice(0, 20);
         }
         if (payload.teamId && TEAM_IDS.includes(payload.teamId) && room.phase === 'LOBBY') {
           player.teamId = payload.teamId;
@@ -503,6 +530,12 @@ export class ArenaRoomManager {
             ? msg.fn
             : typeof msg.fullName === 'string'
               ? msg.fullName
+              : undefined,
+        employeeId:
+          typeof msg.eid === 'string'
+            ? msg.eid
+            : typeof msg.employeeId === 'string'
+              ? msg.employeeId
               : undefined,
         teamId: typeof msg.tm === 'string' ? (msg.tm as TeamId) : undefined,
         avatar: typeof msg.av === 'string' ? msg.av : undefined,
@@ -588,12 +621,23 @@ export class ArenaRoomManager {
       return;
     }
 
+    if (type === 'audience_send_gift' && meta.role === 'player' && meta.playerId) {
+      this.sendGift(
+        room.roomId,
+        meta.playerId,
+        String(msg.targetPlayerId ?? ''),
+        msg.giftType as GiftType
+      );
+      return;
+    }
+
     // Direct host stage/audience commands
     if (
       (type === 'host_set_stage_cutoff' ||
         type === 'host_start_audience_vote' ||
         type === 'host_close_audience_vote' ||
-        type === 'host_reset_players') &&
+        type === 'host_reset_players' ||
+        type === 'host_adjust_score') &&
       meta.role === 'host'
     ) {
       this.handleHostCommand(room, type, msg);
@@ -668,7 +712,8 @@ export class ArenaRoomManager {
     teamId: TeamId,
     avatar: string,
     isBot: boolean,
-    fullName?: string
+    fullName?: string,
+    employeeId?: string
   ): PlayerRecord {
     const telemetry = createInitialTelemetry();
     const discTestScores = { D: 0, I: 0, S: 0, C: 0 };
@@ -677,6 +722,7 @@ export class ArenaRoomManager {
       token: randomId('tk'),
       nickname,
       fullName: fullName?.trim().slice(0, 60) || undefined,
+      employeeId: employeeId?.trim().slice(0, 20) || undefined,
       teamId,
       avatar,
       isBot,
@@ -807,6 +853,10 @@ export class ArenaRoomManager {
         room.contenderCheerCounts.clear();
         room.audienceCheers = [];
         room.audienceVote = null;
+        room.playerGiftScoreSent.clear();
+        room.playerGiftScoreReceived.clear();
+        room.playerLastGiftTargetName.clear();
+        room.recentGifts = [];
         for (const p of room.players.values()) {
           p.score = 0;
           p.prevRank = 1;
@@ -832,8 +882,18 @@ export class ArenaRoomManager {
       case 'host_set_stage_cutoff':
       case 'SET_STAGE_CUTOFF': {
         const cutoff = payload.cutoff as StageCutoff;
-        if (cutoff === 'ALL' || cutoff === 'TOP_20' || cutoff === 'TOP_10' || cutoff === 'TOP_5') {
+        if (cutoff === 'ALL' || cutoff === 'TOP_10' || cutoff === 'TOP_5' || cutoff === 'TOP_3') {
           this.setStageCutoff(room.roomId, cutoff);
+        }
+        break;
+      }
+      case 'host_adjust_score':
+      case 'ADJUST_SCORE': {
+        const playerId = String(payload.playerId ?? '');
+        const delta = Number(payload.delta ?? 0);
+        const reason = typeof payload.reason === 'string' ? payload.reason : undefined;
+        if (playerId && Number.isFinite(delta) && delta !== 0) {
+          this.adjustPlayerScore(room.roomId, playerId, delta, reason);
         }
         break;
       }
@@ -1337,7 +1397,7 @@ export class ArenaRoomManager {
       room.stageContenderIds = [];
       room.savedByAudienceIds.clear();
     } else {
-      const limit = cutoff === 'TOP_20' ? 20 : cutoff === 'TOP_10' ? 10 : 5;
+      const limit = cutoff === 'TOP_10' ? 10 : cutoff === 'TOP_5' ? 5 : 3;
       const top = Array.from(room.players.values())
         .sort((a, b) => a.rank - b.rank)
         .slice(0, limit);
@@ -1550,6 +1610,84 @@ export class ArenaRoomManager {
     return room.audienceVote;
   }
 
+  public adjustPlayerScore(
+    roomId: string,
+    playerId: string,
+    delta: number,
+    reason?: string
+  ): RoomPublicSnapshot | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    const player = room.players.get(playerId);
+    if (!player || !Number.isFinite(delta)) return null;
+
+    for (const p of room.players.values()) {
+      p.prevRank = p.rank;
+    }
+
+    const roundedDelta = Math.round(delta);
+    player.score = Math.max(0, player.score + roundedDelta);
+    this.recalculateRanks(room);
+
+    const note =
+      reason?.trim() ||
+      (roundedDelta >= 0
+        ? `Game Master +${roundedDelta} แต้ม`
+        : `Game Master ${roundedDelta} แต้ม`);
+    room.lastRoundResults.set(player.id, {
+      delta: roundedDelta,
+      correct: roundedDelta >= 0,
+      note,
+    });
+    room.dirtyPlayers.add(player.id);
+    room.dirty = true;
+    const snapshot = this.buildPublicSnapshot(room);
+    this.flushDirtyRooms();
+    return snapshot;
+  }
+
+  public sendGift(
+    roomId: string,
+    senderId: string,
+    targetPlayerId: string,
+    giftType: GiftType
+  ): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room) return false;
+    const sender = room.players.get(senderId);
+    const target = room.players.get(targetPlayerId);
+    const meta = GIFT_META[giftType];
+    if (!sender || !target || !meta) return false;
+
+    room.playerGiftScoreSent.set(
+      senderId,
+      (room.playerGiftScoreSent.get(senderId) ?? 0) + meta.points
+    );
+    room.playerGiftScoreReceived.set(
+      targetPlayerId,
+      (room.playerGiftScoreReceived.get(targetPlayerId) ?? 0) + meta.points
+    );
+    room.playerLastGiftTargetName.set(senderId, target.nickname);
+
+    const evt: LiveGiftEvent = {
+      id: randomId('gft'),
+      senderId: sender.id,
+      senderName: sender.nickname,
+      senderEmployeeId: sender.employeeId,
+      targetPlayerId: target.id,
+      targetPlayerName: target.nickname,
+      giftType,
+      points: meta.points,
+      timestamp: Date.now(),
+    };
+    room.recentGifts = [evt, ...room.recentGifts].slice(0, 30);
+    room.dirtyPlayers.add(senderId);
+    room.dirtyPlayers.add(targetPlayerId);
+    room.dirty = true;
+    this.flushDirtyRooms();
+    return true;
+  }
+
   private findRivalTeamToSteal(room: ActiveRoom, myTeam: TeamId): TeamId | null {
     const standings = this.computeTeamStandings(room);
     const rival = standings.find((t) => t.teamId !== myTeam && t.score > 0);
@@ -1721,6 +1859,7 @@ export class ArenaRoomManager {
         id: p.id,
         nickname: p.nickname,
         fullName: p.fullName,
+        employeeId: p.employeeId,
         teamId: p.teamId,
         avatar: p.avatar,
         score: p.score,
@@ -1787,7 +1926,7 @@ export class ArenaRoomManager {
 
     const stageContenderList =
       room.stageCutoff === 'ALL'
-        ? [...players].sort((a, b) => a.rank - b.rank).slice(0, 20)
+        ? [...players].sort((a, b) => a.rank - b.rank).slice(0, 10)
         : room.stageContenderIds
             .map((id) => room.players.get(id))
             .filter((p): p is PlayerRecord => Boolean(p))
@@ -1797,11 +1936,13 @@ export class ArenaRoomManager {
       id: p.id,
       nickname: p.nickname,
       fullName: p.fullName,
+      employeeId: p.employeeId,
       avatar: p.avatar,
       score: p.score,
       rank: p.rank,
       cheerCount: room.contenderCheerCounts.get(p.id) ?? 0,
       supporterCount: supporterCountsByTarget.get(p.id) ?? 0,
+      giftScore: room.playerGiftScoreReceived.get(p.id) ?? 0,
       shieldActive: room.playerShields.has(p.id),
       savedByAudience: room.savedByAudienceIds.has(p.id) || undefined,
     }));
@@ -1818,11 +1959,72 @@ export class ArenaRoomManager {
           id: pid,
           nickname: p?.nickname ?? 'ผู้ชม',
           fullName: p?.fullName,
+          employeeId: p?.employeeId,
           avatar: p?.avatar ?? '🌟',
           backedPlayerName: backedPlayer?.nickname ?? '-',
           supporterScore,
         };
       });
+
+    const topGifters: GifterSummary[] = Array.from(room.playerGiftScoreSent.entries())
+      .filter(([, sent]) => sent > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([pid, giftScoreSent]) => {
+        const p = room.players.get(pid);
+        return {
+          id: pid,
+          nickname: p?.nickname ?? 'ผู้ชม',
+          fullName: p?.fullName,
+          employeeId: p?.employeeId,
+          avatar: p?.avatar ?? '🎁',
+          giftScoreSent,
+          lastTargetName: room.playerLastGiftTargetName.get(pid),
+        };
+      });
+
+    const top10Winners: WinnerAwardSummary[] = [...players]
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, 10)
+      .map((p) => ({
+        rank: p.rank,
+        id: p.id,
+        nickname: p.nickname,
+        fullName: p.fullName,
+        employeeId: p.employeeId,
+        avatar: p.avatar,
+        score: p.score,
+        primaryStyle: p.profile.primaryStyle,
+      }));
+
+    const rank1Id = top10Winners[0]?.id;
+    let bestPredictorWinner: SupporterSummary | null = null;
+    if (rank1Id) {
+      const rank1Backers = Array.from(room.playerBackedId.entries())
+        .filter(([, targetId]) => targetId === rank1Id)
+        .map(([pid]) => ({
+          pid,
+          supporterScore: room.playerSupporterScore.get(pid) ?? 0,
+        }))
+        .sort((a, b) => b.supporterScore - a.supporterScore);
+
+      if (rank1Backers.length > 0) {
+        const best = rank1Backers[0];
+        const p = room.players.get(best.pid);
+        const target = room.players.get(rank1Id);
+        bestPredictorWinner = {
+          id: best.pid,
+          nickname: p?.nickname ?? 'ผู้ชม',
+          fullName: p?.fullName,
+          employeeId: p?.employeeId,
+          avatar: p?.avatar ?? '🌟',
+          backedPlayerName: target?.nickname ?? '-',
+          supporterScore: best.supporterScore,
+        };
+      }
+    }
+
+    const mvpGifterWinner: GifterSummary | null = topGifters[0] ?? null;
 
     return {
       roomId: room.roomId,
@@ -1868,6 +2070,11 @@ export class ArenaRoomManager {
       audienceCheers: room.audienceCheers,
       audienceVote: room.audienceVote,
       topSupporters,
+      recentGifts: room.recentGifts,
+      topGifters,
+      top10Winners,
+      bestPredictorWinner,
+      mvpGifterWinner,
     };
   }
 
@@ -1884,6 +2091,7 @@ export class ArenaRoomManager {
       token: player.token,
       nickname: player.nickname,
       fullName: player.fullName,
+      employeeId: player.employeeId,
       teamId: player.teamId,
       avatar: player.avatar,
       score: player.score,
@@ -1907,6 +2115,8 @@ export class ArenaRoomManager {
       cheersSent: room.playerCheersSent.get(player.id) ?? 0,
       votedPollId: vote && vote.pollId === activePollId ? vote.pollId : null,
       votedOptionId: vote && vote.pollId === activePollId ? vote.optionId : null,
+      giftScoreSent: room.playerGiftScoreSent.get(player.id) ?? 0,
+      giftScoreReceived: room.playerGiftScoreReceived.get(player.id) ?? 0,
     };
   }
 

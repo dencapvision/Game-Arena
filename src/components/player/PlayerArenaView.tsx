@@ -23,13 +23,16 @@ import {
   exportDiscCardDataUrl,
 } from '../../lib/discCardExport';
 import {
+  playPowerUpSound,
   playRevealChime,
   playTapSound,
   triggerHaptic,
 } from '../../lib/soundFx';
 import {
   PHASE_META,
+  POWER_UP_META,
   type PlayerAIInsight,
+  type PowerUpType,
   type TeamId,
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
@@ -40,6 +43,7 @@ interface PlayerArenaViewProps {
   roomId: string;
   nickname?: string;
   fullName?: string;
+  employeeId?: string;
   teamId?: TeamId;
   avatar?: string;
   playerToken?: string;
@@ -80,8 +84,8 @@ const PHASE_RULES_RECAP: Record<string, string[]> = {
     'โฟกัสเต็มที่ก่อนเวลาจะหมดลงในแต่ละข้อ',
   ],
   FINAL_BATTLE: [
-    'รอบชิงสุดเดือด คะแนนสูงขึ้นและลุ้นพลิกเกมได้ทุกข้อ',
-    'ผู้เข้ารอบบนเวทีดวลชิงแชมป์ ส่วนกองเชียร์ด้านล่างร่วมโหวตและส่งพลังเชียร์!',
+    'รอบชิงสุดเดือดสำหรับ Top 3 Finalists ตอบคำถามระดับผู้บริหาร (Executive Questions)',
+    'ใช้การ์ดพลัง 4 ใบ (2X · Steal · Shield · Risk) ให้ถูกจังหวะเพื่อคว้าแชมป์!',
   ],
 };
 
@@ -89,6 +93,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   roomId,
   nickname,
   fullName,
+  employeeId,
   teamId,
   avatar,
   playerToken,
@@ -102,11 +107,12 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
       role: 'player' as const,
       nickname,
       fullName,
+      employeeId,
       teamId,
       avatar,
       playerToken,
     }),
-    [roomId, nickname, fullName, teamId, avatar, playerToken]
+    [roomId, nickname, fullName, employeeId, teamId, avatar, playerToken]
   );
 
   const {
@@ -119,12 +125,14 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     sendDiscAnswer,
     backPlayer,
     sendCheer,
+    sendGift,
     castAudienceVote,
   } = useArenaSocket(joinParams);
 
   // Optimistic UI states for zero-latency mobile tap feedback
   const [optimisticOptionId, setOptimisticOptionId] = useState<string | null>(null);
   const [textInput, setTextInput] = useState('');
+  const [armedPowerUp, setArmedPowerUp] = useState<PowerUpType | null>(null);
   const [localDiscIdx, setLocalDiscIdx] = useState(0);
   const [localDiscLocked, setLocalDiscLocked] = useState<Record<string, string>>({});
   const [aiInsight, setAiInsight] = useState<PlayerAIInsight | null>(null);
@@ -145,6 +153,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   useEffect(() => {
     setOptimisticOptionId(null);
     setTextInput('');
+    setArmedPowerUp(null);
     questionAppearRef.current = Date.now();
   }, [currentQuestion?.id, snapshot?.phase]);
 
@@ -178,7 +187,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     setOptimisticOptionId(optionId);
     triggerHaptic(24);
     playTapSound();
-    sendAnswer(currentQuestion.id, optionId, elapsed, null);
+    sendAnswer(currentQuestion.id, optionId, elapsed, armedPowerUp);
   };
 
   const handleSubmitTextAnswer = (value: string) => {
@@ -192,7 +201,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     setOptimisticOptionId(trimmed);
     triggerHaptic(24);
     playTapSound();
-    sendAnswer(currentQuestion.id, trimmed, elapsed, null);
+    sendAnswer(currentQuestion.id, trimmed, elapsed, armedPowerUp);
   };
 
   const handleSelectDiscOption = (questionId: string, optionId: string) => {
@@ -204,6 +213,13 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     window.setTimeout(() => {
       setLocalDiscIdx((i) => i + 1);
     }, 180);
+  };
+
+  const handleTogglePowerUp = (pu: PowerUpType) => {
+    if (!playerState?.powerUps[pu] || optimisticOptionId || playerState.hasAnsweredCurrent) return;
+    triggerHaptic(15);
+    playPowerUpSound();
+    setArmedPowerUp((prev) => (prev === pu ? null : pu));
   };
 
   const handleRequestAIInsight = async () => {
@@ -316,6 +332,14 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               <span className="font-semibold text-[#00E5FF]">Solo Rank</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-num font-bold">#{playerState.rank}</span>
+              {(playerState.employeeId || employeeId) && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-num rounded bg-slate-200 dark:bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold">
+                    {playerState.employeeId || employeeId}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -365,6 +389,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
             playerState={playerState}
             onBackPlayer={backPlayer}
             onSendCheer={sendCheer}
+            onSendGift={sendGift}
             onCastVote={castAudienceVote}
           />
         ) : (
@@ -392,7 +417,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     Solo Battle
                   </div>
                   <div className="mt-1 text-base text-slate-600 dark:text-slate-300">
-                    คัดเลือก Top 20 → 10 → 5
+                    รอบแรก 10 คน → รอบรอง 5 คน → รอบชิง 3 คน
                   </div>
                 </div>
               </div>
@@ -583,7 +608,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                           {phaseMeta.thaiLabel}
                         </span>
                         <span className="rounded-full bg-[#9B5DE5]/15 px-3 py-1 text-[11px] font-bold text-[#9B5DE5] dark:text-[#C79BFF]">
-                          Solo: Top 20 → Top 10 → Top 5
+                          Solo: Top 10 → Top 5 → Top 3
                         </span>
                       </div>
 
@@ -745,8 +770,58 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     )}
                   </div>
 
-                  {/* Bottom Natural Thumb Zone: Big Tap Cards */}
+                  {/* Bottom Natural Thumb Zone: Power-Ups (Final Battle) + Big Tap Cards */}
                   <div className="mt-4 space-y-2.5 pb-1">
+                    {snapshot.phase === 'FINAL_BATTLE' && !hasAnswered && (
+                      <div>
+                        <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          <span>เลือก Power-up Card ก่อนกดคำตอบ (ถ้าต้องการ)</span>
+                          {armedPowerUp && (
+                            <span style={{ color: POWER_UP_META[armedPowerUp].color }}>
+                              เปิดใช้ {POWER_UP_META[armedPowerUp].name}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-4 gap-2">
+                          {(['double', 'steal', 'shield', 'risk'] as PowerUpType[]).map((pu) => {
+                            const meta = POWER_UP_META[pu];
+                            const avail = playerState.powerUps[pu];
+                            const selected = armedPowerUp === pu;
+                            return (
+                              <button
+                                key={pu}
+                                type="button"
+                                disabled={!avail}
+                                onClick={() => handleTogglePowerUp(pu)}
+                                className={`min-h-[46px] rounded-xl border px-1.5 py-2 text-center transition-transform active:scale-95 cursor-pointer ${
+                                  !avail
+                                    ? 'opacity-35 border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 cursor-not-allowed'
+                                    : selected
+                                    ? 'bg-[#090D16] text-white'
+                                    : 'border-slate-200 dark:border-white/15 bg-white dark:bg-[#1E293B]'
+                                }`}
+                                style={
+                                  selected
+                                    ? { borderColor: meta.color, boxShadow: `0 0 0 1px ${meta.color}` }
+                                    : undefined
+                                }
+                              >
+                                <div
+                                  className="font-display text-xs font-extrabold whitespace-nowrap"
+                                  style={{ color: avail ? meta.color : undefined }}
+                                >
+                                  {meta.shortTag}
+                                </div>
+                                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                  {avail ? (selected ? 'พร้อมใช้' : 'กดเลือก') : 'ใช้แล้ว'}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Optimistic confirmation or Active controls (Choice vs Word Cloud / Text) */}
                     {hasAnswered ? (
                       <div className="rounded-2xl border border-[#06D6A0]/40 bg-[#06D6A0]/10 p-5 text-center">
@@ -969,9 +1044,16 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
               {/* Identity + Exact Style Title */}
               <div className="rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 border border-slate-200 dark:border-white/10">
-                <div className="text-sm font-bold text-slate-900 dark:text-white">
-                  {playerState.avatar}{' '}
-                  {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}
+                <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                  <span>
+                    {playerState.avatar}{' '}
+                    {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}
+                  </span>
+                  {(playerState.employeeId || employeeId) && (
+                    <span className="rounded-full bg-[#00E5FF]/15 border border-[#00E5FF]/35 px-2.5 py-0.5 font-mono-num text-[11px] font-bold text-[#00E5FF]">
+                      รหัส {playerState.employeeId || employeeId}
+                    </span>
+                  )}
                 </div>
                 <div
                   className="mt-2 inline-flex items-center rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-extrabold"

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, Hash, ShieldCheck, Sparkles, User } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CheckCircle2, Hash, ShieldCheck, Sparkles, User } from 'lucide-react';
 import { getSavedPlayerToken } from '../../hooks/useArenaSocket';
 import { AVATAR_OPTIONS, type TeamId } from '../../shared/types';
 import { PWAInstallButton } from '../shared/PWAControls';
@@ -10,6 +10,7 @@ interface ArenaEntryPortalProps {
     roomId: string;
     nickname: string;
     fullName?: string;
+    employeeId?: string;
     teamId: TeamId;
     avatar: string;
     playerToken?: string;
@@ -25,6 +26,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
   const [roomPin, setRoomPin] = useState(initialRoomPin || '888888');
   const [nickname, setNickname] = useState('');
   const [fullName, setFullName] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
   const [selectedAvatar, setSelectedAvatar] = useState(AVATAR_OPTIONS[0]);
   const [joinError, setJoinError] = useState<string | null>(null);
 
@@ -33,8 +35,17 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
   const handlePlayerSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedPin = roomPin.replace(/\D/g, '').slice(0, 6);
+    const cleanedEmployeeId = employeeId.replace(/\D/g, '').slice(0, 7);
     if (cleanedPin.length !== 6) {
       setJoinError('กรุณากรอก Room PIN 6 หลัก');
+      return;
+    }
+    if (!existingToken && !/^\d{7}$/.test(cleanedEmployeeId)) {
+      setJoinError('กรุณากรอกรหัสพนักงาน 7 หลัก (ตัวเลข 0–9)');
+      return;
+    }
+    if (cleanedEmployeeId && !/^\d{7}$/.test(cleanedEmployeeId)) {
+      setJoinError('รหัสพนักงานต้องเป็นตัวเลข 7 หลัก');
       return;
     }
     if (!nickname.trim() && !existingToken) {
@@ -46,6 +57,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
       roomId: cleanedPin,
       nickname: nickname.trim() || 'Player',
       fullName: fullName.trim() || undefined,
+      employeeId: cleanedEmployeeId || undefined,
       teamId: 'cyan',
       avatar: selectedAvatar,
       playerToken: existingToken ?? undefined,
@@ -173,6 +185,31 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                       className="w-full min-h-[48px] rounded-[1rem] border border-[#d6d3cc] bg-[#ffffff] px-4 text-base text-[#252622] placeholder:text-[#62635d]/60 focus:border-[#285542] focus:outline-none"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="employee-id-input"
+                    className="flex items-center justify-between gap-2 text-sm font-bold text-[#252622] mb-2"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <BadgeCheck className="h-4 w-4 text-[#62635d]" />
+                      รหัสพนักงาน (7 หลัก)
+                    </span>
+                    <span className="text-[11px] font-mono-num font-semibold text-[#62635d]">
+                      {employeeId.length}/7
+                    </span>
+                  </label>
+                  <input
+                    id="employee-id-input"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={7}
+                    value={employeeId}
+                    onChange={(e) => setEmployeeId(e.target.value.replace(/\D/g, '').slice(0, 7))}
+                    placeholder="เช่น 1234567"
+                    className="w-full min-h-[48px] rounded-[1rem] border border-[#d6d3cc] bg-[#ffffff] px-4 font-mono-num text-lg font-bold tracking-[0.2em] text-[#252622] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-[#62635d]/60 focus:border-[#285542] focus:outline-none"
+                  />
                 </div>
               </div>
 

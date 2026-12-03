@@ -3,6 +3,8 @@ import QRCode from 'qrcode';
 import {
   Activity,
   ArrowLeft,
+  Award,
+  BarChart3,
   Bot,
   Check,
   Compass,
@@ -42,7 +44,12 @@ import {
   type StageCutoff,
   type TeamDynamicsReport,
 } from '../../shared/types';
-import { downloadHrDiscCsv, openHrDiscPrintReport } from '../../lib/hrDiscExport';
+import {
+  downloadHrDiscCsv,
+  downloadHrDiscExcel,
+  openHrDiscPrintReport,
+} from '../../lib/hrDiscExport';
+import { ExecutiveDashboardModal } from './ExecutiveDashboardModal';
 import { QuestionBankEditor } from './QuestionBankEditor';
 import { StaffManagementModal } from './StaffManagementModal';
 import {
@@ -139,8 +146,13 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
   const [hrExportBusy, setHrExportBusy] = useState(false);
   const [hrExportError, setHrExportError] = useState<string | null>(null);
   const [staffModalOpen, setStaffModalOpen] = useState(false);
+  const [execModalOpen, setExecModalOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [selectedScorePlayerId, setSelectedScorePlayerId] = useState<string>('');
+  const [customScoreDelta, setCustomScoreDelta] = useState<string>('');
+  const [scoreBusy, setScoreBusy] = useState(false);
+  const [scoreFeedback, setScoreFeedback] = useState<string | null>(null);
 
   const isGameMaster = currentUser?.role === 'GAME_MASTER';
   const canEditQuestions = hasControllerPermission(currentUser, 'edit_questions');
@@ -233,7 +245,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
     }
   };
 
-  const handleHrDiscExport = async (mode: 'csv' | 'print') => {
+  const handleHrDiscExport = async (mode: 'csv' | 'excel' | 'print') => {
     setHrExportBusy(true);
     setHrExportError(null);
     try {
@@ -250,6 +262,8 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
       const rName = data.roomName || snapshot?.roomName || `Room ${roomId}`;
       if (mode === 'csv') {
         downloadHrDiscCsv(roomId, rName, players);
+      } else if (mode === 'excel') {
+        downloadHrDiscExcel(roomId, rName, players);
       } else {
         openHrDiscPrintReport(roomId, rName, players);
       }
@@ -259,6 +273,36 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
       );
     } finally {
       setHrExportBusy(false);
+    }
+  };
+
+  const handleAdjustPlayerScore = async (playerId: string, delta: number, reason?: string) => {
+    if (!playerId || !Number.isFinite(delta) || delta === 0) return;
+    setScoreBusy(true);
+    setScoreFeedback(null);
+    try {
+      const res = await fetch(`/api/rooms/${roomId}/players/${encodeURIComponent(playerId)}/score`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ delta, reason: reason || 'Off-App Stage Score' }),
+      });
+      if (!res.ok) {
+        sendHostCommand('host_adjust_score', {
+          playerId,
+          delta,
+          reason: reason || 'Off-App Stage Score',
+        });
+      }
+      setScoreFeedback(`ปรับคะแนน ${delta > 0 ? `+${delta}` : delta} แต้มเรียบร้อย`);
+    } catch {
+      sendHostCommand('host_adjust_score', {
+        playerId,
+        delta,
+        reason: reason || 'Off-App Stage Score',
+      });
+      setScoreFeedback(`ส่งคำสั่งปรับคะแนน ${delta > 0 ? `+${delta}` : delta} แต้มแล้ว`);
+    } finally {
+      setScoreBusy(false);
     }
   };
 
@@ -437,6 +481,14 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
             </button>
           )}
 
+          <button
+            type="button"
+            onClick={() => setExecModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#9B5DE5]/45 bg-[#9B5DE5]/15 px-3.5 py-2 text-xs font-bold text-[#D8B4FE] hover:bg-[#9B5DE5]/25 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            แดชบอร์ดสรุปผู้บริหาร &amp; HR (1 หน้า)
+          </button>
           <button
             type="button"
             onClick={() => setQrModalOpen(true)}
@@ -763,11 +815,13 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                             id: p.id,
                             nickname: p.nickname,
                             fullName: p.fullName,
+                            employeeId: p.employeeId,
                             avatar: p.avatar,
                             score: p.score,
                             rank: p.rank,
                             cheerCount: 0,
                             supporterCount: 0,
+                            giftScore: 0,
                             shieldActive: false,
                             savedByAudience: false,
                           }))
@@ -786,6 +840,11 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                                 ? `${contender.nickname} ${contender.fullName}`
                                 : contender.nickname}
                             </span>
+                            {contender.employeeId && (
+                              <span className="font-mono-num text-[10px] text-slate-400 shrink-0">
+                                ({contender.employeeId})
+                              </span>
+                            )}
                             {contender.savedByAudience && (
                               <span className="rounded-full bg-[#FFB703]/20 border border-[#FFB703]/40 px-2 py-0.5 text-[10px] font-bold text-[#FFB703] shrink-0">
                                 Golden Save
@@ -833,9 +892,9 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                     {(
                       [
                         { cutoff: 'ALL', label: 'ทุกคน (ALL)' },
-                        { cutoff: 'TOP_20', label: 'คัด Top 20' },
-                        { cutoff: 'TOP_10', label: 'คัด Top 10' },
-                        { cutoff: 'TOP_5', label: 'รอบชิง Top 5' },
+                        { cutoff: 'TOP_10', label: 'รอบแรก TOP 10' },
+                        { cutoff: 'TOP_5', label: 'รอบรอง TOP 5' },
+                        { cutoff: 'TOP_3', label: 'รอบชิง TOP 3' },
                       ] as Array<{ cutoff: StageCutoff; label: string }>
                     ).map((item) => {
                       const active = snapshot.stageCutoff === item.cutoff;
@@ -857,6 +916,108 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       );
                     })}
                   </div>
+                </section>
+
+                {/* Off-App Stage Score Adjustment */}
+                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Award className="h-4 w-4 text-[#06D6A0]" />
+                      <h3 className="font-display text-lg font-bold">
+                        ให้คะแนนเกมบนเวที (Off-App Stage Score)
+                      </h3>
+                    </div>
+                    {scoreFeedback && (
+                      <span className="text-[11px] font-bold text-[#06D6A0]">{scoreFeedback}</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    เลือกผู้เล่นหรือผู้เข้าแข่งขันบนเวทีเพื่อเพิ่ม/หักคะแนนจากกิจกรรมนอกแอปแบบเรียลไทม์
+                  </p>
+
+                  {(() => {
+                    const scoreCandidates =
+                      snapshot.stageContenders.length > 0
+                        ? snapshot.stageContenders
+                        : snapshot.topPlayers;
+                    const targetId =
+                      selectedScorePlayerId &&
+                      scoreCandidates.some((c) => c.id === selectedScorePlayerId)
+                        ? selectedScorePlayerId
+                        : scoreCandidates[0]?.id ?? '';
+
+                    return (
+                      <div className="space-y-3">
+                        <select
+                          value={targetId}
+                          onChange={(e) => setSelectedScorePlayerId(e.target.value)}
+                          disabled={scoreCandidates.length === 0}
+                          className="w-full rounded-xl border border-white/10 bg-[#090D16] px-3.5 py-2.5 text-xs text-white focus:border-[#06D6A0] focus:outline-none"
+                        >
+                          {scoreCandidates.length === 0 ? (
+                            <option value="">— ยังไม่มีผู้เล่นในห้อง —</option>
+                          ) : (
+                            scoreCandidates.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                #{c.rank} {c.avatar} {c.nickname}
+                                {c.fullName ? ` ${c.fullName}` : ''}
+                                {c.employeeId ? ` (${c.employeeId})` : ''} —{' '}
+                                {c.score.toLocaleString()} แต้ม
+                              </option>
+                            ))
+                          )}
+                        </select>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {[100, 300, 500, 1000, -100].map((pts) => (
+                            <button
+                              key={pts}
+                              type="button"
+                              disabled={!targetId || scoreBusy}
+                              onClick={() => handleAdjustPlayerScore(targetId, pts)}
+                              className={`rounded-xl border px-3 py-2 font-mono-num text-xs font-extrabold cursor-pointer disabled:opacity-40 ${
+                                pts > 0
+                                  ? 'border-[#06D6A0]/40 bg-[#06D6A0]/15 text-[#06D6A0] hover:bg-[#06D6A0]/25'
+                                  : 'border-[#FF4D6D]/40 bg-[#FF4D6D]/15 text-[#FF8FA3] hover:bg-[#FF4D6D]/25'
+                              }`}
+                            >
+                              {pts > 0 ? `+${pts}` : pts}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            value={customScoreDelta}
+                            onChange={(e) => setCustomScoreDelta(e.target.value)}
+                            placeholder="ระบุคะแนนเอง เช่น 250 หรือ -50"
+                            className="flex-1 rounded-xl border border-white/10 bg-[#090D16] px-3 py-2 text-xs font-mono-num text-white placeholder:text-slate-500 focus:border-[#06D6A0] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={
+                              !targetId ||
+                              scoreBusy ||
+                              !customScoreDelta.trim() ||
+                              Number(customScoreDelta) === 0 ||
+                              !Number.isFinite(Number(customScoreDelta))
+                            }
+                            onClick={() => {
+                              const val = Math.round(Number(customScoreDelta));
+                              if (val !== 0) {
+                                handleAdjustPlayerScore(targetId, val);
+                                setCustomScoreDelta('');
+                              }
+                            }}
+                            className="rounded-xl bg-[#06D6A0] px-4 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                          >
+                            ปรับคะแนน
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </section>
 
                 {/* Audience Engagement (กองเชียร์ด้านล่างเวที) */}
@@ -1147,12 +1308,29 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
+                  onClick={() => setExecModalOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#9B5DE5]/45 bg-[#9B5DE5]/15 px-4 py-2.5 text-xs font-bold text-[#D8B4FE] hover:bg-[#9B5DE5]/25 cursor-pointer whitespace-nowrap"
+                >
+                  <BarChart3 className="h-4 w-4" />
+                  แดชบอร์ดสรุปผู้บริหาร &amp; HR (1 หน้า)
+                </button>
+                <button
+                  type="button"
                   disabled={hrExportBusy}
-                  onClick={() => handleHrDiscExport('csv')}
+                  onClick={() => handleHrDiscExport('excel')}
                   className="inline-flex items-center gap-2 rounded-xl bg-[#06D6A0] px-4 py-2.5 text-xs font-bold text-[#090D16] hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   <FileSpreadsheet className="h-4 w-4" />
-                  ดาวน์โหลด Excel / CSV
+                  ดาวน์โหลด Excel (.xls)
+                </button>
+                <button
+                  type="button"
+                  disabled={hrExportBusy}
+                  onClick={() => handleHrDiscExport('csv')}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#06D6A0]/40 bg-[#06D6A0]/10 px-4 py-2.5 text-xs font-bold text-[#06D6A0] hover:bg-[#06D6A0]/20 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="h-4 w-4" />
+                  ดาวน์โหลด CSV
                 </button>
                 <button
                   type="button"
@@ -1276,6 +1454,12 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
           currentUser={currentUser}
         />
       )}
+
+      <ExecutiveDashboardModal
+        open={execModalOpen}
+        onClose={() => setExecModalOpen(false)}
+        snapshot={snapshot}
+      />
 
       {/* Room Join QR Code Modal */}
       {qrModalOpen && (

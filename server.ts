@@ -246,6 +246,26 @@ async function startServer() {
     res.json({ snapshot });
   });
 
+  app.post('/api/rooms/:roomId/players/:playerId/score', (req, res) => {
+    const delta = Number(req.body?.delta);
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
+    if (!Number.isFinite(delta)) {
+      res.status(400).json({ error: 'ค่าคะแนน delta ไม่ถูกต้อง' });
+      return;
+    }
+    const snapshot = roomManager.adjustPlayerScore(
+      req.params.roomId,
+      req.params.playerId,
+      delta,
+      reason
+    );
+    if (!snapshot) {
+      res.status(404).json({ error: 'ไม่พบห้องหรือผู้เล่นที่ระบุ' });
+      return;
+    }
+    res.json({ snapshot });
+  });
+
   const mediaDir = path.join(__dirname, 'server', 'data', 'media');
 
   app.post('/api/media/upload', (req, res) => {

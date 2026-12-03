@@ -27,6 +27,7 @@ type ActiveRoute =
       roomId: string;
       nickname?: string;
       fullName?: string;
+      employeeId?: string;
       teamId?: TeamId;
       avatar?: string;
       playerToken?: string;
@@ -179,6 +180,7 @@ export default function App() {
     roomId: string;
     nickname?: string;
     fullName?: string;
+    employeeId?: string;
     teamId?: TeamId;
     avatar?: string;
     playerToken?: string;
@@ -202,6 +204,7 @@ export default function App() {
           roomId={route.roomId}
           nickname={route.nickname}
           fullName={route.fullName}
+          employeeId={route.employeeId}
           teamId={route.teamId}
           avatar={route.avatar}
           playerToken={route.playerToken}

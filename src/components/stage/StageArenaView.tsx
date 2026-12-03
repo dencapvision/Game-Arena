@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Flame,
+  Gift,
   Heart,
   Lock,
   Maximize2,
@@ -34,6 +35,7 @@ import {
 } from '../../lib/soundFx';
 import { DISC_STYLE_INFO } from '../../shared/personalityEngine';
 import {
+  GIFT_META,
   PHASE_META,
   POWER_UP_META,
   type DiscDimension,
@@ -211,15 +213,15 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
   const phaseMeta = PHASE_META[snapshot.phase];
   const stageCutoffLabel: Record<StageCutoff, string> = {
     ALL: 'SOLO ARENA · ทุกคนบนเวที',
-    TOP_20: 'STAGE KNOCKOUT · TOP 20',
-    TOP_10: 'SEMI-FINAL · TOP 10',
-    TOP_5: 'GRAND FINAL · TOP 5',
+    TOP_10: 'STAGE KNOCKOUT · TOP 10',
+    TOP_5: 'SEMI-FINAL · TOP 5',
+    TOP_3: 'GRAND FINAL · TOP 3',
   };
   const stageCutoffShort: Record<StageCutoff, string> = {
     ALL: 'Solo Arena',
-    TOP_20: 'Top 20',
     TOP_10: 'Top 10',
     TOP_5: 'Top 5',
+    TOP_3: 'Top 3',
   };
   const stageList =
     snapshot.stageContenders.length > 0
@@ -1068,14 +1070,51 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     </div>
                   )}
 
-                  {/* Top Supporters */}
-                  <div>
-                    <h3 className="font-display text-lg font-bold flex items-center gap-2">
-                      <Crown className="h-4 w-4 text-[#FFB703]" />
-                      Top Supporters (สุดยอดกองเชียร์)
+                  {/* Live TikTok-Style Gift Ranking Bar */}
+                  <div className="border-t border-white/10 pt-4">
+                    <h3 className="font-display text-base font-bold flex items-center gap-2 text-[#FF8FA3]">
+                      <Gift className="h-4 w-4 text-[#FF4D6D]" />
+                      สายเปย์ยอดเยี่ยม (Live Gift Ranking)
                     </h3>
-                    <div className="mt-3 divide-y divide-white/10">
-                      {snapshot.topSupporters.slice(0, 5).map((sup, idx) => (
+                    <div className="mt-2.5 space-y-2">
+                      {(snapshot.topGifters ?? []).slice(0, 4).map((g, idx) => (
+                        <div
+                          key={g.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#090D16] px-3 py-2 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono-num font-bold text-[#FF4D6D]">#{idx + 1}</span>
+                            <span className="text-base">{g.avatar}</span>
+                            <span className="font-semibold text-white truncate">
+                              {g.nickname} {g.fullName || ''}
+                            </span>
+                            {g.lastTargetName && (
+                              <span className="text-[10px] text-slate-400 truncate">
+                                → {g.lastTargetName}
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono-num font-extrabold text-[#FFB703] shrink-0">
+                            💎 {g.giftScoreSent.toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                      {(snapshot.topGifters ?? []).length === 0 && (
+                        <div className="py-3 text-center text-xs text-slate-500">
+                          รอของขวัญเชียร์จากผู้ชมด้านล่างเวที (🌹 ☕ 💎 👑)
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Top Supporters */}
+                  <div className="border-t border-white/10 pt-4">
+                    <h3 className="font-display text-base font-bold flex items-center gap-2">
+                      <Crown className="h-4 w-4 text-[#FFB703]" />
+                      Top Supporters (ทายแชมป์)
+                    </h3>
+                    <div className="mt-2 divide-y divide-white/10">
+                      {snapshot.topSupporters.slice(0, 4).map((sup, idx) => (
                         <div
                           key={sup.id}
                           className="py-2.5 flex items-center justify-between gap-3"
@@ -1203,6 +1242,123 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               )}
             </div>
 
+            {/* Top 10 Winners (อันดับ 1–10) + 2 Supporter Awards */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Top 10 Winners */}
+              <div className="lg:col-span-7 rounded-3xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-2xl font-extrabold flex items-center gap-2 text-[#FFB703]">
+                    <Trophy className="h-5 w-5" />
+                    ทำเนียบผู้ชนะ Top 10 Winners (อันดับ 1–10)
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(snapshot.top10Winners && snapshot.top10Winners.length > 0
+                    ? snapshot.top10Winners
+                    : snapshot.topPlayers.slice(0, 10).map((p) => ({
+                        rank: p.rank,
+                        id: p.id,
+                        nickname: p.nickname,
+                        fullName: p.fullName,
+                        employeeId: p.employeeId,
+                        avatar: p.avatar,
+                        score: p.score,
+                        primaryStyle: p.primaryStyle,
+                      }))
+                  ).map((w) => (
+                    <div
+                      key={w.id}
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#090D16] px-3.5 py-2.5"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-mono-num text-xs font-extrabold text-[#FFB703] w-6 shrink-0">
+                          #{w.rank}
+                        </span>
+                        <span className="text-xl shrink-0">{w.avatar}</span>
+                        <div className="min-w-0">
+                          <div className="font-display text-sm font-bold text-white truncate">
+                            {w.nickname} {w.fullName || ''}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {w.employeeId ? `รหัส ${w.employeeId} · ` : ''}
+                            {ANIMAL_META[w.primaryStyle].emoji} {ANIMAL_META[w.primaryStyle].thai}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="font-mono-num text-sm font-extrabold text-[#00E5FF] shrink-0">
+                        {w.score.toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 2 Supporter Awards */}
+              <div className="lg:col-span-5 flex flex-col gap-4">
+                <div className="flex-1 rounded-3xl border border-[#FFB703]/40 bg-gradient-to-br from-[#FFB703]/15 to-[#121A2B] p-6 flex flex-col justify-center">
+                  <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#FFB703]">
+                    <Crown className="h-4 w-4" />
+                    SUPPORTER AWARD #1
+                  </div>
+                  <h3 className="mt-1 font-display text-2xl font-extrabold text-white">
+                    รางวัลทายแชมป์แม่นยำ
+                  </h3>
+                  {snapshot.bestPredictorWinner ? (
+                    <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-white/10 bg-[#090D16]/80 p-4">
+                      <span className="text-4xl">{snapshot.bestPredictorWinner.avatar}</span>
+                      <div className="min-w-0">
+                        <div className="font-display text-xl font-extrabold text-white truncate">
+                          {snapshot.bestPredictorWinner.nickname}{' '}
+                          {snapshot.bestPredictorWinner.fullName || ''}
+                        </div>
+                        <div className="text-xs text-[#06D6A0] font-semibold">
+                          เชียร์ {snapshot.bestPredictorWinner.backedPlayerName} · +{snapshot.bestPredictorWinner.supporterScore} คะแนน
+                        </div>
+                        {snapshot.bestPredictorWinner.employeeId && (
+                          <div className="text-[11px] font-mono-num text-slate-400">
+                            รหัสพนักงาน {snapshot.bestPredictorWinner.employeeId}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-3 text-sm text-slate-400">รอผลสรุปกองเชียร์ที่ทายแชมป์</div>
+                  )}
+                </div>
+
+                <div className="flex-1 rounded-3xl border border-[#FF4D6D]/40 bg-gradient-to-br from-[#FF4D6D]/15 to-[#121A2B] p-6 flex flex-col justify-center">
+                  <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#FF8FA3]">
+                    <Gift className="h-4 w-4" />
+                    SUPPORTER AWARD #2
+                  </div>
+                  <h3 className="mt-1 font-display text-2xl font-extrabold text-white">
+                    รางวัลสายเปย์ยอดเยี่ยม (MVP)
+                  </h3>
+                  {snapshot.mvpGifterWinner ? (
+                    <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-white/10 bg-[#090D16]/80 p-4">
+                      <span className="text-4xl">{snapshot.mvpGifterWinner.avatar}</span>
+                      <div className="min-w-0">
+                        <div className="font-display text-xl font-extrabold text-white truncate">
+                          {snapshot.mvpGifterWinner.nickname}{' '}
+                          {snapshot.mvpGifterWinner.fullName || ''}
+                        </div>
+                        <div className="text-xs text-[#FFB703] font-semibold">
+                          พลังเปย์รวม {snapshot.mvpGifterWinner.giftScoreSent.toLocaleString()} แต้ม
+                        </div>
+                        {snapshot.mvpGifterWinner.employeeId && (
+                          <div className="text-[11px] font-mono-num text-slate-400">
+                            รหัสพนักงาน {snapshot.mvpGifterWinner.employeeId}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-3 text-sm text-slate-400">รอผลสรุปผู้ส่งของขวัญสูงสุด</div>
+                  )}
+                </div>
+              </div>
+            </div>
+
             {/* Room-wide Hybrid DISC & Team Chemistry Reveal */}
             <div className="rounded-3xl border border-white/10 bg-[#121A2B] p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1299,10 +1455,30 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
         )}
       </main>
 
-      {/* Live Floating Cheer Emojis & Active Audience Vote Ticker */}
-      {snapshot.audienceCheers.length > 0 && (
+      {/* Live Floating Gifts & Cheer Emojis Overlay */}
+      {((snapshot.recentGifts ?? []).length > 0 || snapshot.audienceCheers.length > 0) && (
         <div className="pointer-events-none fixed bottom-5 right-5 z-30 flex flex-col items-end gap-2 max-w-xs">
-          {snapshot.audienceCheers.slice(-5).map((cheer) => (
+          {(snapshot.recentGifts ?? []).slice(-3).map((gift) => {
+            const gMeta = GIFT_META[gift.giftType];
+            return (
+              <div
+                key={gift.id}
+                className="inline-flex items-center gap-2 rounded-full border border-[#FFB703]/45 bg-[#121A2B]/95 backdrop-blur-md px-3.5 py-1.5 text-xs shadow-xl"
+              >
+                <span className="text-lg">{gMeta.emoji}</span>
+                <span className="font-bold text-white truncate max-w-[100px]">
+                  {gift.senderName}
+                </span>
+                <span className="text-[#00E5FF] truncate max-w-[90px]">
+                  → {gift.targetPlayerName}
+                </span>
+                <span className="font-mono-num font-extrabold text-[#FFB703]">
+                  +{gift.points}
+                </span>
+              </div>
+            );
+          })}
+          {snapshot.audienceCheers.slice(-4).map((cheer) => (
             <div
               key={cheer.id}
               className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#121A2B]/90 backdrop-blur-md px-3.5 py-1.5 text-xs shadow-lg"

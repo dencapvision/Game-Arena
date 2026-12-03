@@ -26,6 +26,17 @@ const DISC_STANDARD_LABELS: Record<string, string> = {
   C: '🐻 C — THE MASTER MIND : หมี Conscientiousness',
 };
 
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function downloadHrDiscCsv(
   roomId: string,
   roomName: string,
@@ -33,43 +44,45 @@ export function downloadHrDiscCsv(
 ): void {
   const headers = [
     'อันดับ',
+    'รหัสพนักงาน 7 หลัก',
     'ชื่อเล่น',
     'ชื่อจริง',
-    'คะแนน',
+    'คะแนนรวม',
     'สไตล์หลัก',
     'สไตล์รอง',
-    'โปรไฟล์ DISC',
-    'แกนโฟกัส',
     'D%',
     'I%',
     'S%',
     'C%',
+    'คะแนนสายเปย์',
+    'ได้รับของขวัญ',
     'ความแม่นยำ%',
     'เวลาตอบเฉลี่ยms',
-    'ความกล้าเสี่ยง',
-    'จุดแข็ง',
-    'แนวทางพัฒนา HR',
+    'จุดเด่น',
+    'ข้อจำกัด',
+    'แนวทางการพัฒนาสำหรับ HR',
   ];
 
   const rows = players.map((p) =>
     [
       p.rank,
+      p.employeeId || '',
       p.nickname,
       p.fullName || '',
       p.score,
       DISC_STANDARD_LABELS[p.primaryStyle] ?? p.primaryStyle,
       DISC_STANDARD_LABELS[p.secondaryStyle] ?? p.secondaryStyle,
-      `${DISC_STANDARD_LABELS[p.primaryStyle] ?? p.primaryStyle} / ${DISC_STANDARD_LABELS[p.secondaryStyle] ?? p.secondaryStyle}`,
-      p.focusAxis || '',
       p.discPercent.D,
       p.discPercent.I,
       p.discPercent.S,
       p.discPercent.C,
+      p.giftScoreSent ?? 0,
+      p.giftScoreReceived ?? 0,
       p.accuracyPct,
       p.avgReactionMs,
-      p.riskAppetite,
       p.superpower,
-      p.growthTip,
+      p.limitations || p.growthTip,
+      p.hrDevelopmentPlan || p.growthTip,
     ]
       .map(escapeCsvCell)
       .join(',')
@@ -79,21 +92,84 @@ export function downloadHrDiscCsv(
   const csvContent = `\uFEFF${metaLine}\r\n${headers.map(escapeCsvCell).join(',')}\r\n${rows.join('\r\n')}\r\n`;
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `hr-disc-report-${roomId}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  triggerBlobDownload(blob, `hr-disc-report-${roomId}.csv`);
+}
+
+export function downloadHrDiscExcel(
+  roomId: string,
+  roomName: string,
+  players: HrDiscPlayerReport[]
+): void {
+  const rowsHtml = players
+    .map((p) => {
+      const primaryLabel = DISC_STANDARD_LABELS[p.primaryStyle] ?? p.primaryStyle;
+      const secondaryLabel = DISC_STANDARD_LABELS[p.secondaryStyle] ?? p.secondaryStyle;
+      return `<tr>
+        <td>${p.rank}</td>
+        <td style="mso-number-format:'\\@'">${escapeHtml(p.employeeId || '-')}</td>
+        <td>${escapeHtml(p.nickname)}</td>
+        <td>${escapeHtml(p.fullName || '')}</td>
+        <td>${p.score}</td>
+        <td>${escapeHtml(primaryLabel)} / ${escapeHtml(secondaryLabel)}</td>
+        <td>${p.discPercent.D}% / ${p.discPercent.I}% / ${p.discPercent.S}% / ${p.discPercent.C}%</td>
+        <td>${p.giftScoreSent ?? 0}</td>
+        <td>${escapeHtml(p.superpower)}</td>
+        <td>${escapeHtml(p.limitations || '')}</td>
+        <td>${escapeHtml(p.hrDevelopmentPlan || p.growthTip)}</td>
+      </tr>`;
+    })
+    .join('');
+
+  const xlsHtml = `<!doctype html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    table { border-collapse: collapse; font-family: 'Noto Sans Thai', Tahoma, sans-serif; font-size: 11pt; }
+    th { background: #0f172a; color: #ffffff; font-weight: bold; padding: 8px 10px; border: 1px solid #cbd5e1; }
+    td { padding: 7px 10px; border: 1px solid #cbd5e1; vertical-align: top; }
+  </style>
+</head>
+<body>
+  <table>
+    <thead>
+      <tr>
+        <th colspan="11" style="background:#00E5FF;color:#090D16;font-size:13pt;">
+          รายงานวิเคราะห์พฤติกรรม DISC รายบุคคล (HR Export) · ${escapeHtml(roomName)} (PIN ${escapeHtml(roomId)})
+        </th>
+      </tr>
+      <tr>
+        <th>อันดับ</th>
+        <th>รหัสพนักงาน 7 หลัก</th>
+        <th>ชื่อเล่น</th>
+        <th>ชื่อจริง</th>
+        <th>คะแนนรวม</th>
+        <th>สไตล์ DISC หลัก / รอง</th>
+        <th>D / I / S / C %</th>
+        <th>คะแนนสายเปย์</th>
+        <th>จุดเด่น</th>
+        <th>ข้อจำกัด</th>
+        <th>แนวทางการพัฒนาสำหรับ HR</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+  </table>
+</body>
+</html>`;
+
+  const blob = new Blob([`\uFEFF${xlsHtml}`], {
+    type: 'application/vnd.ms-excel;charset=utf-8;',
+  });
+  triggerBlobDownload(blob, `hr-disc-report-${roomId}.xls`);
 }
 
 const STYLE_COLORS: Record<string, string> = {
   D: '#e11d48',
   I: '#d97706',
-  S: '#0284c7',
-  C: '#7c3aed',
+  S: '#059669',
+  C: '#0284c7',
 };
 
 export function openHrDiscPrintReport(
@@ -120,6 +196,9 @@ export function openHrDiscPrintReport(
             const fullDisplay = p.fullName
               ? `${escapeHtml(p.nickname)} (${escapeHtml(p.fullName)})`
               : escapeHtml(p.nickname);
+            const empBadge = p.employeeId
+              ? `<span style="margin-left:8px;font-size:12px;color:#475569;font-weight:600;">รหัสพนักงาน: ${escapeHtml(p.employeeId)}</span>`
+              : '';
             const accent = STYLE_COLORS[p.primaryStyle] ?? '#0284c7';
             const primaryLabel = DISC_STANDARD_LABELS[p.primaryStyle] ?? p.primaryStyle;
             const secondaryLabel = DISC_STANDARD_LABELS[p.secondaryStyle] ?? p.secondaryStyle;
@@ -130,21 +209,22 @@ export function openHrDiscPrintReport(
                     <div class="rank-badge" style="background:${accent}18;color:${accent};border:1px solid ${accent}40">
                       อันดับ #${p.rank} · ${escapeHtml(primaryLabel)} / ${escapeHtml(secondaryLabel)}
                     </div>
-                    <h2>${fullDisplay}</h2>
+                    <h2>${fullDisplay}${empBadge}</h2>
                     <div class="meta">
-                      คะแนน ${p.score.toLocaleString()} · แม่นยำ ${p.accuracyPct}% · ตอบเฉลี่ย ${p.avgReactionMs} ms · กล้าเสี่ยง ${p.riskAppetite} · ${escapeHtml(p.focusAxis || '')}
+                      คะแนนรวม ${p.score.toLocaleString()} · คะแนนสายเปย์ ${(p.giftScoreSent ?? 0).toLocaleString()} · แม่นยำ ${p.accuracyPct}% · ตอบเฉลี่ย ${p.avgReactionMs} ms
                     </div>
                   </div>
                 </div>
                 <div class="disc-bars">
                   <div class="bar-item"><span>D ${p.discPercent.D}%</span><div class="track"><div class="fill" style="width:${p.discPercent.D}%;background:#e11d48"></div></div></div>
                   <div class="bar-item"><span>I ${p.discPercent.I}%</span><div class="track"><div class="fill" style="width:${p.discPercent.I}%;background:#d97706"></div></div></div>
-                  <div class="bar-item"><span>S ${p.discPercent.S}%</span><div class="track"><div class="fill" style="width:${p.discPercent.S}%;background:#0284c7"></div></div></div>
-                  <div class="bar-item"><span>C ${p.discPercent.C}%</span><div class="track"><div class="fill" style="width:${p.discPercent.C}%;background:#7c3aed"></div></div></div>
+                  <div class="bar-item"><span>S ${p.discPercent.S}%</span><div class="track"><div class="fill" style="width:${p.discPercent.S}%;background:#059669"></div></div></div>
+                  <div class="bar-item"><span>C ${p.discPercent.C}%</span><div class="track"><div class="fill" style="width:${p.discPercent.C}%;background:#0284c7"></div></div></div>
                 </div>
                 <div class="insights">
-                  <div><strong>จุดแข็งเด่น (Superpower):</strong> ${escapeHtml(p.superpower)}</div>
-                  <div><strong>แนวทางพัฒนาสำหรับ HR / หัวหน้าทีม:</strong> ${escapeHtml(p.growthTip)}</div>
+                  <div><strong>จุดเด่น:</strong> ${escapeHtml(p.superpower)}</div>
+                  ${p.limitations ? `<div><strong>ข้อจำกัด / จุดควรระวัง:</strong> ${escapeHtml(p.limitations)}</div>` : ''}
+                  <div><strong>แนวทางการพัฒนาสำหรับ HR:</strong> ${escapeHtml(p.hrDevelopmentPlan || p.growthTip)}</div>
                 </div>
               </article>
             `;

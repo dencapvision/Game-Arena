@@ -419,6 +419,22 @@ export class GameRoomDO {
         }
         return jsonResponse({ snapshot });
       }
+
+      const scoreMatch = subPath.match(/^\/players\/([^/]+)\/score$/);
+      if (scoreMatch && request.method === 'POST') {
+        const playerId = decodeURIComponent(scoreMatch[1]);
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const delta = Number(body.delta);
+        const reason = typeof body.reason === 'string' ? body.reason : undefined;
+        if (!Number.isFinite(delta)) {
+          return jsonResponse({ error: 'ค่าคะแนน delta ไม่ถูกต้อง' }, 400);
+        }
+        const snapshot = this.roomManager.adjustPlayerScore(roomId, playerId, delta, reason);
+        if (!snapshot) {
+          return jsonResponse({ error: 'ไม่พบห้องหรือผู้เล่นที่ระบุ' }, 404);
+        }
+        return jsonResponse({ snapshot });
+      }
     }
 
     if (pathname.startsWith('/api/ai/')) {
