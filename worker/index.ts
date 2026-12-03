@@ -229,8 +229,28 @@ export default {
       return stub.fetch(request);
     }
 
-    // 6. AI routes -> forward to room DO
+    // 6. AI routes -> forward to room DO (extract roomId from body if present, default 888888)
     if (pathname.startsWith('/api/ai/')) {
+      if (request.method === 'POST') {
+        const rawBody = await request.text();
+        let pin = '888888';
+        try {
+          const parsed = JSON.parse(rawBody) as { roomId?: string };
+          if (typeof parsed.roomId === 'string' && parsed.roomId.trim()) {
+            pin = parsed.roomId.trim();
+          }
+        } catch {
+          // Ignore parse error; DO will handle
+        }
+        const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(pin));
+        return stub.fetch(
+          new Request(request.url, {
+            method: request.method,
+            headers: request.headers,
+            body: rawBody,
+          })
+        );
+      }
       const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName('888888'));
       return stub.fetch(request);
     }

@@ -1356,7 +1356,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                   AI Team Dynamics &amp; Facilitator Debrief Kit
                 </h2>
                 <p className="mt-1 text-sm text-slate-400">
-                  สรุปจุดแข็งขององค์กร สัดส่วน DISC และคำแนะนำการโค้ชทีมจากข้อมูลการเล่นจริงในห้องนี้ด้วย Gemini AI
+                  สรุปจุดแข็งขององค์กร สัดส่วน DISC และคำแนะนำการโค้ชทีมจากข้อมูลการเล่นจริงในห้องนี้ด้วย DeepSeek AI
                 </p>
               </div>
               <div className="flex items-center gap-2.5">

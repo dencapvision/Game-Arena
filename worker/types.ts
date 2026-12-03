@@ -56,6 +56,7 @@ export interface WorkerEnv {
   GAME_ROOM: DurableObjectNamespace;
   ASSETS: AssetsFetcher;
   ARENA_ASSETS?: R2Bucket;
+  DEEPSEEK_API_KEY?: string;
   GEMINI_API_KEY?: string;
 }
 

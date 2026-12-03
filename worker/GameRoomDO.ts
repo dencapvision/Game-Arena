@@ -1,5 +1,11 @@
 import { ArenaRoomManager } from '../server/roomEngine.ts';
-import type { ArenaQuestion } from '../src/shared/types.ts';
+import type {
+  ArenaQuestion,
+  PlayerAIInsight,
+  PlayerRecord,
+  RoomPublicSnapshot,
+  TeamDynamicsReport,
+} from '../src/shared/types.ts';
 import {
   createStaff,
   deleteStaff,
@@ -435,15 +441,213 @@ export class GameRoomDO {
         }
         return jsonResponse({ snapshot });
       }
+
+      if (subPath === '/ai-report' && request.method === 'POST') {
+        return this.handleTeamAiReport(roomId);
+      }
+
+      const playerInsightMatch = subPath.match(/^\/players\/([^/]+)\/ai-insight$/);
+      if (playerInsightMatch && request.method === 'POST') {
+        const playerId = decodeURIComponent(playerInsightMatch[1]);
+        return this.handlePlayerAiInsight(roomId, playerId, false);
+      }
+    }
+
+    if (pathname === '/api/ai/team-report' && request.method === 'POST') {
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const roomId = typeof body.roomId === 'string' && body.roomId.trim() ? body.roomId.trim() : '888888';
+      return this.handleTeamAiReport(roomId);
+    }
+
+    if (pathname === '/api/ai/player-insight' && request.method === 'POST') {
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const roomId = typeof body.roomId === 'string' && body.roomId.trim() ? body.roomId.trim() : '888888';
+      const playerToken = typeof body.playerToken === 'string' ? body.playerToken : '';
+      return this.handlePlayerAiInsight(roomId, playerToken, true);
     }
 
     if (pathname.startsWith('/api/ai/')) {
-      return jsonResponse(
-        { error: 'ฟีเจอร์รายงาน AI ต้องตั้งค่า GEMINI_API_KEY บนเซิร์ฟเวอร์ Node หรือ Worker Secret' },
-        503
-      );
+      return jsonResponse({ error: 'ไม่พบเส้นทาง AI ที่ระบุ' }, 404);
     }
 
     return jsonResponse({ error: 'Not Found' }, 404);
+  }
+
+  private async callDeepSeekJson<T>(systemPrompt: string, userPrompt: string): Promise<T> {
+    const apiKey = this.env.DEEPSEEK_API_KEY?.trim();
+    if (!apiKey) {
+      throw new Error('MISSING_DEEPSEEK_KEY');
+    }
+
+    const res = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'deepseek-chat',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        response_format: { type: 'json_object' },
+        temperature: 0.7,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`DeepSeek API error (${res.status}): ${errText || res.statusText}`);
+    }
+
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const content = data.choices?.[0]?.message?.content?.trim();
+    if (!content) {
+      throw new Error('AI ไม่สามารถสร้างรายงานได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง');
+    }
+    return JSON.parse(content) as T;
+  }
+
+  private async handleTeamAiReport(roomId: string): Promise<Response> {
+    if (!this.env.DEEPSEEK_API_KEY?.trim()) {
+      return jsonResponse({ error: 'ยังไม่ได้ตั้งค่า DEEPSEEK_API_KEY บน Worker Secret' }, 503);
+    }
+
+    const snapshot: RoomPublicSnapshot | null = this.roomManager.getRoomSnapshot(roomId);
+    if (!snapshot) {
+      return jsonResponse({ error: 'ไม่พบห้องกิจกรรม' }, 404);
+    }
+
+    const topPerformers = (snapshot.top10Winners?.length ? snapshot.top10Winners : snapshot.topPlayers)
+      .slice(0, 10)
+      .map(
+        (p, idx) =>
+          `- #${p.rank ?? idx + 1} ${p.nickname}${p.fullName ? ` (${p.fullName})` : ''}: ${p.score} แต้ม${
+            'discType' in p && p.discType ? ` · DISC ${p.discType}` : ''
+          }`
+      )
+      .join('\n');
+
+    const prompt = `คุณคือ "ครูเด่น มาสเตอร์ฟา" วิทยากรอาวุโสด้าน Game-Based Learning และ Organizational DISC Dynamics
+กรุณาวิเคราะห์ข้อมูลจริงจากกิจกรรมเวิร์คช็อป Game Arena (Solo Mode: แข่งขันเดี่ยว + คัดตัวขึ้นเวที Top 10 -> Top 5 -> Top 3 + กองเชียร์ Live Engagement) แล้วสรุปรายงานองค์กรเป็นภาษาไทยที่กระชับ ทรงพลัง สร้างแรงบันดาลใจ และนำไปใช้ต่อได้จริงในที่ทำงาน
+
+ข้อมูลห้องกิจกรรม:
+- ชื่อห้อง: ${snapshot.roomName}
+- จำนวนผู้เข้าร่วมทั้งหมด: ${snapshot.playerCount} คน (ผู้เล่นจริง ${snapshot.humanCount} คน, บอทจำลอง ${snapshot.botCount} คน)
+- รอบเวทีปัจจุบัน: ${snapshot.stageCutoff} (ผู้เข้าชิงบนเวที ${snapshot.stageContenders.length} คน)
+- พลังงานห้อง (Room Energy): ${snapshot.roomEnergy}%
+- สัดส่วน DISC 4 สไตล์การเล่นของทั้งห้อง:
+  * D (THE BOSS / นักบุกเบิกตัดสินใจไว): ${snapshot.discDistribution.D} คน
+  * I (THE SOCIAL STAR / นักสร้างพลังและสีสัน): ${snapshot.discDistribution.I} คน
+  * S (THE TEAM PLAYER / นักประสานงานใจเย็น): ${snapshot.discDistribution.S} คน
+  * C (THE MASTER MIND / นักวิเคราะห์แม่นยำ): ${snapshot.discDistribution.C} คน
+- อันดับผู้เล่นโดดเด่น (Top Performers):
+${topPerformers || '- ยังไม่มีข้อมูลผู้เล่น'}
+- รางวัลกองเชียร์ (Audience Engagement):
+  * รางวัลทายแชมป์แม่นยำ (Best Predictor): ${
+    snapshot.bestPredictorWinner
+      ? `${snapshot.bestPredictorWinner.nickname} (ทาย ${snapshot.bestPredictorWinner.backedPlayerName}, ${snapshot.bestPredictorWinner.supporterScore} แต้มเชียร์)`
+      : 'ยังไม่มี'
+  }
+  * รางวัลสายเปย์ยอดเยี่ยม (MVP Gifter): ${
+    snapshot.mvpGifterWinner
+      ? `${snapshot.mvpGifterWinner.nickname} (ส่งของขวัญรวม ${snapshot.mvpGifterWinner.giftScoreSent} แต้ม)`
+      : 'ยังไม่มี'
+  }
+- ไฮไลต์พิเศษ:
+  * Fastest Player: ${snapshot.moments.fastestPlayer?.nickname ?? 'ยังไม่มี'} (${snapshot.moments.fastestPlayer?.value ?? '-'})
+  * Most Accurate: ${snapshot.moments.mostAccurate?.nickname ?? 'ยังไม่มี'} (${snapshot.moments.mostAccurate?.value ?? '-'})
+  * Biggest Climber: ${snapshot.moments.biggestClimber?.nickname ?? 'ยังไม่มี'} (${snapshot.moments.biggestClimber?.value ?? '-'})
+
+กรุณาตอบเป็น JSON เท่านั้น โดยมี key ดังนี้:
+{
+  "headline": "พาดหัวรายงานสั้นๆ กระแทกใจ 1 บรรทัด",
+  "executiveSummary": "บทสรุปภาพรวมวัฒนธรรมองค์กร จุดแข็งจากสัดส่วน DISC และบรรยากาศการมีส่วนร่วม 3-4 ประโยค",
+  "dominantCulture": "ชื่อวัฒนธรรมหลักที่สะท้อนจากสัดส่วน DISC ของห้องนี้",
+  "teamHighlights": [
+    { "teamName": "ชื่อกลุ่ม/สไตล์เด่น หรือ กลุ่ม Top Performers / Audience", "strength": "จุดแข็งที่พบ", "coachingTip": "คำแนะนำการโค้ชต่อยอด" }
+  ],
+  "facilitatorActions": ["แนวทางที่ 1", "แนวทางที่ 2", "แนวทางที่ 3"],
+  "closingQuote": "ประโยคปิดท้ายสร้างพลังใจสไตล์ CAP (Confident, Action, Proactive)"
+}`;
+
+    try {
+      const report = await this.callDeepSeekJson<TeamDynamicsReport>(
+        'You are a Thai organizational DISC & gamification facilitator. Return valid JSON matching the requested schema only.',
+        prompt
+      );
+      return jsonResponse({ report });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'MISSING_DEEPSEEK_KEY') {
+        return jsonResponse({ error: 'ยังไม่ได้ตั้งค่า DEEPSEEK_API_KEY บน Worker Secret' }, 503);
+      }
+      const message =
+        error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการสร้างรายงาน AI';
+      return jsonResponse({ error: message }, 500);
+    }
+  }
+
+  private async handlePlayerAiInsight(
+    roomId: string,
+    idOrToken: string,
+    byToken: boolean
+  ): Promise<Response> {
+    if (!this.env.DEEPSEEK_API_KEY?.trim()) {
+      return jsonResponse({ error: 'ยังไม่ได้ตั้งค่า DEEPSEEK_API_KEY บน Worker Secret' }, 503);
+    }
+
+    let player: PlayerRecord | null = null;
+    if (byToken) {
+      player = this.roomManager.getPlayerByToken(roomId, idOrToken);
+    } else {
+      const room = this.roomManager.getRoom(roomId);
+      player = room?.players.get(idOrToken) ?? null;
+    }
+
+    if (!player) {
+      return jsonResponse({ error: 'ไม่พบข้อมูลผู้เล่นในห้องนี้' }, 404);
+    }
+
+    const prompt = `คุณคือ "ครูเด่น มาสเตอร์ฟา" โค้ชด้านจุดแข็งและ DISC ประจำกิจกรรม Game Arena
+ช่วยวิเคราะห์โปรไฟล์รายบุคคลจากทั้งแบบทดสอบ DISC Fun Test และพฤติกรรมการเล่นจริงในเกม ให้กำลังใจ ชัดเจน อ่านสนุกใน 30 วินาที เป็นภาษาไทย
+
+ข้อมูลผู้เล่น:
+- ชื่อเล่น: ${player.nickname}${player.fullName ? ` (${player.fullName})` : ''}${player.employeeId ? ` · รหัส ${player.employeeId}` : ''}
+- อันดับ: #${player.rank} (คะแนนรวม ${player.score.toLocaleString()} แต้ม)
+- ผล DISC หลัก: ${player.profile.discTitle} (${player.profile.discThaiTitle})
+- ฉายา Archetype: ${player.profile.archetypeName} (${player.profile.archetypeThai})
+- คะแนน Radar DISC: D=${player.profile.radar.D}, I=${player.profile.radar.I}, S=${player.profile.radar.S}, C=${player.profile.radar.C}
+- พฤติกรรมจริงในเกม:
+  * ความเร็วเฉลี่ยในการตัดสินใจ: ${(player.telemetry.avgReactionMs / 1000).toFixed(2)} วินาที
+  * อัตราความแม่นยำ: ${Math.round(player.telemetry.accuracyRate * 100)}%
+  * การ์ดพลัง (Steal/Risk): ${player.telemetry.competitivePowerUps} ครั้ง · (Shield/2X): ${player.telemetry.collaborativePowerUps} ครั้ง
+  * เลือกตรงเสียงส่วนใหญ่: ${player.telemetry.majorityMatches} ครั้ง · เลือกคิดต่าง: ${player.telemetry.independentChoices} ครั้ง
+
+กรุณาตอบเป็น JSON เท่านั้น โดยมี key ดังนี้:
+{
+  "headline": "พาดหัวสะท้อนตัวตนสั้นๆ 1 บรรทัด",
+  "behavioralObservation": "สิ่งที่พฤติกรรมจริงในเกมฟ้องเกี่ยวกับสไตล์การตัดสินใจของคุณ 2 ประโยค",
+  "superpower": "พลังพิเศษที่คุณนำมาให้ทีมและองค์กรได้ทันที",
+  "blindSpot": "จุดที่ควรระวังเบาๆ อย่างสร้างสรรค์ (Psychological Safety)",
+  "actionTomorrow": "1 สิ่งเล็กๆ ที่ลองนำไปใช้ในที่ทำงานพรุ่งนี้ได้เลย"
+}`;
+
+    try {
+      const insight = await this.callDeepSeekJson<PlayerAIInsight>(
+        'You are a Thai DISC executive coach. Return valid JSON matching the requested schema only.',
+        prompt
+      );
+      return jsonResponse({ insight });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'MISSING_DEEPSEEK_KEY') {
+        return jsonResponse({ error: 'ยังไม่ได้ตั้งค่า DEEPSEEK_API_KEY บน Worker Secret' }, 503);
+      }
+      const message =
+        error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการวิเคราะห์ตัวตนด้วย AI';
+      return jsonResponse({ error: message }, 500);
+    }
   }
 }
