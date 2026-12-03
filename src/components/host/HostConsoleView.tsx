@@ -9,6 +9,7 @@ import {
   Crown,
   Edit3,
   Eye,
+  FileSpreadsheet,
   Flame,
   Heart,
   Lock,
@@ -33,9 +34,11 @@ import {
   type ArenaPhase,
   type ArenaQuestion,
   type DiscDimension,
+  type HrDiscPlayerReport,
   type StageCutoff,
   type TeamDynamicsReport,
 } from '../../shared/types';
+import { downloadHrDiscCsv, openHrDiscPrintReport } from '../../lib/hrDiscExport';
 import { QuestionBankEditor } from './QuestionBankEditor';
 import { StaffManagementModal } from './StaffManagementModal';
 import {
@@ -129,6 +132,8 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
   const [report, setReport] = useState<TeamDynamicsReport | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [hrExportBusy, setHrExportBusy] = useState(false);
+  const [hrExportError, setHrExportError] = useState<string | null>(null);
   const [staffModalOpen, setStaffModalOpen] = useState(false);
 
   const isGameMaster = currentUser?.role === 'GAME_MASTER';
@@ -184,6 +189,35 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
       setReportError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI');
     } finally {
       setReportLoading(false);
+    }
+  };
+
+  const handleHrDiscExport = async (mode: 'csv' | 'print') => {
+    setHrExportBusy(true);
+    setHrExportError(null);
+    try {
+      const res = await fetch(`/api/rooms/${roomId}/hr-disc`);
+      const data = (await res.json()) as {
+        roomName?: string;
+        players?: HrDiscPlayerReport[];
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'ไม่สามารถดึงรายงาน DISC รายบุคคลได้');
+      }
+      const players = Array.isArray(data.players) ? data.players : [];
+      const rName = data.roomName || snapshot?.roomName || `Room ${roomId}`;
+      if (mode === 'csv') {
+        downloadHrDiscCsv(roomId, rName, players);
+      } else {
+        openHrDiscPrintReport(roomId, rName, players);
+      }
+    } catch (err) {
+      setHrExportError(
+        err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการส่งออกรายงาน HR DISC'
+      );
+    } finally {
+      setHrExportBusy(false);
     }
   };
 
@@ -670,6 +704,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                         : snapshot.topPlayers.slice(0, 10).map((p) => ({
                             id: p.id,
                             nickname: p.nickname,
+                            fullName: p.fullName,
                             avatar: p.avatar,
                             score: p.score,
                             rank: p.rank,
@@ -689,7 +724,9 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                             </span>
                             <span className="text-base">{contender.avatar}</span>
                             <span className="font-semibold text-white truncate">
-                              {contender.nickname}
+                              {contender.fullName
+                                ? `${contender.nickname} ${contender.fullName}`
+                                : contender.nickname}
                             </span>
                             {contender.savedByAudience && (
                               <span className="rounded-full bg-[#FFB703]/20 border border-[#FFB703]/40 px-2 py-0.5 text-[10px] font-bold text-[#FFB703] shrink-0">
@@ -1041,6 +1078,47 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
         {/* ==================== TAB 3: AI TEAM DYNAMICS REPORT ==================== */}
         {activeTab === 'report' && (
           <div className="space-y-6">
+            {/* HR Individual DISC Export Card */}
+            <div className="rounded-2xl border border-[#00E5FF]/25 bg-[#121A2B] p-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
+              <div>
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-[#00E5FF]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#00E5FF] mb-1.5">
+                  HR ANALYTICS EXPORT
+                </div>
+                <h2 className="font-display text-xl font-bold text-white">
+                  รายงาน DISC รายบุคคล (สำหรับ HR)
+                </h2>
+                <p className="mt-1 text-xs text-slate-400">
+                  ส่งออกผลวิเคราะห์พฤติกรรม D-I-S-C รายคนพร้อมชื่อเล่น-ชื่อจริง จุดแข็ง และแนวทางพัฒนาสำหรับฝ่ายบุคคล
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={hrExportBusy}
+                  onClick={() => handleHrDiscExport('csv')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#06D6A0] px-4 py-2.5 text-xs font-bold text-[#090D16] hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  ดาวน์โหลด Excel / CSV
+                </button>
+                <button
+                  type="button"
+                  disabled={hrExportBusy}
+                  onClick={() => handleHrDiscExport('print')}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  <Printer className="h-4 w-4" />
+                  พิมพ์ / PDF รายบุคคล
+                </button>
+              </div>
+            </div>
+
+            {hrExportError && (
+              <div className="rounded-xl border border-[#FF4D6D]/30 bg-[#FF4D6D]/10 px-4 py-3 text-sm text-[#FF4D6D]">
+                {hrExportError}
+              </div>
+            )}
+
             <div className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
               <div>
                 <h2 className="font-display text-2xl font-bold">

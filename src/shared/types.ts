@@ -103,6 +103,7 @@ export interface AudienceVotePoll {
 export interface StageContenderSummary {
   id: string;
   nickname: string;
+  fullName?: string;
   avatar: string;
   score: number;
   rank: number;
@@ -115,9 +116,33 @@ export interface StageContenderSummary {
 export interface SupporterSummary {
   id: string;
   nickname: string;
+  fullName?: string;
   avatar: string;
   backedPlayerName: string;
   supporterScore: number;
+}
+
+export interface HrDiscPlayerReport {
+  id: string;
+  rank: number;
+  nickname: string;
+  fullName: string;
+  displayName: string;
+  score: number;
+  primaryStyle: DiscDimension;
+  secondaryStyle: DiscDimension;
+  animalThai?: string;
+  focusAxis?: string;
+  archetypeTitle: string;
+  discPercent: DiscScores;
+  avgReactionMs: number;
+  fastDecisions: number;
+  carefulDecisions: number;
+  answerSwitches: number;
+  riskAppetite: number;
+  accuracyPct: number;
+  superpower: string;
+  growthTip: string;
 }
 
 export type ChallengeKind = 'memory' | 'audio' | 'whats_wrong' | 'visual_logic';
@@ -252,6 +277,7 @@ export interface PlayerRecord {
   id: string;
   token: string;
   nickname: string;
+  fullName?: string;
   teamId: TeamId;
   avatar: string;
   isBot: boolean;
@@ -331,6 +357,7 @@ export interface RoomPublicSnapshot {
   topPlayers: Array<{
     id: string;
     nickname: string;
+    fullName?: string;
     teamId: TeamId;
     avatar: string;
     score: number;
@@ -362,6 +389,7 @@ export interface PlayerPrivateState {
   id: string;
   token: string;
   nickname: string;
+  fullName?: string;
   teamId: TeamId;
   avatar: string;
   score: number;

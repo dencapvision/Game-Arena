@@ -258,6 +258,7 @@ export class GameRoomDO {
         url.searchParams.get('pin') ||
         url.searchParams.get('roomPin') ||
         url.searchParams.get('roomId') ||
+        url.searchParams.get('room') ||
         '888888';
 
       this.ensureRoomExists(pin);
@@ -357,6 +358,20 @@ export class GameRoomDO {
           return jsonResponse({ error: 'ไม่พบห้องที่ระบุ' }, 404);
         }
         return jsonResponse({ snapshot });
+      }
+
+      if (subPath === '/hr-disc' && request.method === 'GET') {
+        const snapshot = this.roomManager.getRoomSnapshot(roomId);
+        const players = this.roomManager.getHrDiscReport(roomId);
+        if (!snapshot || !players) {
+          return jsonResponse({ error: 'ไม่พบห้องที่ระบุ' }, 404);
+        }
+        return jsonResponse({
+          roomId: snapshot.roomId,
+          roomName: snapshot.roomName,
+          generatedAt: new Date().toISOString(),
+          players,
+        });
       }
     }
 

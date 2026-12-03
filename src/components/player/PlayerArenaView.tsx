@@ -42,6 +42,7 @@ import { AudienceCheerView } from './AudienceCheerView';
 interface PlayerArenaViewProps {
   roomId: string;
   nickname?: string;
+  fullName?: string;
   teamId?: TeamId;
   avatar?: string;
   playerToken?: string;
@@ -56,6 +57,7 @@ const OPTION_ACCENTS = ['#FF4D6D', '#00E5FF', '#FFB703', '#06D6A0'];
 export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   roomId,
   nickname,
+  fullName,
   teamId,
   avatar,
   playerToken,
@@ -68,11 +70,12 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
       roomId,
       role: 'player' as const,
       nickname,
+      fullName,
       teamId,
       avatar,
       playerToken,
     }),
-    [roomId, nickname, teamId, avatar, playerToken]
+    [roomId, nickname, fullName, teamId, avatar, playerToken]
   );
 
   const {
@@ -280,7 +283,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
           </span>
           <div className="min-w-0">
             <div className="truncate font-display text-sm font-bold leading-tight">
-              {playerState.nickname}
+              {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
               <span className="font-semibold text-[#00E5FF]">Solo Rank</span>
@@ -466,6 +469,10 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                   >
                     {playerState.profile.discTitle}
                   </h2>
+                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {playerState.avatar}{' '}
+                    {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}
+                  </p>
                   <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     {playerState.profile.archetypeName} · {playerState.profile.archetypeThai}
                   </p>
@@ -885,6 +892,10 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               >
                 {playerState.profile.discTitle}
               </h1>
+              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-0.5">
+                {playerState.avatar}{' '}
+                {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}
+              </div>
               <div className="text-sm font-bold">
                 {playerState.profile.archetypeName} ({playerState.profile.archetypeThai}) · รอง{' '}
                 {playerState.profile.secondaryStyle}

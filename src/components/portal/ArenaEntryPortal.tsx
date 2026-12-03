@@ -9,6 +9,7 @@ interface ArenaEntryPortalProps {
   onJoinAsPlayer: (args: {
     roomId: string;
     nickname: string;
+    fullName?: string;
     teamId: TeamId;
     avatar: string;
     playerToken?: string;
@@ -23,6 +24,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
 }) => {
   const [roomPin, setRoomPin] = useState(initialRoomPin || '888888');
   const [nickname, setNickname] = useState('');
+  const [fullName, setFullName] = useState('');
   const [selectedAvatar, setSelectedAvatar] = useState(AVATAR_OPTIONS[0]);
   const [joinError, setJoinError] = useState<string | null>(null);
 
@@ -43,6 +45,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
     onJoinAsPlayer({
       roomId: cleanedPin,
       nickname: nickname.trim() || 'Player',
+      fullName: fullName.trim() || undefined,
       teamId: 'cyan',
       avatar: selectedAvatar,
       playerToken: existingToken ?? undefined,
@@ -90,7 +93,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                   เริ่มเข้าสู่เกมส์
                 </h1>
                 <p className="mt-1 text-xs leading-relaxed text-[#62635d]">
-                  แข่งเดี่ยว Solo Mode · กรอกรหัสห้อง 6 หลัก ตั้งชื่อเล่น และเลือกอวาตาร์ของคุณ
+                  แข่งเดี่ยว Solo Mode · กรอกรหัสห้อง 6 หลัก ชื่อเล่น ชื่อจริง และอวาตาร์
                 </p>
               </div>
             </div>
@@ -132,23 +135,44 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="nickname-input"
-                    className="flex items-center gap-1.5 text-sm font-bold text-[#252622] mb-2"
-                  >
-                    <User className="h-4 w-4 text-[#62635d]" />
-                    ชื่อเล่นของคุณ
-                  </label>
-                  <input
-                    id="nickname-input"
-                    type="text"
-                    maxLength={22}
-                    value={nickname}
-                    onChange={(e) => setNickname(e.target.value)}
-                    placeholder="เช่น นนท์, แพรว, ต้น"
-                    className="w-full min-h-[48px] rounded-[1rem] border border-[#d6d3cc] bg-[#ffffff] px-4 text-base text-[#252622] placeholder:text-[#62635d]/60 focus:border-[#285542] focus:outline-none"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="nickname-input"
+                      className="flex items-center gap-1.5 text-sm font-bold text-[#252622] mb-2"
+                    >
+                      <User className="h-4 w-4 text-[#62635d]" />
+                      ชื่อเล่น
+                    </label>
+                    <input
+                      id="nickname-input"
+                      type="text"
+                      maxLength={22}
+                      value={nickname}
+                      onChange={(e) => setNickname(e.target.value)}
+                      placeholder="เช่น เด่น, นนท์, เพลง"
+                      className="w-full min-h-[48px] rounded-[1rem] border border-[#d6d3cc] bg-[#ffffff] px-4 text-base text-[#252622] placeholder:text-[#62635d]/60 focus:border-[#285542] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="fullname-input"
+                      className="flex items-center gap-1.5 text-sm font-bold text-[#252622] mb-2"
+                    >
+                      <User className="h-4 w-4 text-[#62635d]" />
+                      ชื่อจริง (สำหรับ HR)
+                    </label>
+                    <input
+                      id="fullname-input"
+                      type="text"
+                      maxLength={48}
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="เช่น อนุสรณ์ หรือ เพลง รัตนาภรณ์"
+                      className="w-full min-h-[48px] rounded-[1rem] border border-[#d6d3cc] bg-[#ffffff] px-4 text-base text-[#252622] placeholder:text-[#62635d]/60 focus:border-[#285542] focus:outline-none"
+                    />
+                  </div>
                 </div>
               </div>
 

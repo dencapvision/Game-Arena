@@ -14,6 +14,7 @@ import {
   type AudienceCheerEvent,
   type AudienceVotePoll,
   type DiscDimension,
+  type HrDiscPlayerReport,
   type LeaderboardMoments,
   type LivePowerUpEvent,
   type PlayerPrivateState,
@@ -277,6 +278,44 @@ export class ArenaRoomManager {
     return room.players.get(pid) ?? null;
   }
 
+  public getHrDiscReport(roomId: string): HrDiscPlayerReport[] | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+
+    this.recalculateRanks(room);
+    const allPlayers = Array.from(room.players.values());
+    const humanPlayers = allPlayers.filter((p) => !p.isBot);
+    const targetPlayers = (humanPlayers.length > 0 ? humanPlayers : allPlayers).sort(
+      (a, b) => a.rank - b.rank
+    );
+
+    return targetPlayers.map((p) => {
+      const fullName = p.fullName ?? '';
+      return {
+        id: p.id,
+        rank: p.rank,
+        nickname: p.nickname,
+        fullName,
+        displayName: fullName ? `${fullName} (${p.nickname})` : p.nickname,
+        score: p.score,
+        primaryStyle: p.profile.primaryStyle,
+        secondaryStyle: p.profile.secondaryStyle,
+        animalThai: p.profile.animalThai,
+        focusAxis: p.profile.focusAxis,
+        archetypeTitle: p.profile.archetypeThai || p.profile.discThaiTitle,
+        discPercent: { ...p.profile.radar },
+        avgReactionMs: p.telemetry.avgReactionMs,
+        fastDecisions: p.telemetry.fastDecisions,
+        carefulDecisions: p.telemetry.carefulDecisions,
+        answerSwitches: p.telemetry.answerSwitches,
+        riskAppetite: p.telemetry.riskAppetite,
+        accuracyPct: Math.round((p.telemetry.accuracyRate ?? 0) * 100),
+        superpower: p.profile.strengths[0] || p.profile.tagline,
+        growthTip: p.profile.limitations[0] || p.profile.teamTip,
+      };
+    });
+  }
+
   public attachSocket(
     ws: SocketLike,
     payload: {
@@ -284,6 +323,7 @@ export class ArenaRoomManager {
       role: 'player' | 'stage' | 'host';
       playerToken?: string;
       nickname?: string;
+      fullName?: string;
       teamId?: TeamId;
       avatar?: string;
     }
@@ -319,6 +359,7 @@ export class ArenaRoomManager {
           this.safeSend(ws, { t: 'ERR', m: 'กรุณากรอกชื่อเล่นก่อนเข้าสู่ Game Arena' });
           return;
         }
+        const fullName = (payload.fullName ?? '').trim().slice(0, 60) || undefined;
         const teamId: TeamId =
           payload.teamId && TEAM_IDS.includes(payload.teamId)
             ? payload.teamId
@@ -330,7 +371,7 @@ export class ArenaRoomManager {
             ? payload.avatar
             : AVATAR_OPTIONS[room.players.size % AVATAR_OPTIONS.length];
 
-        player = this.createPlayerRecord(nickname, teamId, avatar, false);
+        player = this.createPlayerRecord(nickname, teamId, avatar, false, fullName);
         room.players.set(player.id, player);
         room.tokenToPlayerId.set(player.token, player.id);
         this.recalculateRanks(room);
@@ -338,6 +379,9 @@ export class ArenaRoomManager {
         player.connected = true;
         if (payload.nickname && payload.nickname.trim()) {
           player.nickname = payload.nickname.trim().slice(0, 22);
+        }
+        if (payload.fullName && payload.fullName.trim()) {
+          player.fullName = payload.fullName.trim().slice(0, 60);
         }
         if (payload.teamId && TEAM_IDS.includes(payload.teamId) && room.phase === 'LOBBY') {
           player.teamId = payload.teamId;
@@ -407,6 +451,12 @@ export class ArenaRoomManager {
         role: (msg.role as 'player' | 'stage' | 'host') || 'player',
         playerToken: typeof msg.tk === 'string' ? msg.tk : undefined,
         nickname: typeof msg.n === 'string' ? msg.n : undefined,
+        fullName:
+          typeof msg.fn === 'string'
+            ? msg.fn
+            : typeof msg.fullName === 'string'
+              ? msg.fullName
+              : undefined,
         teamId: typeof msg.tm === 'string' ? (msg.tm as TeamId) : undefined,
         avatar: typeof msg.av === 'string' ? msg.av : undefined,
       });
@@ -569,7 +619,8 @@ export class ArenaRoomManager {
     nickname: string,
     teamId: TeamId,
     avatar: string,
-    isBot: boolean
+    isBot: boolean,
+    fullName?: string
   ): PlayerRecord {
     const telemetry = createInitialTelemetry();
     const discTestScores = { D: 0, I: 0, S: 0, C: 0 };
@@ -577,6 +628,7 @@ export class ArenaRoomManager {
       id: randomId(isBot ? 'bot' : 'plr'),
       token: randomId('tk'),
       nickname,
+      fullName: fullName?.trim().slice(0, 60) || undefined,
       teamId,
       avatar,
       isBot,
@@ -1606,6 +1658,7 @@ export class ArenaRoomManager {
       .map((p) => ({
         id: p.id,
         nickname: p.nickname,
+        fullName: p.fullName,
         teamId: p.teamId,
         avatar: p.avatar,
         score: p.score,
@@ -1681,6 +1734,7 @@ export class ArenaRoomManager {
     const stageContenders: StageContenderSummary[] = stageContenderList.map((p) => ({
       id: p.id,
       nickname: p.nickname,
+      fullName: p.fullName,
       avatar: p.avatar,
       score: p.score,
       rank: p.rank,
@@ -1701,6 +1755,7 @@ export class ArenaRoomManager {
         return {
           id: pid,
           nickname: p?.nickname ?? 'ผู้ชม',
+          fullName: p?.fullName,
           avatar: p?.avatar ?? '🌟',
           backedPlayerName: backedPlayer?.nickname ?? '-',
           supporterScore,
@@ -1766,6 +1821,7 @@ export class ArenaRoomManager {
       id: player.id,
       token: player.token,
       nickname: player.nickname,
+      fullName: player.fullName,
       teamId: player.teamId,
       avatar: player.avatar,
       score: player.score,

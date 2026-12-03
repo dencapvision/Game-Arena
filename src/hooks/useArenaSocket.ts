@@ -14,6 +14,7 @@ export interface JoinParams {
   role: SocketRole;
   playerToken?: string;
   nickname?: string;
+  fullName?: string;
   teamId?: TeamId;
   avatar?: string;
 }
@@ -110,6 +111,8 @@ export function useArenaSocket(params: JoinParams | null) {
             role: current.role,
             tk: storedToken,
             n: current.nickname,
+            fn: current.fullName,
+            fullName: current.fullName,
             tm: current.teamId ?? 'cyan',
             av: current.avatar,
           })
@@ -177,6 +180,7 @@ export function useArenaSocket(params: JoinParams | null) {
     params?.role,
     params?.playerToken,
     params?.nickname,
+    params?.fullName,
     params?.teamId,
     params?.avatar,
   ]);

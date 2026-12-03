@@ -186,12 +186,13 @@ export default {
       });
     }
 
-    // 4. WebSocket upgrade -> route to GameRoomDO by ?pin= / ?roomPin= / ?roomId= (default 888888)
+    // 4. WebSocket upgrade -> route to GameRoomDO by ?pin= / ?roomPin= / ?roomId= / ?room= (default 888888)
     if (pathname === '/ws') {
       const pin =
         url.searchParams.get('pin') ||
         url.searchParams.get('roomPin') ||
         url.searchParams.get('roomId') ||
+        url.searchParams.get('room') ||
         '888888';
       const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(pin));
       return stub.fetch(request);

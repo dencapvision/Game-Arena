@@ -185,6 +185,21 @@ async function startServer() {
     res.json({ snapshot, questions });
   });
 
+  app.get('/api/rooms/:roomId/hr-disc', (req, res) => {
+    const snapshot = roomManager.getRoomSnapshot(req.params.roomId);
+    const players = roomManager.getHrDiscReport(req.params.roomId);
+    if (!snapshot || !players) {
+      res.status(404).json({ error: 'ไม่พบห้องที่ระบุ' });
+      return;
+    }
+    res.json({
+      roomId: snapshot.roomId,
+      roomName: snapshot.roomName,
+      generatedAt: new Date().toISOString(),
+      players,
+    });
+  });
+
   app.put('/api/rooms/:roomId/questions', (req, res) => {
     const questions = req.body?.questions as ArenaQuestion[] | undefined;
     if (!Array.isArray(questions)) {

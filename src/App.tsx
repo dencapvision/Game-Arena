@@ -26,6 +26,7 @@ type ActiveRoute =
       view: 'player';
       roomId: string;
       nickname?: string;
+      fullName?: string;
       teamId?: TeamId;
       avatar?: string;
       playerToken?: string;
@@ -177,6 +178,7 @@ export default function App() {
   const goPlayer = (args: {
     roomId: string;
     nickname?: string;
+    fullName?: string;
     teamId?: TeamId;
     avatar?: string;
     playerToken?: string;
@@ -199,6 +201,7 @@ export default function App() {
         <PlayerArenaView
           roomId={route.roomId}
           nickname={route.nickname}
+          fullName={route.fullName}
           teamId={route.teamId}
           avatar={route.avatar}
           playerToken={route.playerToken}
