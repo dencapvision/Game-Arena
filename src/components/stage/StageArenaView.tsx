@@ -416,157 +416,257 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
         )}
 
         {/* ==================== STAGE: DISC FUN TEST LIVE BREAKDOWN ==================== */}
-        {snapshot.phase === 'DISC_TEST' && (
-          <div className="space-y-6">
-            {currentQuestion && snapshot.subState !== 'INTRO' ? (
-              <div className="rounded-3xl border border-[#9B5DE5]/35 bg-[#121A2B] p-6 space-y-5">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-                  <div className="lg:col-span-9">
-                    <div className="flex flex-wrap items-center gap-2.5 text-sm text-slate-400">
-                      <span className="font-semibold text-[#9B5DE5]">
-                        02. DISC Fun Test · {currentQuestion.category}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono-num text-white font-bold">
-                        ข้อที่ {snapshot.questionIndex + 1} / {snapshot.totalPhaseQuestions}
-                      </span>
+        {snapshot.phase === 'DISC_TEST' && (() => {
+          const discTotalSec = snapshot.timerTotalSec > 0 ? snapshot.timerTotalSec : 180;
+          const discTimerPct =
+            snapshot.subState === 'ACTIVE'
+              ? Math.max(0, Math.min(100, Math.round((snapshot.timerRemainingSec / discTotalSec) * 100)))
+              : snapshot.subState === 'REVEAL'
+              ? 0
+              : 100;
+          const sortedDims = (['D', 'I', 'S', 'C'] as DiscDimension[])
+            .map((dim) => {
+              const count = snapshot.discDistribution[dim];
+              const pct = totalDisc > 0 ? Math.round((count / totalDisc) * 100) : 0;
+              return { dim, count, pct, animal: ANIMAL_META[dim], info: DISC_STYLE_INFO[dim] };
+            })
+            .sort((a, b) => b.count - a.count);
+          const leadingDim = totalDisc > 0 ? sortedDims[0].dim : null;
+
+          return (
+            <div className="space-y-6">
+              {/* Header + 180s Countdown + Completion Count */}
+              <div className="rounded-3xl border border-[#9B5DE5]/30 bg-[#121A2B] p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-6">
+                  <div>
+                    <div className="text-sm font-semibold text-[#9B5DE5]">
+                      02. DISC Fun Test · What&apos;s Your Playing Style?
                     </div>
-                    <h1 className="mt-2 font-display text-2xl lg:text-4xl font-extrabold leading-tight text-white">
-                      {currentQuestion.prompt}
+                    <h1 className="mt-1 font-display text-3xl lg:text-4xl font-extrabold text-balance">
+                      ค้นพบตัวตนบนสมาร์ทโฟนของคุณ (DISC Fun Test)
                     </h1>
-                    {currentQuestion.subtitle && (
-                      <p className="mt-1.5 text-sm lg:text-base text-slate-300">
-                        {currentQuestion.subtitle}
-                      </p>
-                    )}
                   </div>
-                  <div className="lg:col-span-3 flex lg:flex-col items-center lg:items-end justify-between gap-2 rounded-2xl border border-white/10 bg-[#090D16] p-4">
-                    {snapshot.subState === 'ACTIVE' && snapshot.timerTotalSec === 0 ? (
-                      <div className="font-display text-2xl font-extrabold text-[#FFB703]">
-                        ∞ รอ Game Master
+
+                  <div className="flex items-center gap-6">
+                    <div className="text-right">
+                      <div className="font-mono-num text-3xl lg:text-4xl font-extrabold text-[#00E5FF]">
+                        {snapshot.questionStats.totalResponses} / {snapshot.playerCount}
                       </div>
-                    ) : (
+                      <div className="text-xs text-slate-400">
+                        ทำแบบทดสอบครบแล้ว ({responsePct}%)
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/10 bg-[#090D16] px-5 py-3 text-right min-w-[130px]">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        เวลาที่เหลือ
+                      </div>
                       <div
-                        className={`font-mono-num text-4xl lg:text-5xl font-extrabold ${
-                          snapshot.timerTotalSec > 0 &&
-                          snapshot.timerRemainingSec <= 5 &&
-                          snapshot.subState === 'ACTIVE'
+                        className={`font-mono-num text-3xl lg:text-4xl font-extrabold ${
+                          snapshot.subState === 'ACTIVE' && snapshot.timerRemainingSec <= 15
                             ? 'text-[#FF4D6D]'
-                            : 'text-[#00E5FF]'
+                            : 'text-[#FFB703]'
                         }`}
                       >
-                        {snapshot.subState === 'REVEAL'
-                          ? 'DONE'
+                        {snapshot.subState === 'INTRO'
+                          ? `${discTotalSec}s`
                           : snapshot.isPaused
                           ? 'PAUSE'
+                          : snapshot.subState === 'REVEAL'
+                          ? 'DONE'
                           : `${snapshot.timerRemainingSec}s`}
                       </div>
-                    )}
-                    <div className="text-xs font-mono-num text-slate-400">
-                      ตอบแล้ว {snapshot.questionStats.totalResponses} / {snapshot.playerCount} ({responsePct}%)
                     </div>
                   </div>
                 </div>
 
-                {currentQuestion.options.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {currentQuestion.options.map((opt, idx) => {
-                      const keyColor = OPTION_COLORS[idx % OPTION_COLORS.length];
-                      return (
-                        <div
-                          key={opt.id}
-                          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#090D16]/90 px-4 py-3"
-                        >
+                {/* 180s Countdown Progress Bar */}
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full transition-all duration-700"
+                    style={{
+                      width: `${discTimerPct}%`,
+                      backgroundColor:
+                        snapshot.subState === 'ACTIVE' && snapshot.timerRemainingSec <= 15
+                          ? '#FF4D6D'
+                          : '#9B5DE5',
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* 4-Card Live DISC Distribution */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {(['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => {
+                  const info = DISC_STYLE_INFO[dim];
+                  const animal = ANIMAL_META[dim];
+                  const count = snapshot.discDistribution[dim];
+                  const pct = totalDisc > 0 ? Math.round((count / totalDisc) * 100) : 0;
+                  const isLeader = leadingDim === dim && count > 0;
+                  return (
+                    <div
+                      key={dim}
+                      className={`rounded-3xl border bg-[#121A2B] p-6 flex flex-col justify-between transition-all ${
+                        isLeader ? 'ring-2' : 'border-white/10'
+                      }`}
+                      style={
+                        isLeader
+                          ? { borderColor: animal.color, boxShadow: `0 0 28px ${animal.color}22` }
+                          : undefined
+                      }
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-3xl">{animal.emoji}</span>
                           <span
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-display text-base font-extrabold text-[#090D16]"
-                            style={{ backgroundColor: keyColor }}
+                            className="rounded-full px-2.5 py-0.5 text-xs font-bold"
+                            style={{
+                              backgroundColor: `${animal.color}22`,
+                              color: animal.color,
+                            }}
                           >
-                            {OPTION_KEYS[idx]}
-                          </span>
-                          <span className="font-display text-base lg:text-lg font-bold text-white">
-                            {opt.label}
+                            {animal.axis}
                           </span>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-end justify-between gap-6">
-                <div>
-                  <div className="text-sm font-semibold text-[#9B5DE5]">
-                    02. DISC Fun Test · What&apos;s Your Playing Style?
-                  </div>
-                  <h1 className="mt-1 font-display text-4xl lg:text-5xl font-extrabold text-balance">
-                    ค้นพบตัวตนบนสมาร์ทโฟนของคุณ
-                  </h1>
-                </div>
-                <div className="text-right">
-                  <div className="font-mono-num text-4xl font-extrabold text-[#00E5FF]">
-                    {snapshot.questionStats.totalResponses} / {snapshot.playerCount}
-                  </div>
-                  <div className="text-sm text-slate-400">ทำแบบทดสอบครบแล้ว ({responsePct}%)</div>
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {(['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => {
-                const info = DISC_STYLE_INFO[dim];
-                const animal = ANIMAL_META[dim];
-                const count = snapshot.discDistribution[dim];
-                const pct = totalDisc > 0 ? Math.round((count / totalDisc) * 100) : 0;
-                return (
-                  <div
-                    key={dim}
-                    className="rounded-3xl border border-white/10 bg-[#121A2B] p-6 flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-3xl">{animal.emoji}</span>
-                        <span
-                          className="rounded-full px-2.5 py-0.5 text-xs font-bold"
-                          style={{
-                            backgroundColor: `${animal.color}22`,
-                            color: animal.color,
-                          }}
-                        >
-                          {animal.axis}
-                        </span>
-                      </div>
-                      <div
-                        className="mt-3 font-display text-2xl font-extrabold"
-                        style={{ color: animal.color }}
-                      >
-                        {animal.thai}
-                      </div>
-                      <div className="mt-1 text-base font-semibold text-white">
-                        {info.thaiTitle}
-                      </div>
-                      <div className="mt-1 text-xs text-slate-400">{animal.motto}</div>
-                    </div>
-
-                    <div className="mt-8">
-                      <div className="flex items-baseline justify-between">
-                        <span className="font-display text-5xl font-extrabold tabular-nums text-white">
-                          {pct}%
-                        </span>
-                        <span className="font-mono-num text-sm text-slate-400">{count} คน</span>
-                      </div>
-                      <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-white/10">
                         <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${Math.max(4, pct)}%`, backgroundColor: animal.color }}
-                        />
+                          className="mt-3 font-display text-2xl font-extrabold"
+                          style={{ color: animal.color }}
+                        >
+                          {animal.thai}
+                        </div>
+                        <div className="mt-1 text-base font-semibold text-white">
+                          {info.thaiTitle}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-400">{animal.motto}</div>
+                      </div>
+
+                      <div className="mt-8">
+                        <div className="flex items-baseline justify-between">
+                          <span className="font-display text-5xl font-extrabold tabular-nums text-white">
+                            {pct}%
+                          </span>
+                          <span className="font-mono-num text-sm text-slate-400">{count} คน</span>
+                        </div>
+                        <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{ width: `${Math.max(4, pct)}%`, backgroundColor: animal.color }}
+                          />
+                        </div>
                       </div>
                     </div>
+                  );
+                })}
+              </div>
+
+              {/* Live Comparative Proportion Graph */}
+              <div className="rounded-3xl border border-white/10 bg-[#121A2B] p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-xl lg:text-2xl font-extrabold text-white">
+                      กราฟแสดงสัดส่วนผลการทดสอบทั้งหมด
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      เปรียบเทียบสัดส่วน Playing Style ของผู้เข้าร่วมทั้งหมดแบบเรียลไทม์ ({totalDisc} คน)
+                    </p>
                   </div>
-                );
-              })}
+                  {leadingDim && (
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
+                      style={{
+                        backgroundColor: `${ANIMAL_META[leadingDim].color}22`,
+                        color: ANIMAL_META[leadingDim].color,
+                        border: `1px solid ${ANIMAL_META[leadingDim].color}55`,
+                      }}
+                    >
+                      <Crown className="h-3.5 w-3.5" />
+                      นำโด่งในห้องตอนนี้: {ANIMAL_META[leadingDim].emoji} {ANIMAL_META[leadingDim].thai}
+                    </span>
+                  )}
+                </div>
+
+                {/* Full-Width Stacked Proportion Bar */}
+                <div className="h-7 w-full overflow-hidden rounded-2xl bg-[#090D16] border border-white/10 flex">
+                  {totalDisc === 0 ? (
+                    <div className="w-full flex items-center justify-center text-xs text-slate-500">
+                      รอผลการทดสอบจากมือถือผู้เล่น...
+                    </div>
+                  ) : (
+                    (['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => {
+                      const count = snapshot.discDistribution[dim];
+                      const pct = Math.round((count / totalDisc) * 100);
+                      if (count === 0) return null;
+                      return (
+                        <div
+                          key={dim}
+                          className="h-full flex items-center justify-center text-xs font-extrabold text-[#090D16] transition-all duration-700 overflow-hidden whitespace-nowrap"
+                          style={{
+                            width: `${(count / totalDisc) * 100}%`,
+                            backgroundColor: ANIMAL_META[dim].color,
+                          }}
+                          title={`${ANIMAL_META[dim].thai}: ${count} คน (${pct}%)`}
+                        >
+                          {pct >= 10 ? `${dim} ${pct}%` : ''}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Sorted Horizontal Bar Ranking */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {sortedDims.map((item, idx) => {
+                    const isTop = idx === 0 && item.count > 0;
+                    return (
+                      <div
+                        key={item.dim}
+                        className="rounded-2xl border border-white/10 bg-[#090D16] p-3.5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono-num text-xs font-bold text-slate-400">
+                              #{idx + 1}
+                            </span>
+                            <span className="text-lg">{item.animal.emoji}</span>
+                            <span
+                              className="font-display text-sm font-bold truncate"
+                              style={{ color: item.animal.color }}
+                            >
+                              {item.animal.thai}
+                            </span>
+                            {isTop && (
+                              <span
+                                className="rounded-full px-2 py-0.5 text-[10px] font-extrabold shrink-0"
+                                style={{
+                                  backgroundColor: `${item.animal.color}25`,
+                                  color: item.animal.color,
+                                }}
+                              >
+                                นำโด่งในห้องตอนนี้
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono-num text-sm font-extrabold text-white shrink-0">
+                            {item.count} คน ({item.pct}%)
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full transition-all duration-700"
+                            style={{
+                              width: `${Math.max(item.count > 0 ? 6 : 0, item.pct)}%`,
+                              backgroundColor: item.animal.color,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ==================== STAGE: ACTIVE GAMEPLAY / REVEAL ==================== */}
         {snapshot.phase !== 'LOBBY' &&
