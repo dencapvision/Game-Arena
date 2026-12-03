@@ -51,6 +51,13 @@ interface PlayerArenaViewProps {
 const OPTION_KEYS = ['A', 'B', 'C', 'D'];
 const OPTION_ACCENTS = ['#FF4D6D', '#00E5FF', '#FFB703', '#06D6A0'];
 
+const DISC_STANDARD_LABEL: Record<'D' | 'I' | 'S' | 'C', string> = {
+  D: '🔴 D — THE BOSS · นักบุกเบิก',
+  I: '🟡 I — THE SOCIAL STAR · นักสร้างแรงบันดาลใจ',
+  S: '🟢 S — THE TEAM PLAYER · นักประสานงาน',
+  C: '🔵 C — THE MASTER MIND · นักวิเคราะห์',
+};
+
 const PHASE_RULES_RECAP: Record<string, string[]> = {
   WARMUP: [
     'ตอบคำถามสั้นๆ หรือส่งคำตอบสดขึ้นจอใหญ่เพื่ออุ่นเครื่อง',
@@ -473,10 +480,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                       border: `1px solid ${playerState.profile.color}55`,
                     }}
                   >
-                    <span>{playerState.profile.animalEmoji}</span>
-                    <span>
-                      ทิศ{playerState.profile.animalThai} · {playerState.profile.focusAxis}
-                    </span>
+                    <span>{DISC_STANDARD_LABEL[playerState.profile.primaryStyle]}</span>
                   </div>
                   <h2
                     className="mt-2 font-display text-2xl font-extrabold"
@@ -529,7 +533,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                   <Zap className="h-3.5 w-3.5 shrink-0" style={{ color: playerState.profile.color }} />
                   <span className="truncate">
                     {playerState.profile.instinctPulseText ||
-                      `สัญชาตญาณ${playerState.profile.instinctAnimalThai ?? playerState.profile.animalThai}กำลังมา`}
+                      `สไตล์ ${DISC_STANDARD_LABEL[playerState.profile.primaryStyle]} กำลังเด่น`}
                   </span>
                   <span className="text-slate-400" aria-hidden="true">·</span>
                   <span className="font-mono-num shrink-0" style={{ color: playerState.profile.color }}>
@@ -956,7 +960,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                 <span>จบการแข่งขัน · อันดับ #{playerState.rank} จาก {snapshot.playerCount} คน</span>
               </div>
 
-              {/* Animal Totem + Focus Axis Badge */}
+              {/* Standard DISC Pill */}
               <div className="mt-3 flex justify-center">
                 <div
                   className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold"
@@ -966,9 +970,9 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     border: `1.5px solid ${playerState.profile.color}66`,
                   }}
                 >
-                  <span className="text-base">{playerState.profile.animalEmoji}</span>
                   <span>
-                    ผู้นำทิศ{playerState.profile.animalThai} · {playerState.profile.focusAxis}
+                    {DISC_STANDARD_LABEL[playerState.profile.primaryStyle]} · รอง{' '}
+                    {playerState.profile.secondaryStyle}
                   </span>
                 </div>
               </div>
@@ -1140,7 +1144,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               <div>
                 <div className="flex items-center gap-2 text-sm font-bold">
                   <Shield className="h-4 w-4 text-[#06D6A0]" />
-                  <span>จุดแข็งของทิศ{playerState.profile.animalThai}</span>
+                  <span>จุดแข็งของสไตล์ {DISC_STANDARD_LABEL[playerState.profile.primaryStyle]}</span>
                 </div>
                 <ul className="mt-2 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
                   {playerState.profile.strengths.map((s, idx) => (

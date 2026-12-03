@@ -27,13 +27,13 @@ export interface DiscStyleMeta {
 
 export const DISC_STYLE_INFO: Record<DiscDimension, DiscStyleMeta> = {
   D: {
-    title: 'D — THE BULL (D-What)',
-    thaiTitle: 'ผู้นำทิศกระทิง',
+    title: 'D — THE BOSS',
+    thaiTitle: 'นักบุกเบิก',
     animalTotem: 'bull',
-    animalThai: 'กระทิง',
-    animalEmoji: '🐂',
+    animalThai: 'นักบุกเบิก',
+    animalEmoji: '🔴',
     focusAxis: 'D-What',
-    keywords: 'Decisive · Goal-Driven · Action-Oriented',
+    keywords: 'เด็ดขาด · แข่งขันสูง · มุ่งเน้นการลงมือทำ',
     color: '#FF4D6D',
     baseStrengths: [
       'มุ่งมั่น เป้าหมายชัดเจน',
@@ -58,13 +58,13 @@ export const DISC_STYLE_INFO: Record<DiscDimension, DiscStyleMeta> = {
     baseTeamTip: 'พูดให้สั้น กระชับ ตรงประเด็น รู้เป้าหมายชัดเจน เตรียมข้อมูลให้พร้อม และกำหนดตัวเลือกแล้วให้ตัดสินใจ',
   },
   I: {
-    title: 'I — THE EAGLE (I-Who)',
-    thaiTitle: 'ผู้นำทิศอินทรี',
+    title: 'I — THE SOCIAL STAR',
+    thaiTitle: 'นักสร้างแรงบันดาลใจ',
     animalTotem: 'eagle',
-    animalThai: 'อินทรี',
-    animalEmoji: '🦅',
+    animalThai: 'นักสร้างแรงบันดาลใจ',
+    animalEmoji: '🟡',
     focusAxis: 'I-Who',
-    keywords: 'Creative · Expressive · Visionary',
+    keywords: 'กระฉับกระเฉง · เข้าสังคมเก่ง · ช่างแสดงออก',
     color: '#FFB703',
     baseStrengths: [
       'โดดเด่น กล้าแสดงออก',
@@ -88,14 +88,14 @@ export const DISC_STYLE_INFO: Record<DiscDimension, DiscStyleMeta> = {
     baseTeamTip: 'เข้าหาด้วยความสนุก ร่าเริง ชื่นชมให้เกียรติ พูดคุยด้วยอารมณ์ จินตนาการ และแรงบันดาลใจ',
   },
   S: {
-    title: 'S — THE MOUSE (S-How)',
-    thaiTitle: 'ผู้นำทิศหนู',
+    title: 'S — THE TEAM PLAYER',
+    thaiTitle: 'นักประสานงาน',
     animalTotem: 'mouse',
-    animalThai: 'หนู',
-    animalEmoji: '🐭',
+    animalThai: 'นักประสานงาน',
+    animalEmoji: '🟢',
     focusAxis: 'S-How',
-    keywords: 'Gentle · Supportive · Patient',
-    color: '#38BDF8',
+    keywords: 'สนับสนุน · อดทน · ทำงานร่วมกับผู้อื่น',
+    color: '#06D6A0',
     baseStrengths: [
       'รักสงบ สุภาพ อ่อนโยน',
       'ขี้เกรงใจ แคร์ความรู้สึก',
@@ -118,14 +118,14 @@ export const DISC_STYLE_INFO: Record<DiscDimension, DiscStyleMeta> = {
     baseTeamTip: 'ถามไถ่แสดงความห่วงใย เป็นมิตรอ่อนโยน ห้ามสั่ง เร่งรัด หรือกดดัน และค่อยๆ เปิดโอกาสให้แสดงความรู้สึก',
   },
   C: {
-    title: 'C — THE BEAR (C-Why)',
-    thaiTitle: 'ผู้นำทิศหมี',
+    title: 'C — THE MASTER MIND',
+    thaiTitle: 'นักวิเคราะห์',
     animalTotem: 'bear',
-    animalThai: 'หมี',
-    animalEmoji: '🐻',
+    animalThai: 'นักวิเคราะห์',
+    animalEmoji: '🔵',
     focusAxis: 'C-Why',
-    keywords: 'Analytical · Thorough · Principled',
-    color: '#9B5DE5',
+    keywords: 'วิเคราะห์เก่ง · แม่นยำ · ใส่ใจรายละเอียด',
+    color: '#38BDF8',
     baseStrengths: [
       'นิ่ง เงียบ สงบ',
       'อนุรักษ์นิยม ปกป้อง',
@@ -157,63 +157,63 @@ interface ArchetypeDef {
 
 const ARCHETYPE_MATRIX: Record<string, ArchetypeDef> = {
   'D-I': {
-    name: 'The Pioneer Bull',
-    thai: 'กระทิงติดปีก',
+    name: 'D/I · Driving Influencer',
+    thai: 'D/I · ผู้นำขับเคลื่อนและสร้างแรงบันดาลใจ',
     tagline: 'กล้านำ กล้าปลุกพลัง เปลี่ยนวิกฤตเป็นโอกาสในเสี้ยววินาที',
   },
   'D-C': {
-    name: 'The Trailblazer Bull',
-    thai: 'กระทิงวางหมาก',
+    name: 'D/C · Strategic Executor',
+    thai: 'D/C · ผู้นำเชิงกลยุทธ์และผลลัพธ์',
     tagline: 'ตัดสินใจเฉียบขาดบนฐานข้อมูล ชนะด้วยความเร็วที่คำนวณมาแล้ว',
   },
   'D-S': {
-    name: 'The Commander Bull',
-    thai: 'กระทิงพิทักษ์ฝูง',
-    tagline: 'มุ่งชัยชนะแต่ไม่เคยทิ้งใครไว้ข้างหลัง พร้อมกางโล่ให้เพื่อนร่วมทีม',
+    name: 'D/S · Decisive Supporter',
+    thai: 'D/S · ผู้นำเด็ดเดี่ยวและดูแลทีม',
+    tagline: 'มุ่งชัยชนะแต่ไม่เคยทิ้งใครไว้ข้างหลัง พร้อมสนับสนุนเพื่อนร่วมทีม',
   },
   'I-D': {
-    name: 'The Catalyst Eagle',
-    thai: 'อินทรีสายฟ้า',
+    name: 'I/D · Energetic Catalyst',
+    thai: 'I/D · นักสร้างพลังและเร่งเป้าหมาย',
     tagline: 'เร่งอุณหภูมิห้องให้เดือดด้วยพลังบวกและแอ็กชันที่ทุกคนอยากตาม',
   },
   'I-S': {
-    name: 'The Spark Eagle',
-    thai: 'อินทรีเชื่อมใจ',
+    name: 'I/S · Warm Connector',
+    thai: 'I/S · นักเชื่อมใจและสร้างบรรยากาศ',
     tagline: 'อ่านอารมณ์คนเก่ง สร้างเสียงหัวเราะและความร่วมมือได้ทุกวงสนทนา',
   },
   'I-C': {
-    name: 'The Maverick Eagle',
-    thai: 'อินทรีนอกกรอบ',
+    name: 'I/C · Creative Thinker',
+    thai: 'I/C · นักคิดนอกกรอบมีตรรกะ',
     tagline: 'ผสมผสานไอเดียสุดจี๊ดเข้ากับตรรกะที่คาดไม่ถึง',
   },
   'S-I': {
-    name: 'The Harmonizer Mouse',
-    thai: 'หนูประสานใจ',
+    name: 'S/I · Team Harmonizer',
+    thai: 'S/I · ผู้ประสานใจและสร้างความร่วมมือ',
     tagline: 'จับจังหวะคนส่วนใหญ่แม่นยำและทำให้ทุกคนรู้สึกเป็นส่วนหนึ่งของทีม',
   },
   'S-C': {
-    name: 'The Guardian Mouse',
-    thai: 'หนูพิทักษ์มาตรฐาน',
+    name: 'S/C · Reliable Specialist',
+    thai: 'S/C · ผู้พิทักษ์คุณภาพและความสม่ำเสมอ',
     tagline: 'นิ่ง สุขุม แม่นยำ และเป็นกำลังสนับสนุนที่ไว้ใจได้ในทุกรอบชี้ชะตา',
   },
   'S-D': {
-    name: 'The Anchor Mouse',
-    thai: 'หนูใจสิงห์',
+    name: 'S/D · Steady Achiever',
+    thai: 'S/D · ผู้ใจเย็นแต่มุ่งมั่นสู่เป้าหมาย',
     tagline: 'ใจเย็นแต่เด็ดเดี่ยว ยืนหยัดพาทีมข้ามจังหวะกดดันได้อย่างมั่นคง',
   },
   'C-D': {
-    name: 'The Strategist Bear',
-    thai: 'หมีนักกลยุทธ์',
+    name: 'C/D · Analytical Strategist',
+    thai: 'C/D · นักวิเคราะห์และวางแผนเฉียบขาด',
     tagline: 'อ่านเกมขาด วิเคราะห์ไว และลงมือในจังหวะที่คุ้มค่าที่สุด',
   },
   'C-S': {
-    name: 'The Architect Bear',
-    thai: 'หมีสถาปนิก',
+    name: 'C/S · Precision Architect',
+    thai: 'C/S · นักออกแบบระบบและรายละเอียด',
     tagline: 'เก็บทุกรายละเอียด วางโครงสร้างเป๊ะ ช่วยทีมลดความผิดพลาดเป็นศูนย์',
   },
   'C-I': {
-    name: 'The Visionary Bear',
-    thai: 'หมีนักคิดอนาคต',
+    name: 'C/I · Insightful Innovator',
+    thai: 'C/I · นักคิดวิเคราะห์เชิงสร้างสรรค์',
     tagline: 'เห็นรูปแบบที่คนอื่นมองข้ามและถ่ายทอดเรื่องซับซ้อนให้สนุกเข้าใจง่าย',
   },
 };
@@ -491,16 +491,16 @@ export function computeRoomDiscPulse(
   const fastDecisionRatio = totalAnswersSum > 0 ? Number((fastSum / totalAnswersSum).toFixed(2)) : 0;
 
   const cueByStyle: Record<DiscDimension, string> = {
-    D: 'ห้องนี้กระทิง (D-What) เยอะ! ลองใช้โจทย์ชวนคิดรอบคอบในรอบ Challenge เพื่อดึงพลังหมีออกมา',
-    I: 'ห้องนี้อินทรี (I-Who) คึกคัก! พลังบวกสูงมาก ชวนล็อกเป้าหมายให้ชัดก่อนเข้า Final Battle',
-    S: 'ห้องนี้หนู (S-How) อบอุ่น! บรรยากาศทีมดีเยี่ยม ลองกระตุ้นให้กล้าใช้การ์ด Risk/Steal เพิ่มความมัน',
-    C: 'ห้องนี้หมี (C-Why) แม่นยำ! วิเคราะห์เป๊ะมาก ลองเร่งจังหวะด้วย Speed Battle เพื่อปลุกสัญชาตญาณกระทิง',
+    D: 'ห้องนี้ D — THE BOSS (นักบุกเบิก) เยอะ! ลองใช้โจทย์ชวนคิดรอบคอบในรอบ Challenge เพื่อดึงพลัง C — THE MASTER MIND ออกมา',
+    I: 'ห้องนี้ I — THE SOCIAL STAR (นักสร้างแรงบันดาลใจ) คึกคัก! พลังบวกสูงมาก ชวนล็อกเป้าหมายให้ชัดก่อนเข้า Final Battle',
+    S: 'ห้องนี้ S — THE TEAM PLAYER (นักประสานงาน) อบอุ่น! บรรยากาศร่วมมือดีเยี่ยม ลองกระตุ้นให้กล้าตัดสินใจไวขึ้นในรอบถัดไป',
+    C: 'ห้องนี้ C — THE MASTER MIND (นักวิเคราะห์) แม่นยำ! วิเคราะห์เป๊ะมาก ลองเร่งจังหวะด้วย Speed Battle เพื่อปลุกพลัง D — THE BOSS',
   };
 
   const roomInstinctHeadline =
     players.length === 0
-      ? 'รอผู้เล่นเข้าสู่สมรภูมิเพื่อจับชีพจรผู้นำ 4 ทิศ'
-      : `พลังห้องนำโดย ${dominantMeta.animalEmoji} ${dominantMeta.animalThai} (${dominantMeta.focusAxis}) · เฉลี่ย ${
+      ? 'รอผู้เล่นเข้าสู่สมรภูมิเพื่อจับชีพจร DISC ทั้งห้อง'
+      : `พลังห้องนำโดย ${dominantMeta.animalEmoji} ${dominantMeta.title} (${dominantMeta.thaiTitle}) · เฉลี่ย ${
           avgReactionMs > 0 ? `${(avgReactionMs / 1000).toFixed(1)}s` : '—'
         }`;
 

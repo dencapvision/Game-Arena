@@ -74,22 +74,29 @@ export function exportDiscCardDataUrl(
   ctx.fillStyle = team.color;
   ctx.font = '600 28px "IBM Plex Sans Thai", sans-serif';
   ctx.fillText(
-    `${team.thaiName} · อันดับ #${player.rank} · ${player.score.toLocaleString()} คะแนน`,
+    `Solo Rank #${player.rank} · ${player.score.toLocaleString()} คะแนน`,
     88,
     272
   );
 
-  // Animal Totem + Focus Axis Pill
-  const totemLabel = `${player.profile.animalEmoji} ผู้นำทิศ${player.profile.animalThai} · ${player.profile.focusAxis}`;
+  const DISC_STANDARD_LABEL: Record<'D' | 'I' | 'S' | 'C', string> = {
+    D: '🔴 D — THE BOSS · นักบุกเบิก',
+    I: '🟡 I — THE SOCIAL STAR · นักสร้างแรงบันดาลใจ',
+    S: '🟢 S — THE TEAM PLAYER · นักประสานงาน',
+    C: '🔵 C — THE MASTER MIND · นักวิเคราะห์',
+  };
+
+  // Playing Style Pill
+  const discPillLabel = `${DISC_STANDARD_LABEL[player.profile.primaryStyle]} · รอง ${player.profile.secondaryStyle}`;
   ctx.fillStyle = `${accent}24`;
-  roundRect(ctx, 88, 302, 430, 50, 25);
+  roundRect(ctx, 88, 302, 640, 50, 25);
   ctx.fill();
   ctx.strokeStyle = `${accent}88`;
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.fillStyle = accent;
   ctx.font = '700 26px "Kanit", sans-serif';
-  ctx.fillText(totemLabel, 114, 336);
+  ctx.fillText(discPillLabel, 114, 336);
 
   // Playing Style headline
   ctx.fillStyle = '#F8FAFC';
@@ -109,10 +116,10 @@ export function exportDiscCardDataUrl(
   const cy = 650;
   const radius = 148;
   const axes: Array<{ key: 'D' | 'I' | 'S' | 'C'; angle: number; label: string; color: string }> = [
-    { key: 'D', angle: -Math.PI / 2, label: 'D-What กระทิง', color: '#FF4D6D' },
-    { key: 'I', angle: 0, label: 'I-Who อินทรี', color: '#FFB703' },
-    { key: 'S', angle: Math.PI / 2, label: 'S-How หนู', color: '#38BDF8' },
-    { key: 'C', angle: Math.PI, label: 'C-Why หมี', color: '#9B5DE5' },
+    { key: 'D', angle: -Math.PI / 2, label: '🔴 D — THE BOSS', color: '#FF4D6D' },
+    { key: 'I', angle: 0, label: '🟡 I — THE SOCIAL STAR', color: '#FFB703' },
+    { key: 'S', angle: Math.PI / 2, label: '🟢 S — THE TEAM PLAYER', color: '#06D6A0' },
+    { key: 'C', angle: Math.PI, label: '🔵 C — THE MASTER MIND', color: '#38BDF8' },
   ];
 
   // Radar rings

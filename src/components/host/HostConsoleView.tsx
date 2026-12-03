@@ -82,39 +82,39 @@ const ANIMAL_DIRECTIONS: Array<{
 }> = [
   {
     dim: 'D',
-    animal: 'กระทิง',
-    emoji: '🐂',
-    focus: 'D-What',
+    animal: 'D — THE BOSS',
+    emoji: '🔴',
+    focus: 'นักบุกเบิก',
     color: '#FF4D6D',
-    trait: 'ตัดสินใจไว กล้าลุย',
-    fallbackCue: 'ห้องนี้กระทิงเยอะ ลองใช้โจทย์ชวนคิดรอบคอบในรอบ Challenge!',
+    trait: 'เด็ดขาด · แข่งขันสูง · มุ่งเน้นการลงมือทำ',
+    fallbackCue: 'ห้องนี้สไตล์ D — THE BOSS (นักบุกเบิก) เด่น ลองใช้โจทย์ชวนคิดรอบคอบในรอบ Challenge!',
   },
   {
     dim: 'I',
-    animal: 'อินทรี',
-    emoji: '🦅',
-    focus: 'I-Who',
+    animal: 'I — THE SOCIAL STAR',
+    emoji: '🟡',
+    focus: 'นักสร้างแรงบันดาลใจ',
     color: '#FFB703',
-    trait: 'กล้าแสดงออก สร้างพลัง',
-    fallbackCue: 'ห้องนี้อินทรีเด่น พลังสนุกสูง ชวนสรุปประเด็นหลักให้คมขึ้นในรอบถัดไป!',
+    trait: 'กระฉับกระเฉง · เข้าสังคมเก่ง · ช่างแสดงออก',
+    fallbackCue: 'ห้องนี้สไตล์ I — THE SOCIAL STAR (นักสร้างแรงบันดาลใจ) เด่น พลังสนุกสูง ชวนสรุปประเด็นหลักให้คมขึ้นในรอบถัดไป!',
   },
   {
     dim: 'S',
-    animal: 'หนู',
-    emoji: '🐭',
-    focus: 'S-How',
-    color: '#38BDF8',
-    trait: 'รักทีม ประสานงาน',
-    fallbackCue: 'ห้องนี้หนูเยอะ บรรยากาศอบอุ่น ลองกระตุ้นให้กล้าเสี่ยงในรอบ Crazy Choice!',
+    animal: 'S — THE TEAM PLAYER',
+    emoji: '🟢',
+    focus: 'นักประสานงาน',
+    color: '#06D6A0',
+    trait: 'สนับสนุน · อดทน · ทำงานร่วมกับผู้อื่น',
+    fallbackCue: 'ห้องนี้สไตล์ S — THE TEAM PLAYER (นักประสานงาน) เยอะ บรรยากาศอบอุ่น ลองกระตุ้นให้กล้าเสี่ยงในรอบ Crazy Choice!',
   },
   {
     dim: 'C',
-    animal: 'หมี',
-    emoji: '🐻',
-    focus: 'C-Why',
-    color: '#9B5DE5',
-    trait: 'รอบคอบ วิเคราะห์แม่น',
-    fallbackCue: 'ห้องนี้หมีเยอะ วิเคราะห์ละเอียด ลองเร่งจังหวะด้วย Speed Battle เพื่อปลุกสัญชาตญาณ!',
+    animal: 'C — THE MASTER MIND',
+    emoji: '🔵',
+    focus: 'นักวิเคราะห์',
+    color: '#38BDF8',
+    trait: 'วิเคราะห์เก่ง · แม่นยำ · ใส่ใจรายละเอียด',
+    fallbackCue: 'ห้องนี้สไตล์ C — THE MASTER MIND (นักวิเคราะห์) เยอะ วิเคราะห์ละเอียด ลองเร่งจังหวะด้วย Speed Battle เพื่อปลุกสัญชาตญาณ!',
   },
 ];
 
@@ -1000,7 +1000,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-400">
                         {discPulse?.roomInstinctHeadline ||
-                          'จับสัญญาณสัตว์ 4 ทิศจากพฤติกรรมการเล่นจริง (DISC is part of the game)'}
+                          'จับสัญญาณพฤติกรรม DISC 4 มิติจากการเล่นจริง (DISC is part of the game)'}
                       </p>
                     </div>
                     <span className="rounded-full border border-[#00E5FF]/30 bg-[#00E5FF]/10 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[#00E5FF]">
@@ -1081,17 +1081,12 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                     </div>
 
                     <div className="rounded-xl bg-[#090D16] p-3">
-                      <div className="text-[10px] text-slate-400">Risk vs Shield</div>
-                      <div className="mt-0.5 flex items-center gap-2 font-mono-num text-sm font-extrabold">
-                        <span className="text-[#9B5DE5]">⚡{riskPowerUpCount}</span>
-                        <span className="text-slate-600">/</span>
-                        <span className="inline-flex items-center gap-0.5 text-[#38BDF8]">
-                          <Shield className="h-3 w-3" />
-                          {shieldPowerUpCount}
-                        </span>
+                      <div className="text-[10px] text-slate-400">การตอบ / บนเวที</div>
+                      <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#06D6A0]">
+                        {responseRatePct}%
                       </div>
                       <div className="text-[10px] text-slate-500 font-mono-num">
-                        Steal {stealPowerUpCount} · 2X {doublePowerUpCount}
+                        บนเวที {snapshot.stageContenders.length} · เชียร์ {snapshot.audienceCheers.length}
                       </div>
                     </div>
 

@@ -19,6 +19,13 @@ function escapeHtml(value: string | number | undefined | null): string {
     .replace(/'/g, '&#39;');
 }
 
+const DISC_STANDARD_LABELS: Record<string, string> = {
+  D: 'D — THE BOSS (นักบุกเบิก)',
+  I: 'I — THE SOCIAL STAR (นักสร้างแรงบันดาลใจ)',
+  S: 'S — THE TEAM PLAYER (นักประสานงาน)',
+  C: 'C — THE MASTER MIND (นักวิเคราะห์)',
+};
+
 export function downloadHrDiscCsv(
   roomId: string,
   roomName: string,
@@ -31,7 +38,7 @@ export function downloadHrDiscCsv(
     'คะแนน',
     'สไตล์หลัก',
     'สไตล์รอง',
-    'สัตว์ประจำตัว',
+    'โปรไฟล์ DISC',
     'แกนโฟกัส',
     'D%',
     'I%',
@@ -50,9 +57,9 @@ export function downloadHrDiscCsv(
       p.nickname,
       p.fullName || '',
       p.score,
-      p.primaryStyle,
-      p.secondaryStyle,
-      p.animalThai || '',
+      DISC_STANDARD_LABELS[p.primaryStyle] ?? p.primaryStyle,
+      DISC_STANDARD_LABELS[p.secondaryStyle] ?? p.secondaryStyle,
+      `${DISC_STANDARD_LABELS[p.primaryStyle] ?? p.primaryStyle} / ${DISC_STANDARD_LABELS[p.secondaryStyle] ?? p.secondaryStyle}`,
       p.focusAxis || '',
       p.discPercent.D,
       p.discPercent.I,
@@ -114,12 +121,14 @@ export function openHrDiscPrintReport(
               ? `${escapeHtml(p.nickname)} (${escapeHtml(p.fullName)})`
               : escapeHtml(p.nickname);
             const accent = STYLE_COLORS[p.primaryStyle] ?? '#0284c7';
+            const primaryLabel = DISC_STANDARD_LABELS[p.primaryStyle] ?? p.primaryStyle;
+            const secondaryLabel = DISC_STANDARD_LABELS[p.secondaryStyle] ?? p.secondaryStyle;
             return `
               <article class="card">
                 <div class="card-head">
                   <div>
                     <div class="rank-badge" style="background:${accent}18;color:${accent};border:1px solid ${accent}40">
-                      อันดับ #${p.rank} · ${escapeHtml(p.primaryStyle)}/${escapeHtml(p.secondaryStyle)} · ${escapeHtml(p.animalThai || p.archetypeTitle)}
+                      อันดับ #${p.rank} · ${escapeHtml(primaryLabel)} / ${escapeHtml(secondaryLabel)}
                     </div>
                     <h2>${fullDisplay}</h2>
                     <div class="meta">

@@ -26,12 +26,12 @@ export const DiscRadarChart: React.FC<DiscRadarChartProps> = ({
   const cy = 128;
   const r = 68;
 
-  // CAP Vision 4-Direction Animal Leadership colors & Focus Axes
+  // DISC Playing Style Axes & Colors
   const axes = [
-    { key: 'D' as const, label: 'D-What · กระทิง', angle: -Math.PI / 2, color: '#FF4D6D', dx: 0, dy: -16 },
-    { key: 'I' as const, label: 'I-Who · อินทรี', angle: 0, color: '#FFB703', dx: 34, dy: 4 },
-    { key: 'S' as const, label: 'S-How · หนู', angle: Math.PI / 2, color: '#38BDF8', dx: 0, dy: 20 },
-    { key: 'C' as const, label: 'C-Why · หมี', angle: Math.PI, color: '#9B5DE5', dx: -34, dy: 4 },
+    { key: 'D' as const, label: '🔴 D — THE BOSS', angle: -Math.PI / 2, color: '#FF4D6D', dx: 0, dy: -16 },
+    { key: 'I' as const, label: '🟡 I — THE SOCIAL STAR', angle: 0, color: '#FFB703', dx: 34, dy: 4 },
+    { key: 'S' as const, label: '🟢 S — THE TEAM PLAYER', angle: Math.PI / 2, color: '#06D6A0', dx: 0, dy: 20 },
+    { key: 'C' as const, label: '🔵 C — THE MASTER MIND', angle: Math.PI, color: '#38BDF8', dx: -34, dy: 4 },
   ];
 
   const ringPolygons = [0.33, 0.66, 1].map((ratio) =>

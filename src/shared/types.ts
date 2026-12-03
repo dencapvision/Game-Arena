@@ -74,7 +74,23 @@ export type QuestionSubState =
 export type DiscDimension = 'D' | 'I' | 'S' | 'C';
 
 export type AnimalTotem = 'bull' | 'eagle' | 'mouse' | 'bear';
-export type AnimalThai = 'กระทิง' | 'อินทรี' | 'หนู' | 'หมี';
+export type AnimalThai =
+  | 'นักบุกเบิก'
+  | 'นักสร้างแรงบันดาลใจ'
+  | 'นักประสานงาน'
+  | 'นักวิเคราะห์'
+  | 'Dominance'
+  | 'Influence'
+  | 'Steadiness'
+  | 'Conscientiousness'
+  | 'D · Dominance'
+  | 'I · Influence'
+  | 'S · Steadiness'
+  | 'C · Conscientiousness'
+  | 'กระทิง'
+  | 'อินทรี'
+  | 'หนู'
+  | 'หมี';
 export type FocusAxis = 'D-What' | 'I-Who' | 'S-How' | 'C-Why';
 
 export type PowerUpType = 'double' | 'steal' | 'shield' | 'risk';

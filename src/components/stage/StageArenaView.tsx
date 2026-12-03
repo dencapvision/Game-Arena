@@ -55,10 +55,10 @@ const ANIMAL_META: Record<
   DiscDimension,
   { emoji: string; thai: string; axis: string; color: string; motto: string }
 > = {
-  D: { emoji: '🐂', thai: 'กระทิง', axis: 'D-What', color: '#FF4D6D', motto: 'มุ่งเป้าหมาย · ตัดสินใจไว' },
-  I: { emoji: '🦅', thai: 'อินทรี', axis: 'I-Who', color: '#FFB703', motto: 'สร้างพลัง · ไอเดียนอกกรอบ' },
-  S: { emoji: '🐭', thai: 'หนู', axis: 'S-How', color: '#38BDF8', motto: 'ใส่ใจทีม · ประสานสัมพันธ์' },
-  C: { emoji: '🐻', thai: 'หมี', axis: 'C-Why', color: '#9B5DE5', motto: 'วิเคราะห์ลึก · ช้าแต่ชัวร์' },
+  D: { emoji: '🔴', thai: 'D — THE BOSS', axis: 'นักบุกเบิก', color: '#FF4D6D', motto: 'เด็ดขาด · แข่งขันสูง · มุ่งเน้นการลงมือทำ' },
+  I: { emoji: '🟡', thai: 'I — THE SOCIAL STAR', axis: 'นักสร้างแรงบันดาลใจ', color: '#FFB703', motto: 'กระฉับกระเฉง · เข้าสังคมเก่ง · ช่างแสดงออก' },
+  S: { emoji: '🟢', thai: 'S — THE TEAM PLAYER', axis: 'นักประสานงาน', color: '#06D6A0', motto: 'สนับสนุน · อดทน · ทำงานร่วมกับผู้อื่น' },
+  C: { emoji: '🔵', thai: 'C — THE MASTER MIND', axis: 'นักวิเคราะห์', color: '#38BDF8', motto: 'วิเคราะห์เก่ง · แม่นยำ · ใส่ใจรายละเอียด' },
 };
 
 export const StageArenaView: React.FC<StageArenaViewProps> = ({
@@ -1083,7 +1083,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   </div>
                   <h2 className="mt-0.5 font-display text-2xl font-bold">
                     {snapshot.discPulse?.roomInstinctHeadline ??
-                      'สัดส่วนผู้นำสัตว์ 4 ทิศ (กระทิง · อินทรี · หนู · หมี) ของทั้งห้อง'}
+                      'สัดส่วนสไตล์พฤติกรรม DISC (D · I · S · C) ของทั้งห้อง'}
                   </h2>
                 </div>
                 <span className="text-xs text-slate-400">
