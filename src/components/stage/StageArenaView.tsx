@@ -417,23 +417,99 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
 
         {/* ==================== STAGE: DISC FUN TEST LIVE BREAKDOWN ==================== */}
         {snapshot.phase === 'DISC_TEST' && (
-          <div className="space-y-8">
-            <div className="flex flex-wrap items-end justify-between gap-6">
-              <div>
-                <div className="text-sm font-semibold text-[#9B5DE5]">
-                  02. DISC Fun Test · What&apos;s Your Playing Style?
+          <div className="space-y-6">
+            {currentQuestion && snapshot.subState !== 'INTRO' ? (
+              <div className="rounded-3xl border border-[#9B5DE5]/35 bg-[#121A2B] p-6 space-y-5">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                  <div className="lg:col-span-9">
+                    <div className="flex flex-wrap items-center gap-2.5 text-sm text-slate-400">
+                      <span className="font-semibold text-[#9B5DE5]">
+                        02. DISC Fun Test · {currentQuestion.category}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-num text-white font-bold">
+                        ข้อที่ {snapshot.questionIndex + 1} / {snapshot.totalPhaseQuestions}
+                      </span>
+                    </div>
+                    <h1 className="mt-2 font-display text-2xl lg:text-4xl font-extrabold leading-tight text-white">
+                      {currentQuestion.prompt}
+                    </h1>
+                    {currentQuestion.subtitle && (
+                      <p className="mt-1.5 text-sm lg:text-base text-slate-300">
+                        {currentQuestion.subtitle}
+                      </p>
+                    )}
+                  </div>
+                  <div className="lg:col-span-3 flex lg:flex-col items-center lg:items-end justify-between gap-2 rounded-2xl border border-white/10 bg-[#090D16] p-4">
+                    {snapshot.subState === 'ACTIVE' && snapshot.timerTotalSec === 0 ? (
+                      <div className="font-display text-2xl font-extrabold text-[#FFB703]">
+                        ∞ รอ Game Master
+                      </div>
+                    ) : (
+                      <div
+                        className={`font-mono-num text-4xl lg:text-5xl font-extrabold ${
+                          snapshot.timerTotalSec > 0 &&
+                          snapshot.timerRemainingSec <= 5 &&
+                          snapshot.subState === 'ACTIVE'
+                            ? 'text-[#FF4D6D]'
+                            : 'text-[#00E5FF]'
+                        }`}
+                      >
+                        {snapshot.subState === 'REVEAL'
+                          ? 'DONE'
+                          : snapshot.isPaused
+                          ? 'PAUSE'
+                          : `${snapshot.timerRemainingSec}s`}
+                      </div>
+                    )}
+                    <div className="text-xs font-mono-num text-slate-400">
+                      ตอบแล้ว {snapshot.questionStats.totalResponses} / {snapshot.playerCount} ({responsePct}%)
+                    </div>
+                  </div>
                 </div>
-                <h1 className="mt-1 font-display text-4xl lg:text-5xl font-extrabold text-balance">
-                  ค้นพบตัวตนบนสมาร์ทโฟนของคุณ
-                </h1>
+
+                {currentQuestion.options.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {currentQuestion.options.map((opt, idx) => {
+                      const keyColor = OPTION_COLORS[idx % OPTION_COLORS.length];
+                      return (
+                        <div
+                          key={opt.id}
+                          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#090D16]/90 px-4 py-3"
+                        >
+                          <span
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-display text-base font-extrabold text-[#090D16]"
+                            style={{ backgroundColor: keyColor }}
+                          >
+                            {OPTION_KEYS[idx]}
+                          </span>
+                          <span className="font-display text-base lg:text-lg font-bold text-white">
+                            {opt.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-              <div className="text-right">
-                <div className="font-mono-num text-4xl font-extrabold text-[#00E5FF]">
-                  {snapshot.questionStats.totalResponses} / {snapshot.playerCount}
+            ) : (
+              <div className="flex flex-wrap items-end justify-between gap-6">
+                <div>
+                  <div className="text-sm font-semibold text-[#9B5DE5]">
+                    02. DISC Fun Test · What&apos;s Your Playing Style?
+                  </div>
+                  <h1 className="mt-1 font-display text-4xl lg:text-5xl font-extrabold text-balance">
+                    ค้นพบตัวตนบนสมาร์ทโฟนของคุณ
+                  </h1>
                 </div>
-                <div className="text-sm text-slate-400">ทำแบบทดสอบครบแล้ว ({responsePct}%)</div>
+                <div className="text-right">
+                  <div className="font-mono-num text-4xl font-extrabold text-[#00E5FF]">
+                    {snapshot.questionStats.totalResponses} / {snapshot.playerCount}
+                  </div>
+                  <div className="text-sm text-slate-400">ทำแบบทดสอบครบแล้ว ({responsePct}%)</div>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {(['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => {
