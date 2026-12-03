@@ -36,7 +36,7 @@ export function createDefaultQuestionBank(): ArenaQuestion[] {
       id: 'wu-3',
       phase: 'WARMUP',
       category: 'Warm-up · Company Pulse',
-      prompt: 'คำถามเกี่ยวกับบริษัท: สิ่งที่ทำให้คุณภูมิใจหรือสนุกที่สุดในการทำงานกับทีมของเราคืออะไร?',
+      prompt: 'สิ่งที่ทำให้คุณภูมิใจหรือสนุกที่สุดในการทำงานกับทีมของเราคืออะไร?',
       subtitle: 'พิมพ์คำตอบสั้นๆ แชร์ขึ้นจอใหญ่',
       timeLimitSec: 25,
       inputMode: 'text',

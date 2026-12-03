@@ -681,12 +681,18 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                       </span>
                       <span
                         className={`font-mono-num text-sm font-bold ${
-                          snapshot.timerRemainingSec <= 5
+                          snapshot.timerTotalSec > 0 && snapshot.timerRemainingSec <= 5
                             ? 'text-[#FF4D6D]'
+                            : snapshot.timerTotalSec === 0
+                            ? 'text-[#00E5FF]'
                             : 'text-slate-900 dark:text-white'
                         }`}
                       >
-                        {snapshot.isPaused ? 'PAUSED' : `${snapshot.timerRemainingSec}s`}
+                        {snapshot.isPaused
+                          ? 'PAUSED'
+                          : snapshot.timerTotalSec === 0
+                          ? '∞ ไม่จำกัดเวลา'
+                          : `${snapshot.timerRemainingSec}s`}
                       </span>
                     </div>
 
@@ -698,10 +704,12 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                           width: `${
                             snapshot.timerTotalSec > 0
                               ? (snapshot.timerRemainingSec / snapshot.timerTotalSec) * 100
-                              : 0
+                              : 100
                           }%`,
                           backgroundColor:
-                            snapshot.timerRemainingSec <= 5 ? '#FF4D6D' : phaseMeta.accent,
+                            snapshot.timerTotalSec > 0 && snapshot.timerRemainingSec <= 5
+                              ? '#FF4D6D'
+                              : phaseMeta.accent,
                         }}
                       />
                     </div>
@@ -756,14 +764,12 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                         }}
                         className="space-y-3 rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#1E293B] p-4"
                       >
-                        {currentQuestion.inputMode === 'word_cloud' && (
-                          <div>
-                            <div className="mb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                              {currentQuestion.options.length > 0
-                                ? 'แตะเลือกคำแนะนำไว หรือพิมพ์คำของคุณเอง (1-3 คำ):'
-                                : 'แตะเลือกอิโมจิไว หรือพิมพ์เพิ่มเอง:'}
-                            </div>
-                            {currentQuestion.options.length > 0 ? (
+                        {currentQuestion.inputMode === 'word_cloud' &&
+                          currentQuestion.options.length > 0 && (
+                            <div>
+                              <div className="mb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                แตะเลือกคำแนะนำไว หรือพิมพ์คำของคุณเอง (1-3 คำ):
+                              </div>
                               <div className="flex flex-wrap gap-2">
                                 {currentQuestion.options.map((opt) => (
                                   <button
@@ -782,23 +788,53 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                                   </button>
                                 ))}
                               </div>
-                            ) : (
-                              <div className="flex flex-wrap gap-2">
-                                {['🔥', '⚡', '😎', '🥳', '🚀', '☕', '💪', '✨'].map((emo) => (
-                                  <button
-                                    key={emo}
-                                    type="button"
-                                    disabled={snapshot.isPaused}
-                                    onClick={() => setTextInput((prev) => `${prev}${emo}`.slice(0, 30))}
-                                    className="h-11 w-11 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] text-xl active:scale-95 transition-transform cursor-pointer"
-                                  >
-                                    {emo}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
+                            </div>
+                          )}
+
+                        {/* Quick Emoji Picker Grid */}
+                        <div>
+                          <div className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            แตะเลือกอิโมจิด่วน หรือพิมพ์เพิ่มเติม:
                           </div>
-                        )}
+                          <div className="grid grid-cols-5 gap-2">
+                            {[
+                              '🔥',
+                              '🚀',
+                              '⚡',
+                              '😄',
+                              '😎',
+                              '🥳',
+                              '🤩',
+                              '🥰',
+                              '💪',
+                              '👏',
+                              '❤️',
+                              '🎯',
+                              '💡',
+                              '🌟',
+                              '🏆',
+                              '☕',
+                              '😴',
+                              '🤯',
+                              '😂',
+                              '🙌',
+                            ].map((emo) => (
+                              <button
+                                key={emo}
+                                type="button"
+                                disabled={snapshot.isPaused}
+                                onClick={() => {
+                                  triggerHaptic(12);
+                                  setTextInput((prev) => `${prev}${emo}`.slice(0, 120));
+                                }}
+                                className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] text-2xl flex items-center justify-center hover:border-[#00E5FF]/60 active:scale-90 transition-transform cursor-pointer disabled:opacity-45"
+                                aria-label={`เลือกอิโมจิ ${emo}`}
+                              >
+                                {emo}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
 
                         <input
                           type="text"

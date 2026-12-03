@@ -4,10 +4,16 @@ import QRCode from 'qrcode';
 import {
   ArrowLeft,
   Crown,
+  Eye,
+  EyeOff,
   Flame,
   Heart,
   Lock,
+  Maximize2,
+  Minimize2,
+  Play,
   Shield,
+  SkipForward,
   Sparkles,
   Target,
   TrendingUp,
@@ -18,6 +24,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useArenaSocket } from '../../hooks/useArenaSocket';
+import { getStoredAuthToken } from '../../services/authService';
 import {
   playCountdownTick,
   playMelodyNotes,
@@ -59,10 +66,36 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
   onExit,
   onSwitchToHost,
 }) => {
-  const joinParams = useMemo(() => ({ roomId, role: 'stage' as const }), [roomId]);
-  const { snapshot, status, errorMessage } = useArenaSocket(joinParams);
+  const isController = Boolean(getStoredAuthToken());
+  const joinParams = useMemo(
+    () => ({ roomId, role: (isController ? 'host' : 'stage') as 'host' | 'stage' }),
+    [roomId, isController]
+  );
+  const { snapshot, status, errorMessage, sendHostCommand } = useArenaSocket(joinParams);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [dockVisible, setDockVisible] = useState<boolean>(true);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen permission errors
+    }
+  };
 
   const prevTimerRef = useRef<number>(0);
   const prevSubStateRef = useRef<string>('');
@@ -269,6 +302,23 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
             aria-label={soundEnabled ? 'ปิดเสียง' : 'เปิดเสียง'}
           >
             {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" />
+                ออกเต็มจอ
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" />
+                เต็มจอ
+              </>
+            )}
           </button>
           <button
             type="button"
@@ -494,19 +544,30 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     </div>
 
                     <div className="lg:col-span-3 flex lg:flex-col items-center lg:items-end justify-between gap-3 rounded-3xl border border-white/10 bg-[#121A2B] p-5">
-                      <div
-                        className={`font-mono-num text-5xl lg:text-6xl font-extrabold ${
-                          snapshot.timerRemainingSec <= 5 && snapshot.subState === 'ACTIVE'
-                            ? 'text-[#FF4D6D]'
-                            : 'text-[#00E5FF]'
-                        }`}
-                      >
-                        {snapshot.subState === 'REVEAL'
-                          ? 'DONE'
-                          : snapshot.isPaused
-                          ? 'PAUSE'
-                          : `${snapshot.timerRemainingSec}s`}
-                      </div>
+                      {snapshot.subState === 'ACTIVE' && snapshot.timerTotalSec === 0 ? (
+                        <div className="text-right">
+                          <div className="font-display text-3xl lg:text-4xl font-extrabold text-[#FFB703]">
+                            ∞ รอ Game Master
+                          </div>
+                          <div className="text-[11px] text-slate-400">ไม่จำกัดเวลา · รอคุมจังหวะ</div>
+                        </div>
+                      ) : (
+                        <div
+                          className={`font-mono-num text-5xl lg:text-6xl font-extrabold ${
+                            snapshot.timerTotalSec > 0 &&
+                            snapshot.timerRemainingSec <= 5 &&
+                            snapshot.subState === 'ACTIVE'
+                              ? 'text-[#FF4D6D]'
+                              : 'text-[#00E5FF]'
+                          }`}
+                        >
+                          {snapshot.subState === 'REVEAL'
+                            ? 'DONE'
+                            : snapshot.isPaused
+                            ? 'PAUSE'
+                            : `${snapshot.timerRemainingSec}s`}
+                        </div>
+                      )}
                       <div className="text-right">
                         <div className="font-mono-num text-xl font-bold text-white">
                           {snapshot.questionStats.totalResponses} / {snapshot.playerCount}
@@ -1128,6 +1189,76 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               )}
             </div>
           ))}
+        </div>
+      )}
+      {/* Game Master Quick Control Dock (Fullscreen-friendly) */}
+      {isController && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2">
+          {dockVisible ? (
+            <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-[#090D16]/90 backdrop-blur-xl px-3 py-2 shadow-2xl">
+              <button
+                type="button"
+                onClick={() => sendHostCommand('START_QUESTION')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#06D6A0] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 cursor-pointer whitespace-nowrap"
+              >
+                <Play className="h-3.5 w-3.5" />
+                เริ่มข้อนี้
+              </button>
+              <button
+                type="button"
+                onClick={() => sendHostCommand('LOCK_AND_REVEAL')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFB703] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 cursor-pointer whitespace-nowrap"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                เฉลยคำตอบ
+              </button>
+              <button
+                type="button"
+                onClick={() => sendHostCommand('SHOW_LEADERBOARD')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 cursor-pointer whitespace-nowrap"
+              >
+                <Trophy className="h-3.5 w-3.5 text-[#FFB703]" />
+                Leaderboard
+              </button>
+              <button
+                type="button"
+                onClick={() => sendHostCommand('NEXT_STEP')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#00E5FF] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 cursor-pointer whitespace-nowrap"
+              >
+                <SkipForward className="h-3.5 w-3.5" />
+                ข้อ / ด่านถัดไป
+              </button>
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 cursor-pointer whitespace-nowrap"
+                title={isFullscreen ? 'ออกจากเต็มจอ' : 'ขยายเต็มจอ'}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDockVisible(false)}
+                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-xs text-slate-400 hover:text-white cursor-pointer"
+                title="ซ่อนแถบควบคุม"
+              >
+                <EyeOff className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setDockVisible(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#090D16]/85 backdrop-blur-md px-3.5 py-2 text-xs font-bold text-[#00E5FF] shadow-lg hover:bg-[#121A2B] cursor-pointer"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              แถบคุม GM
+            </button>
+          )}
         </div>
       )}
     </div>

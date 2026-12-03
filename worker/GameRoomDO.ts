@@ -24,11 +24,19 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
+interface DOStorageAdapter extends StaffStorageAdapter {
+  delete(key: string): Promise<boolean | void>;
+}
+
+const CUSTOM_QUESTIONS_KEY = 'custom_questions';
+
 export class GameRoomDO {
   private readonly roomManager: ArenaRoomManager;
   private readonly state: DurableObjectState;
   private readonly env: WorkerEnv;
   private timersStarted = false;
+  private customQuestionsLoaded = false;
+  private cachedCustomQuestions: ArenaQuestion[] | null = null;
 
   constructor(state: DurableObjectState, env: WorkerEnv) {
     this.state = state;
@@ -39,8 +47,24 @@ export class GameRoomDO {
     });
   }
 
+  private async ensureCustomQuestionsLoaded(): Promise<void> {
+    if (this.customQuestionsLoaded) return;
+    this.customQuestionsLoaded = true;
+    const storage = this.getDOStorage();
+    if (storage && typeof storage.get === 'function') {
+      const saved = await storage.get<ArenaQuestion[]>(CUSTOM_QUESTIONS_KEY);
+      if (Array.isArray(saved) && saved.length > 0) {
+        this.cachedCustomQuestions = saved;
+      }
+    }
+  }
+
+  private getDOStorage(): DOStorageAdapter {
+    return (this.state as unknown as { storage: DOStorageAdapter }).storage;
+  }
+
   private getAuthStorage(): StaffStorageAdapter {
-    return (this.state as unknown as { storage: StaffStorageAdapter }).storage;
+    return this.getDOStorage();
   }
 
   private getAuthSecret(): string | undefined {
@@ -198,6 +222,9 @@ export class GameRoomDO {
         roomName ||
         (roomId === '888888' ? 'Electric Arena Workshop' : `Game Arena ${roomId}`);
       this.roomManager.createRoom(name, roomId);
+      if (this.cachedCustomQuestions && this.cachedCustomQuestions.length > 0) {
+        this.roomManager.updateRoomQuestions(roomId, this.cachedCustomQuestions);
+      }
     }
   }
 
@@ -250,6 +277,7 @@ export class GameRoomDO {
       return this.handleAuthRequest(request, pathname);
     }
 
+    await this.ensureCustomQuestionsLoaded();
     this.ensureTimers();
 
     // WebSocket upgrade
@@ -297,7 +325,13 @@ export class GameRoomDO {
         typeof body.pin === 'string' && /^\d{6}$/.test(body.pin) ? body.pin : undefined;
 
       const existing = preferredPin ? this.roomManager.getRoomSnapshot(preferredPin) : null;
-      const snapshot = existing ?? this.roomManager.createRoom(roomName, preferredPin);
+      let snapshot = existing;
+      if (!snapshot) {
+        snapshot = this.roomManager.createRoom(roomName, preferredPin);
+        if (this.cachedCustomQuestions && this.cachedCustomQuestions.length > 0) {
+          this.roomManager.updateRoomQuestions(snapshot.roomId, this.cachedCustomQuestions);
+        }
+      }
       return jsonResponse({ snapshot, roomPin: snapshot.roomId }, 201);
     }
 
@@ -336,6 +370,8 @@ export class GameRoomDO {
         if (!updated) {
           return jsonResponse({ error: 'ไม่พบห้องที่ระบุ' }, 404);
         }
+        this.cachedCustomQuestions = updated;
+        await this.getDOStorage().put(CUSTOM_QUESTIONS_KEY, updated);
         return jsonResponse({ questions: updated });
       }
 
@@ -344,6 +380,8 @@ export class GameRoomDO {
         if (!updated) {
           return jsonResponse({ error: 'ไม่พบห้องที่ระบุ' }, 404);
         }
+        this.cachedCustomQuestions = null;
+        await this.getDOStorage().delete(CUSTOM_QUESTIONS_KEY);
         return jsonResponse({ questions: updated });
       }
 

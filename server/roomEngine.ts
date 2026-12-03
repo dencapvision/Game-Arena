@@ -103,6 +103,11 @@ const BOT_FIRST_NAMES = [
 
 const TEAM_IDS: TeamId[] = ['red', 'cyan', 'amber', 'emerald', 'violet'];
 const DISC_KEYS: DiscDimension[] = ['D', 'I', 'S', 'C'];
+const MANUAL_PACED_PHASES: ReadonlySet<ArenaPhase> = new Set([
+  'CRAZY_CHOICE',
+  'CHALLENGE_MODE',
+  'FINAL_BATTLE',
+]);
 
 function randomId(prefix: string): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
@@ -258,6 +263,7 @@ export class ArenaRoomManager {
       room.questionIndex = Math.max(0, phaseQs.length - 1);
     }
     room.dirty = true;
+    this.flushDirtyRooms();
     return room.questions;
   }
 
@@ -267,6 +273,7 @@ export class ArenaRoomManager {
     room.questions = createDefaultQuestionBank();
     room.questionIndex = 0;
     room.dirty = true;
+    this.flushDirtyRooms();
     return room.questions;
   }
 
@@ -949,7 +956,11 @@ export class ArenaRoomManager {
     }
 
     room.subState = 'ACTIVE';
-    const limit = room.isSuddenDeath ? Math.max(8, Math.floor(q.timeLimitSec * 0.65)) : q.timeLimitSec;
+    const limit = MANUAL_PACED_PHASES.has(room.phase)
+      ? 0
+      : room.isSuddenDeath
+        ? Math.max(8, Math.floor(q.timeLimitSec * 0.65))
+        : q.timeLimitSec;
     room.timerTotalSec = limit;
     room.timerRemainingSec = limit;
     room.questionStartedAt = Date.now();
@@ -1898,6 +1909,7 @@ export class ArenaRoomManager {
     for (const room of this.rooms.values()) {
       if (room.isPaused) continue;
       if (room.subState !== 'ACTIVE' && room.subState !== 'MEMORY_PREVIEW') continue;
+      if (room.subState === 'ACTIVE' && MANUAL_PACED_PHASES.has(room.phase)) continue;
 
       if (room.timerRemainingSec > 0) {
         room.timerRemainingSec -= 1;
@@ -1909,9 +1921,11 @@ export class ArenaRoomManager {
           const q = this.getCurrentQuestion(room);
           if (q) {
             room.subState = 'ACTIVE';
-            const limit = room.isSuddenDeath
-              ? Math.max(8, Math.floor(q.timeLimitSec * 0.65))
-              : q.timeLimitSec;
+            const limit = MANUAL_PACED_PHASES.has(room.phase)
+              ? 0
+              : room.isSuddenDeath
+                ? Math.max(8, Math.floor(q.timeLimitSec * 0.65))
+                : q.timeLimitSec;
             room.timerTotalSec = limit;
             room.timerRemainingSec = limit;
             room.questionStartedAt = Date.now();

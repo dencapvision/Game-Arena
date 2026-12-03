@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Download, ImagePlus, Plus, RotateCcw, Save, Trash2, Upload, X } from 'lucide-react';
 import {
   PHASE_META,
@@ -59,6 +59,10 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
   const [activePhase, setActivePhase] = useState<EditablePhase>('SPEED_BATTLE');
   const [draft, setDraft] = useState<ArenaQuestion[]>(questions);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setDraft(questions);
+  }, [questions]);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<{ text: string; tone: 'info' | 'success' | 'error' } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
