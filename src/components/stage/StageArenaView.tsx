@@ -41,6 +41,7 @@ import {
   type StageCutoff,
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
+import { DiscRadarChart } from '../shared/DiscRadarChart';
 
 interface StageArenaViewProps {
   roomId: string;
@@ -433,6 +434,13 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
             .sort((a, b) => b.count - a.count);
           const leadingDim = totalDisc > 0 ? sortedDims[0].dim : null;
 
+          const roomDiscScores = {
+            D: totalDisc > 0 ? Math.round((snapshot.discDistribution.D / totalDisc) * 100) : 25,
+            I: totalDisc > 0 ? Math.round((snapshot.discDistribution.I / totalDisc) * 100) : 25,
+            S: totalDisc > 0 ? Math.round((snapshot.discDistribution.S / totalDisc) * 100) : 25,
+            C: totalDisc > 0 ? Math.round((snapshot.discDistribution.C / totalDisc) * 100) : 25,
+          };
+
           return (
             <div className="space-y-6">
               {/* Header + 180s Countdown + Completion Count */}
@@ -495,169 +503,114 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 </div>
               </div>
 
-              {/* 4-Card Live DISC Distribution */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {(['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => {
-                  const info = DISC_STYLE_INFO[dim];
-                  const animal = ANIMAL_META[dim];
-                  const count = snapshot.discDistribution[dim];
-                  const pct = totalDisc > 0 ? Math.round((count / totalDisc) * 100) : 0;
-                  const isLeader = leadingDim === dim && count > 0;
-                  return (
-                    <div
-                      key={dim}
-                      className={`rounded-3xl border bg-[#121A2B] p-6 flex flex-col justify-between transition-all ${
-                        isLeader ? 'ring-2' : 'border-white/10'
-                      }`}
-                      style={
-                        isLeader
-                          ? { borderColor: animal.color, boxShadow: `0 0 28px ${animal.color}22` }
-                          : undefined
-                      }
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-3xl">{animal.emoji}</span>
-                          <span
-                            className="rounded-full px-2.5 py-0.5 text-xs font-bold"
-                            style={{
-                              backgroundColor: `${animal.color}22`,
-                              color: animal.color,
-                            }}
-                          >
-                            {animal.axis}
-                          </span>
-                        </div>
-                        <div
-                          className="mt-3 font-display text-2xl font-extrabold"
-                          style={{ color: animal.color }}
-                        >
-                          {animal.thai}
-                        </div>
-                        <div className="mt-1 text-base font-semibold text-white">
-                          {info.thaiTitle}
-                        </div>
-                        <div className="mt-1 text-xs text-slate-400">{animal.motto}</div>
-                      </div>
-
-                      <div className="mt-8">
-                        <div className="flex items-baseline justify-between">
-                          <span className="font-display text-5xl font-extrabold tabular-nums text-white">
-                            {pct}%
-                          </span>
-                          <span className="font-mono-num text-sm text-slate-400">{count} คน</span>
-                        </div>
-                        <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-white/10">
-                          <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${Math.max(4, pct)}%`, backgroundColor: animal.color }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Live Comparative Proportion Graph */}
-              <div className="rounded-3xl border border-white/10 bg-[#121A2B] p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
+              {/* 2-Column Layout: Left Radar Chart + Right 2x2 Direction Cards */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                {/* Left Column: Real-time Room Radar Chart */}
+                <div className="lg:col-span-5 rounded-3xl border border-white/10 bg-[#121A2B] p-6 flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
                     <h2 className="font-display text-xl lg:text-2xl font-extrabold text-white">
-                      กราฟแสดงสัดส่วนผลการทดสอบทั้งหมด
+                      กราฟเรดาร์สัดส่วนทั้งห้อง (Real-time)
                     </h2>
-                    <p className="text-xs text-slate-400">
-                      เปรียบเทียบสัดส่วน Playing Style ของผู้เข้าร่วมทั้งหมดแบบเรียลไทม์ ({totalDisc} คน)
-                    </p>
+                    {leadingDim ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold"
+                        style={{
+                          backgroundColor: `${ANIMAL_META[leadingDim].color}22`,
+                          color: ANIMAL_META[leadingDim].color,
+                          border: `1px solid ${ANIMAL_META[leadingDim].color}55`,
+                        }}
+                      >
+                        <Crown className="h-3.5 w-3.5" />
+                        นำโด่งในห้องตอนนี้: {ANIMAL_META[leadingDim].emoji} {ANIMAL_META[leadingDim].thai}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-400">
+                        รอผลแบบทดสอบจากมือถือผู้เล่น...
+                      </span>
+                    )}
                   </div>
-                  {leadingDim && (
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
-                      style={{
-                        backgroundColor: `${ANIMAL_META[leadingDim].color}22`,
-                        color: ANIMAL_META[leadingDim].color,
-                        border: `1px solid ${ANIMAL_META[leadingDim].color}55`,
-                      }}
-                    >
-                      <Crown className="h-3.5 w-3.5" />
-                      นำโด่งในห้องตอนนี้: {ANIMAL_META[leadingDim].emoji} {ANIMAL_META[leadingDim].thai}
-                    </span>
-                  )}
-                </div>
 
-                {/* Full-Width Stacked Proportion Bar */}
-                <div className="h-7 w-full overflow-hidden rounded-2xl bg-[#090D16] border border-white/10 flex">
-                  {totalDisc === 0 ? (
-                    <div className="w-full flex items-center justify-center text-xs text-slate-500">
-                      รอผลการทดสอบจากมือถือผู้เล่น...
-                    </div>
-                  ) : (
-                    (['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => {
-                      const count = snapshot.discDistribution[dim];
-                      const pct = Math.round((count / totalDisc) * 100);
-                      if (count === 0) return null;
-                      return (
-                        <div
-                          key={dim}
-                          className="h-full flex items-center justify-center text-xs font-extrabold text-[#090D16] transition-all duration-700 overflow-hidden whitespace-nowrap"
-                          style={{
-                            width: `${(count / totalDisc) * 100}%`,
-                            backgroundColor: ANIMAL_META[dim].color,
-                          }}
-                          title={`${ANIMAL_META[dim].thai}: ${count} คน (${pct}%)`}
-                        >
-                          {pct >= 10 ? `${dim} ${pct}%` : ''}
+                  <div className="flex-1 flex items-center justify-center py-2">
+                    <DiscRadarChart
+                      scores={roomDiscScores}
+                      primaryLabel={`สัดส่วนทั้งห้อง (${totalDisc} คน)`}
+                      accentColor={leadingDim ? ANIMAL_META[leadingDim].color : '#00E5FF'}
+                      size={320}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2 border-t border-white/10 pt-3 text-center">
+                    {(['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => (
+                      <div key={dim} className="rounded-xl bg-[#090D16] px-2 py-2">
+                        <div className="text-xs font-bold" style={{ color: ANIMAL_META[dim].color }}>
+                          {ANIMAL_META[dim].emoji} {dim}
                         </div>
-                      );
-                    })
-                  )}
+                        <div className="font-mono-num text-sm font-extrabold text-white">
+                          {totalDisc > 0 ? `${roomDiscScores[dim]}%` : '0%'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Sorted Horizontal Bar Ranking */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  {sortedDims.map((item, idx) => {
-                    const isTop = idx === 0 && item.count > 0;
+                {/* Right Column: 2x2 Grid of 4 Playing Styles */}
+                <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {(['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => {
+                    const info = DISC_STYLE_INFO[dim];
+                    const animal = ANIMAL_META[dim];
+                    const count = snapshot.discDistribution[dim];
+                    const pct = totalDisc > 0 ? Math.round((count / totalDisc) * 100) : 0;
+                    const isLeader = leadingDim === dim && count > 0;
                     return (
                       <div
-                        key={item.dim}
-                        className="rounded-2xl border border-white/10 bg-[#090D16] p-3.5 space-y-2"
+                        key={dim}
+                        className={`rounded-3xl border bg-[#121A2B] p-5 flex flex-col justify-between transition-all ${
+                          isLeader ? 'ring-2' : 'border-white/10'
+                        }`}
+                        style={
+                          isLeader
+                            ? { borderColor: animal.color, boxShadow: `0 0 28px ${animal.color}22` }
+                            : undefined
+                        }
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-mono-num text-xs font-bold text-slate-400">
-                              #{idx + 1}
-                            </span>
-                            <span className="text-lg">{item.animal.emoji}</span>
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-3xl">{animal.emoji}</span>
                             <span
-                              className="font-display text-sm font-bold truncate"
-                              style={{ color: item.animal.color }}
+                              className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                              style={{
+                                backgroundColor: `${animal.color}22`,
+                                color: animal.color,
+                              }}
                             >
-                              {item.animal.thai}
+                              {animal.axis}
                             </span>
-                            {isTop && (
-                              <span
-                                className="rounded-full px-2 py-0.5 text-[10px] font-extrabold shrink-0"
-                                style={{
-                                  backgroundColor: `${item.animal.color}25`,
-                                  color: item.animal.color,
-                                }}
-                              >
-                                นำโด่งในห้องตอนนี้
-                              </span>
-                            )}
                           </div>
-                          <span className="font-mono-num text-sm font-extrabold text-white shrink-0">
-                            {item.count} คน ({item.pct}%)
-                          </span>
-                        </div>
-                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
                           <div
-                            className="h-full rounded-full transition-all duration-700"
-                            style={{
-                              width: `${Math.max(item.count > 0 ? 6 : 0, item.pct)}%`,
-                              backgroundColor: item.animal.color,
-                            }}
-                          />
+                            className="mt-2.5 font-display text-xl font-extrabold"
+                            style={{ color: animal.color }}
+                          >
+                            {animal.thai}
+                          </div>
+                          <div className="mt-0.5 text-sm font-semibold text-white">
+                            {info.thaiTitle}
+                          </div>
+                          <div className="mt-1 text-xs text-slate-400">{animal.motto}</div>
+                        </div>
+
+                        <div className="mt-5">
+                          <div className="flex items-baseline justify-between">
+                            <span className="font-display text-4xl font-extrabold tabular-nums text-white">
+                              {pct}%
+                            </span>
+                            <span className="font-mono-num text-sm text-slate-400">{count} คน</span>
+                          </div>
+                          <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{ width: `${Math.max(4, pct)}%`, backgroundColor: animal.color }}
+                            />
+                          </div>
                         </div>
                       </div>
                     );
