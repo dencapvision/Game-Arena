@@ -265,6 +265,9 @@ export interface ArchetypeProfile {
   focusAxis: FocusAxis;
   limitations: string[];
   communicationGuide: string[];
+  coreValue?: string;
+  blindSpot?: string;
+  growthTip?: string;
   selfTestRadar: DiscScores;
   telemetryRadar: DiscScores;
   hybridDeltaSummary: string;

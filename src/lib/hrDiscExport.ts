@@ -20,10 +20,10 @@ function escapeHtml(value: string | number | undefined | null): string {
 }
 
 const DISC_STANDARD_LABELS: Record<string, string> = {
-  D: 'D — THE BOSS (นักบุกเบิก)',
-  I: 'I — THE SOCIAL STAR (นักสร้างแรงบันดาลใจ)',
-  S: 'S — THE TEAM PLAYER (นักประสานงาน)',
-  C: 'C — THE MASTER MIND (นักวิเคราะห์)',
+  D: '🐂 D — THE BOSS : กระทิง Dominance',
+  I: '🦅 I — THE SOCIAL STAR : อินทรีย์ Influence',
+  S: '🐭 S — THE TEAM PLAYER : หนู Steadiness',
+  C: '🐻 C — THE MASTER MIND : หมี Conscientiousness',
 };
 
 export function downloadHrDiscCsv(

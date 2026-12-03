@@ -52,10 +52,10 @@ const OPTION_KEYS = ['A', 'B', 'C', 'D'];
 const OPTION_ACCENTS = ['#FF4D6D', '#00E5FF', '#FFB703', '#06D6A0'];
 
 const DISC_STANDARD_LABEL: Record<'D' | 'I' | 'S' | 'C', string> = {
-  D: '🐂 D — THE BOSS · นักบุกเบิก',
-  I: '🦅 I — THE SOCIAL STAR · นักสร้างแรงบันดาลใจ',
-  S: '🐭 S — THE TEAM PLAYER · นักประสานงาน',
-  C: '🐻 C — THE MASTER MIND · นักวิเคราะห์',
+  D: '🐂 D — THE BOSS : กระทิง Dominance',
+  I: '🦅 I — THE SOCIAL STAR : อินทรีย์ Influence',
+  S: '🐭 S — THE TEAM PLAYER : หนู Steadiness',
+  C: '🐻 C — THE MASTER MIND : หมี Conscientiousness',
 };
 
 const PHASE_RULES_RECAP: Record<string, string[]> = {
@@ -955,45 +955,45 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
         {snapshot.phase === 'CELEBRATE_REVEAL' && (
           <div className="space-y-4 pb-6">
             <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 text-center">
-              <div className="flex items-center justify-center gap-2 text-xs font-semibold text-[#FFB703]">
-                <Trophy className="h-4 w-4" />
-                <span>จบการแข่งขัน · อันดับ #{playerState.rank} จาก {snapshot.playerCount} คน</span>
+              {/* 1-Card Individual Characteristics Summary ("การ์ดสรุปคุณลักษณะเฉพาะตัว") */}
+              <div className="mb-3 flex items-center justify-between gap-2 text-xs font-bold text-[#00E5FF]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4" />
+                  <span>การ์ดสรุปคุณลักษณะเฉพาะตัว</span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#FFB703]">
+                  <Trophy className="h-3.5 w-3.5" />
+                  อันดับ #{playerState.rank} / {snapshot.playerCount} · {playerState.score.toLocaleString()} pts
+                </span>
               </div>
 
-              {/* Standard DISC Pill */}
-              <div className="mt-3 flex justify-center">
+              {/* Identity + Exact Style Title */}
+              <div className="rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 border border-slate-200 dark:border-white/10">
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  {playerState.avatar}{' '}
+                  {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}
+                </div>
                 <div
-                  className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold"
+                  className="mt-2 inline-flex items-center rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-extrabold"
                   style={{
                     backgroundColor: `${playerState.profile.color}20`,
                     color: playerState.profile.color,
                     border: `1.5px solid ${playerState.profile.color}66`,
                   }}
                 >
-                  <span>
-                    {DISC_STANDARD_LABEL[playerState.profile.primaryStyle]} · รอง{' '}
-                    {playerState.profile.secondaryStyle}
-                  </span>
+                  {DISC_STANDARD_LABEL[playerState.profile.primaryStyle]}
                 </div>
+                <div className="mt-2 text-sm font-bold text-slate-800 dark:text-slate-100">
+                  {playerState.profile.discThaiTitle || playerState.profile.archetypeThai} · รอง{' '}
+                  {playerState.profile.secondaryStyle}
+                </div>
+                <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                  “{playerState.profile.tagline}”
+                </p>
               </div>
 
-              <h1
-                className="mt-2 font-display text-2xl font-extrabold"
-                style={{ color: playerState.profile.color }}
-              >
-                {playerState.profile.discTitle}
-              </h1>
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-0.5">
-                {playerState.avatar}{' '}
-                {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}
-              </div>
-              <div className="text-sm font-bold">
-                {playerState.profile.archetypeName} ({playerState.profile.archetypeThai}) · รอง{' '}
-                {playerState.profile.secondaryStyle}
-              </div>
-
-              {/* Dual-layer Radar: Self-Test vs In-Game Instinct */}
-              <div className="my-2">
+              {/* Dual-layer Radar + DISC % Breakdown */}
+              <div className="my-3">
                 <DiscRadarChart
                   scores={playerState.profile.selfTestRadar ?? playerState.profile.radar}
                   comparisonScores={
@@ -1003,27 +1003,82 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                   comparisonLabel="In-Game Instinct"
                   accentColor={playerState.profile.color}
                   comparisonColor="#00E5FF"
-                  size={235}
+                  size={225}
                   lightSurface={!isDark}
                 />
+                <div className="mt-2 grid grid-cols-4 gap-2 text-center">
+                  {(
+                    [
+                      { k: 'D', color: '#FF4D6D' },
+                      { k: 'I', color: '#FFB703' },
+                      { k: 'S', color: '#06D6A0' },
+                      { k: 'C', color: '#38BDF8' },
+                    ] as const
+                  ).map(({ k, color }) => {
+                    const pct = (playerState.profile.selfTestRadar ?? playerState.profile.radar)[k] ?? 25;
+                    return (
+                      <div
+                        key={k}
+                        className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0F172A] py-2 px-1"
+                      >
+                        <div className="text-[11px] font-extrabold" style={{ color }}>
+                          {k}
+                        </div>
+                        <div className="font-mono-num text-sm font-extrabold text-slate-900 dark:text-white">
+                          {pct}%
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                “{playerState.profile.tagline}”
-              </p>
-
-              {/* Self-Test vs In-Game Instinct Insight */}
-              {playerState.profile.hybridDeltaSummary && (
-                <div className="mt-4 rounded-xl border border-[#00E5FF]/30 bg-[#00E5FF]/10 p-3.5 text-left">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#00E5FF]">
-                    <Activity className="h-3.5 w-3.5" />
-                    <span>Self-Test vs In-Game Instinct</span>
+              {/* Strengths, Limitations & Core Focus inside the same 1 Card */}
+              <div className="mt-4 space-y-3 text-left">
+                <div className="rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 border border-[#06D6A0]/30">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#06D6A0]">
+                    <Shield className="h-4 w-4 shrink-0" />
+                    <span>จุดเด่น (Strengths)</span>
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 leading-relaxed">
-                    {playerState.profile.hybridDeltaSummary}
-                  </p>
+                  <ul className="mt-2 space-y-1.5 text-sm text-slate-700 dark:text-slate-200 list-disc list-inside">
+                    {playerState.profile.strengths.map((s, idx) => (
+                      <li key={idx}>{s}</li>
+                    ))}
+                  </ul>
                 </div>
-              )}
+
+                {playerState.profile.limitations?.length > 0 && (
+                  <div className="rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 border border-[#FFB703]/30">
+                    <div className="flex items-center gap-2 text-sm font-bold text-[#FFB703]">
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      <span>ข้อจำกัด / จุดควรระวัง</span>
+                    </div>
+                    <ul className="mt-2 space-y-1.5 text-sm text-slate-700 dark:text-slate-200 list-disc list-inside">
+                      {playerState.profile.limitations.map((lim, idx) => (
+                        <li key={idx}>{lim}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 border border-[#00E5FF]/30 space-y-2">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#00E5FF]">
+                    <MessageCircle className="h-4 w-4 shrink-0" />
+                    <span>สิ่งที่ให้ความสำคัญ &amp; แนวทางพัฒนา</span>
+                  </div>
+                  {playerState.profile.communicationGuide?.length > 0 && (
+                    <ul className="space-y-1 text-sm text-slate-700 dark:text-slate-200 list-disc list-inside">
+                      {playerState.profile.communicationGuide.map((tip, idx) => (
+                        <li key={idx}>{tip}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="pt-1.5 border-t border-slate-200 dark:border-white/10 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                    <strong className="text-slate-900 dark:text-white">แนวทางพัฒนา &amp; ทำงานร่วมกับทีม: </strong>
+                    {playerState.profile.teamTip}
+                  </div>
+                </div>
+              </div>
 
               {/* Behavioral Telemetry Breakdown */}
               <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-200 dark:border-white/10 pt-4 text-left">
@@ -1079,7 +1134,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     className="min-h-[48px] w-full rounded-xl bg-[#00E5FF] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer"
                   >
                     <Download className="h-4 w-4 shrink-0" />
-                    <span>ดาวน์โหลดการ์ด (PNG)</span>
+                    <span>บันทึกรูปการ์ดสรุปตัวตน (PNG)</span>
                   </button>
 
                   <button
@@ -1137,54 +1192,6 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               {aiError && (
                 <p className="mt-3 text-xs text-[#FF4D6D]">{aiError}</p>
               )}
-            </div>
-
-            {/* Strengths & Limitations */}
-            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 space-y-4">
-              <div>
-                <div className="flex items-center gap-2 text-sm font-bold">
-                  <Shield className="h-4 w-4 text-[#06D6A0]" />
-                  <span>จุดแข็งของสไตล์ {DISC_STANDARD_LABEL[playerState.profile.primaryStyle]}</span>
-                </div>
-                <ul className="mt-2 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
-                  {playerState.profile.strengths.map((s, idx) => (
-                    <li key={idx}>{s}</li>
-                  ))}
-                </ul>
-              </div>
-
-              {playerState.profile.limitations?.length > 0 && (
-                <div className="border-t border-slate-200 dark:border-white/10 pt-3">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#FFB703]">
-                    <AlertTriangle className="h-4 w-4" />
-                    <span>จุดที่ต้องระวัง</span>
-                  </div>
-                  <ul className="mt-2 space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
-                    {playerState.profile.limitations.map((lim, idx) => (
-                      <li key={idx}>{lim}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            {/* Communication Guide ("วิธีสื่อสารกับฉัน") */}
-            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-bold">
-                <MessageCircle className="h-4 w-4 text-[#00E5FF]" />
-                <span>วิธีสื่อสารกับฉัน ({playerState.profile.focusAxis})</span>
-              </div>
-              {playerState.profile.communicationGuide?.length > 0 && (
-                <ul className="space-y-1.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside">
-                  {playerState.profile.communicationGuide.map((tip, idx) => (
-                    <li key={idx}>{tip}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="border-t border-slate-200 dark:border-white/10 pt-3 text-xs text-slate-600 dark:text-slate-300">
-                <strong className="text-slate-900 dark:text-white">เคล็ดลับทำงานกับทีม: </strong>
-                {playerState.profile.teamTip}
-              </div>
             </div>
 
             {/* Personalized AI Insight Card */}

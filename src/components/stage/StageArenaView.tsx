@@ -55,10 +55,10 @@ const ANIMAL_META: Record<
   DiscDimension,
   { emoji: string; thai: string; axis: string; color: string; motto: string }
 > = {
-  D: { emoji: '🐂', thai: 'D — THE BOSS', axis: 'นักบุกเบิก', color: '#FF4D6D', motto: 'เด็ดขาด · แข่งขันสูง · มุ่งเน้นการลงมือทำ' },
-  I: { emoji: '🦅', thai: 'I — THE SOCIAL STAR', axis: 'นักสร้างแรงบันดาลใจ', color: '#FFB703', motto: 'กระฉับกระเฉง · เข้าสังคมเก่ง · ช่างแสดงออก' },
-  S: { emoji: '🐭', thai: 'S — THE TEAM PLAYER', axis: 'นักประสานงาน', color: '#06D6A0', motto: 'สนับสนุน · อดทน · ทำงานร่วมกับผู้อื่น' },
-  C: { emoji: '🐻', thai: 'C — THE MASTER MIND', axis: 'นักวิเคราะห์', color: '#38BDF8', motto: 'วิเคราะห์เก่ง · แม่นยำ · ใส่ใจรายละเอียด' },
+  D: { emoji: '🐂', thai: 'D — THE BOSS : กระทิง Dominance', axis: 'นักบุกเบิก · บ้าพลัง ดุดัน', color: '#FF4D6D', motto: 'มุ่งมั่น เป้าหมายชัดเจน · ตัดสินใจเร็ว' },
+  I: { emoji: '🦅', thai: 'I — THE SOCIAL STAR : อินทรีย์ Influence', axis: 'นักสร้างแรงบันดาลใจ · ความสนุก อิสระ', color: '#FFB703', motto: 'โดดเด่น กล้าแสดงออก · ความคิดสร้างสรรค์' },
+  S: { emoji: '🐭', thai: 'S — THE TEAM PLAYER : หนู Steadiness', axis: 'นักประสานงาน · น่ารัก ใจดี อ่อนโยน', color: '#06D6A0', motto: 'รักสงบ สุภาพ อ่อนโยน · รับฟังที่ดี' },
+  C: { emoji: '🐻', thai: 'C — THE MASTER MIND : หมี Conscientiousness', axis: 'นักวิเคราะห์ · นักวางแผน', color: '#38BDF8', motto: 'นิ่ง รอบคอบ · วิเคราะห์ข้อมูลแม่นยำ' },
 };
 
 export const StageArenaView: React.FC<StageArenaViewProps> = ({

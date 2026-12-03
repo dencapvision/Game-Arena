@@ -1,272 +1,194 @@
-import { TEAMS, type PlayerPrivateState } from '../shared/types';
+import { TEAMS, type DiscDimension, type PlayerPrivateState } from '../shared/types';
+
+const DISC_STANDARD_LABEL: Record<DiscDimension, string> = {
+  D: '🐂 D — THE BOSS : กระทิง Dominance',
+  I: '🦅 I — THE SOCIAL STAR : อินทรีย์ Influence',
+  S: '🐭 S — THE TEAM PLAYER : หนู Steadiness',
+  C: '🐻 C — THE MASTER MIND : หมี Conscientiousness',
+};
+
+const DISC_COLORS: Record<DiscDimension, string> = {
+  D: '#FF4D6D',
+  I: '#FFB703',
+  S: '#06D6A0',
+  C: '#38BDF8',
+};
 
 export function exportDiscCardDataUrl(
   player: PlayerPrivateState,
-  roomName = 'Game Arena'
+  roomName: string
 ): string | null {
   const width = 1080;
-  const height = 1350;
+  const height = 1520;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  const team = TEAMS.find((t) => t.id === player.teamId) ?? TEAMS[0];
-  const accent = player.profile.color;
-  const selfScores = player.profile.selfTestRadar ?? player.profile.radar;
-  const instinctScores = player.profile.telemetryRadar ?? player.telemetry.telemetryDisc;
+  const team = TEAMS.find((t) => t.id === player.teamId) ?? TEAMS[1];
+  const accent = player.profile.color || team.color;
 
-  // Deep Midnight Navy backdrop
-  ctx.fillStyle = '#090D16';
+  // Deep Dark Background
+  const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+  bgGrad.addColorStop(0, '#090D16');
+  bgGrad.addColorStop(0.55, '#121A2B');
+  bgGrad.addColorStop(1, '#090D16');
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle geometric arena grid lines
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= width; x += 90) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
-    ctx.stroke();
-  }
-  for (let y = 0; y <= height; y += 90) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-    ctx.stroke();
-  }
-
-  // Soft radial spotlight behind radar
-  const radGrad = ctx.createRadialGradient(540, 620, 40, 540, 620, 460);
-  radGrad.addColorStop(0, `${accent}33`);
-  radGrad.addColorStop(1, 'rgba(9, 13, 22, 0)');
-  ctx.fillStyle = radGrad;
+  // Subtle ambient glow
+  const glow = ctx.createRadialGradient(540, 260, 40, 540, 260, 520);
+  glow.addColorStop(0, `${accent}30`);
+  glow.addColorStop(1, 'rgba(9, 13, 22, 0)');
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
-  // Outer card frame
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  // Outer 1-Card Frame
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
   ctx.lineWidth = 3;
-  roundRect(ctx, 48, 48, width - 96, height - 96, 36);
+  roundRect(ctx, 44, 44, width - 88, height - 88, 36);
   ctx.stroke();
 
-  // Top team color accent strip
-  ctx.fillStyle = team.color;
-  roundRect(ctx, 88, 84, 180, 10, 5);
-  ctx.fill();
+  // Header Brand & Card Title
+  ctx.fillStyle = '#00E5FF';
+  ctx.font = '700 24px "Kanit", sans-serif';
+  ctx.fillText('การ์ดสรุปคุณลักษณะเฉพาะตัว · GAME ARENA', 88, 108);
 
-  // Brand header
   ctx.fillStyle = '#94A3B8';
-  ctx.font = '600 24px "IBM Plex Sans Thai", sans-serif';
-  ctx.fillText('GAME ARENA · CAP VISION 4-DIRECTION DISC', 88, 138);
-
-  ctx.fillStyle = '#64748B';
-  ctx.font = '500 24px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '500 22px "IBM Plex Sans Thai", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(roomName, width - 88, 138);
+  ctx.fillText(roomName, width - 88, 108);
   ctx.textAlign = 'left';
 
-  // Player identity
-  ctx.fillStyle = '#F8FAFC';
-  ctx.font = '800 60px "Kanit", sans-serif';
-  ctx.fillText(`${player.avatar} ${player.nickname}`, 88, 224);
+  // Player Identity Row: Avatar + Nickname + FullName + Rank & Score
+  const displayName = [player.nickname, player.fullName].filter(Boolean).join(' ');
+  ctx.font = '72px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  ctx.fillText(player.avatar, 88, 206);
 
-  ctx.fillStyle = team.color;
-  ctx.font = '600 28px "IBM Plex Sans Thai", sans-serif';
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = '800 48px "Kanit", sans-serif';
+  ctx.fillText(displayName, 184, 186);
+
+  ctx.fillStyle = '#CBD5E1';
+  ctx.font = '600 26px "IBM Plex Sans Thai", sans-serif';
   ctx.fillText(
     `Solo Rank #${player.rank} · ${player.score.toLocaleString()} คะแนน`,
-    88,
-    272
+    184,
+    228
   );
 
-  const DISC_STANDARD_LABEL: Record<'D' | 'I' | 'S' | 'C', string> = {
-    D: '🐂 D — THE BOSS · นักบุกเบิก',
-    I: '🦅 I — THE SOCIAL STAR · นักสร้างแรงบันดาลใจ',
-    S: '🐭 S — THE TEAM PLAYER · นักประสานงาน',
-    C: '🐻 C — THE MASTER MIND · นักวิเคราะห์',
-  };
-
-  // Playing Style Pill
-  const discPillLabel = `${DISC_STANDARD_LABEL[player.profile.primaryStyle]} · รอง ${player.profile.secondaryStyle}`;
+  // Style Title Pill
+  const styleTitle = DISC_STANDARD_LABEL[player.profile.primaryStyle];
   ctx.fillStyle = `${accent}24`;
-  roundRect(ctx, 88, 302, 640, 50, 25);
+  roundRect(ctx, 88, 264, width - 176, 62, 20);
   ctx.fill();
   ctx.strokeStyle = `${accent}88`;
   ctx.lineWidth = 2;
   ctx.stroke();
+
   ctx.fillStyle = accent;
-  ctx.font = '700 26px "Kanit", sans-serif';
-  ctx.fillText(discPillLabel, 114, 336);
+  ctx.font = '800 28px "Kanit", sans-serif';
+  ctx.fillText(styleTitle, 114, 305);
 
-  // Playing Style headline
+  // Thai Role & Tagline
   ctx.fillStyle = '#F8FAFC';
-  ctx.font = '800 46px "Kanit", sans-serif';
-  ctx.fillText(player.profile.discTitle, 88, 404);
-
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = '600 30px "IBM Plex Sans Thai", sans-serif';
+  ctx.font = '700 28px "IBM Plex Sans Thai", sans-serif';
   ctx.fillText(
-    `${player.profile.archetypeName} (${player.profile.archetypeThai}) · รอง: ${player.profile.secondaryStyle}`,
+    `${player.profile.discThaiTitle || player.profile.archetypeThai} · รอง ${player.profile.secondaryStyle}`,
     88,
-    448
+    370
   );
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = '500 23px "IBM Plex Sans Thai", sans-serif';
+  ctx.fillText(`“${player.profile.tagline}”`, 88, 408);
 
-  // Draw Dual-Layer DISC Radar Chart centered at (540, 650)
-  const cx = 540;
-  const cy = 650;
-  const radius = 148;
-  const axes: Array<{ key: 'D' | 'I' | 'S' | 'C'; angle: number; label: string; color: string }> = [
-    { key: 'D', angle: -Math.PI / 2, label: '🐂 D — THE BOSS', color: '#FF4D6D' },
-    { key: 'I', angle: 0, label: '🦅 I — THE SOCIAL STAR', color: '#FFB703' },
-    { key: 'S', angle: Math.PI / 2, label: '🐭 S — THE TEAM PLAYER', color: '#06D6A0' },
-    { key: 'C', angle: Math.PI, label: '🐻 C — THE MASTER MIND', color: '#38BDF8' },
-  ];
-
-  // Radar rings
-  [0.33, 0.66, 1].forEach((ratio) => {
-    ctx.beginPath();
-    axes.forEach((a, idx) => {
-      const px = cx + Math.cos(a.angle) * radius * ratio;
-      const py = cy + Math.sin(a.angle) * radius * ratio;
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.closePath();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  // DISC % Breakdown (4 pills)
+  const radar = player.profile.selfTestRadar ?? player.profile.radar;
+  const dims: DiscDimension[] = ['D', 'I', 'S', 'C'];
+  const pillW = (width - 176 - 36) / 4;
+  dims.forEach((d, idx) => {
+    const px = 88 + idx * (pillW + 12);
+    const py = 436;
+    ctx.fillStyle = '#121A2B';
+    roundRect(ctx, px, py, pillW, 92, 18);
+    ctx.fill();
+    ctx.strokeStyle = `${DISC_COLORS[d]}66`;
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    ctx.fillStyle = DISC_COLORS[d];
+    ctx.font = '800 22px "Kanit", sans-serif';
+    ctx.fillText(`สไตล์ ${d}`, px + 18, py + 34);
+
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = '800 32px "JetBrains Mono", monospace';
+    ctx.fillText(`${radar[d] ?? 25}%`, px + 18, py + 74);
   });
 
-  // Self-Test / Primary polygon
-  ctx.beginPath();
-  axes.forEach((a, idx) => {
-    const val = Math.max(0.15, (selfScores[a.key] || 25) / 100);
-    const px = cx + Math.cos(a.angle) * radius * val;
-    const py = cy + Math.sin(a.angle) * radius * val;
-    if (idx === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  });
-  ctx.closePath();
-  ctx.fillStyle = `${accent}38`;
+  // Section 1: จุดเด่น (Strengths)
+  let currY = 564;
+  ctx.fillStyle = '#121A2B';
+  roundRect(ctx, 88, currY, width - 176, 270, 24);
   ctx.fill();
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = 'rgba(6, 214, 160, 0.35)';
+  ctx.lineWidth = 2;
   ctx.stroke();
 
-  // In-Game Instinct (Telemetry) dashed overlay
-  if (instinctScores) {
-    ctx.save();
-    ctx.setLineDash([10, 7]);
-    ctx.beginPath();
-    axes.forEach((a, idx) => {
-      const val = Math.max(0.15, (instinctScores[a.key] || 25) / 100);
-      const px = cx + Math.cos(a.angle) * radius * val;
-      const py = cy + Math.sin(a.angle) * radius * val;
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(0, 229, 255, 0.12)';
-    ctx.fill();
-    ctx.strokeStyle = '#00E5FF';
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
-    ctx.restore();
-  }
+  ctx.fillStyle = '#06D6A0';
+  ctx.font = '800 26px "IBM Plex Sans Thai", sans-serif';
+  ctx.fillText('✨ จุดเด่น (Strengths)', 118, currY + 46);
 
-  // Axis labels + numeric values
-  ctx.textAlign = 'center';
-  axes.forEach((a) => {
-    const lx = cx + Math.cos(a.angle) * (radius + 68);
-    const ly = cy + Math.sin(a.angle) * (radius + 42);
-    ctx.fillStyle = a.color;
-    ctx.font = '700 25px "Kanit", sans-serif';
-    ctx.fillText(a.label, lx, ly);
-    ctx.fillStyle = '#CBD5E1';
-    ctx.font = '600 22px "JetBrains Mono", monospace';
-    ctx.fillText(
-      `${selfScores[a.key]} / ${instinctScores ? instinctScores[a.key] : selfScores[a.key]}`,
-      lx,
-      ly + 28
-    );
+  ctx.fillStyle = '#E2E8F0';
+  ctx.font = '500 23px "IBM Plex Sans Thai", sans-serif';
+  let lineY = currY + 88;
+  player.profile.strengths.slice(0, 4).forEach((s) => {
+    lineY = wrapText(ctx, `• ${s}`, 118, lineY, width - 236, 32) + 8;
   });
-  ctx.textAlign = 'left';
 
-  // Radar legend
-  ctx.fillStyle = '#94A3B8';
-  ctx.font = '500 21px "IBM Plex Sans Thai", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('● เส้นทึบ: ตัวตนที่รู้จัก (Self-Test)   --- เส้นประฟ้า: สัญชาตญาณในเกม (Instinct)', cx, 868);
-  ctx.textAlign = 'left';
-
-  // Hybrid Delta Insight box
+  // Section 2: ข้อจำกัด / จุดควรระวัง (Limitations)
+  currY = 858;
   ctx.fillStyle = '#121A2B';
-  roundRect(ctx, 88, 895, width - 176, 138, 22);
+  roundRect(ctx, 88, currY, width - 176, 240, 24);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+  ctx.strokeStyle = 'rgba(255, 183, 3, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFB703';
+  ctx.font = '800 26px "IBM Plex Sans Thai", sans-serif';
+  ctx.fillText('⚠️ ข้อจำกัด / จุดควรระวัง', 118, currY + 46);
+
+  ctx.fillStyle = '#E2E8F0';
+  ctx.font = '500 23px "IBM Plex Sans Thai", sans-serif';
+  lineY = currY + 88;
+  (player.profile.limitations ?? []).slice(0, 3).forEach((lim) => {
+    lineY = wrapText(ctx, `• ${lim}`, 118, lineY, width - 236, 32) + 8;
+  });
+
+  // Section 3: สิ่งที่ให้ความสำคัญ & แนวทางพัฒนา
+  currY = 1122;
+  ctx.fillStyle = '#121A2B';
+  roundRect(ctx, 88, currY, width - 176, 300, 24);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
   ctx.lineWidth = 2;
   ctx.stroke();
 
   ctx.fillStyle = '#00E5FF';
-  ctx.font = '700 21px "Kanit", sans-serif';
-  ctx.fillText('SELF-TEST VS IN-GAME INSTINCT', 118, 932);
+  ctx.font = '800 26px "IBM Plex Sans Thai", sans-serif';
+  ctx.fillText('💡 สิ่งที่ให้ความสำคัญ & แนวทางพัฒนา', 118, currY + 46);
 
-  ctx.fillStyle = '#F8FAFC';
-  ctx.font = '500 25px "IBM Plex Sans Thai", sans-serif';
-  wrapText(
-    ctx,
-    player.profile.hybridDeltaSummary || `"${player.profile.tagline}"`,
-    118,
-    972,
-    width - 236,
-    34
-  );
-
-  // Behavioral Telemetry 4-stat cards
-  const speedSec =
-    player.telemetry.avgReactionMs > 0
-      ? `${(player.telemetry.avgReactionMs / 1000).toFixed(2)}s`
-      : '—';
-  const accPct = `${Math.round(player.telemetry.accuracyRate * 100)}%`;
-  const riskPct = `${Math.round(player.telemetry.riskAppetite ?? 0)}%`;
-  const styleChoices = `${player.telemetry.independentChoices} อิสระ / ${player.telemetry.majorityMatches} ตามทีม`;
-
-  const stats = [
-    { label: 'ความเร็วเฉลี่ย', value: speedSec, color: '#00E5FF' },
-    { label: 'ความแม่นยำ', value: accPct, color: '#06D6A0' },
-    { label: 'ความกล้าเสี่ยง', value: riskPct, color: '#FF4D6D' },
-    { label: 'การตัดสินใจ', value: styleChoices, color: '#FFB703' },
-  ];
-
-  const cardW = (width - 176 - 48) / 4;
-  stats.forEach((st, i) => {
-    const bx = 88 + i * (cardW + 16);
-    const by = 1054;
-    ctx.fillStyle = '#121A2B';
-    roundRect(ctx, bx, by, cardW, 108, 18);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '500 20px "IBM Plex Sans Thai", sans-serif';
-    ctx.fillText(st.label, bx + 18, by + 38);
-
-    ctx.fillStyle = st.color;
-    ctx.font = i === 3 ? '700 20px "Kanit", sans-serif' : '800 32px "Kanit", sans-serif';
-    ctx.fillText(st.value, bx + 18, by + 82);
-  });
-
-  // Communication Guide footer
-  const guideText =
-    player.profile.communicationGuide?.[0] ?? player.profile.teamTip;
-  ctx.fillStyle = '#94A3B8';
-  ctx.font = '700 22px "IBM Plex Sans Thai", sans-serif';
-  ctx.fillText('วิธีสื่อสารกับฉัน:', 88, 1212);
   ctx.fillStyle = '#E2E8F0';
   ctx.font = '500 23px "IBM Plex Sans Thai", sans-serif';
-  wrapText(ctx, guideText, 272, 1212, width - 360, 32);
+  lineY = currY + 90;
+  const guideItems = [
+    ...(player.profile.communicationGuide ?? []).slice(0, 2),
+    `การทำงานร่วมกับผู้อื่น: ${player.profile.teamTip}`,
+  ];
+  guideItems.forEach((tip) => {
+    lineY = wrapText(ctx, `• ${tip}`, 118, lineY, width - 236, 32) + 10;
+  });
 
   return canvas.toDataURL('image/png');
 }
@@ -307,7 +229,7 @@ function wrapText(
   y: number,
   maxWidth: number,
   lineHeight: number
-) {
+): number {
   const chars = Array.from(text);
   let line = '';
   let currY = y;
@@ -321,5 +243,9 @@ function wrapText(
       line = test;
     }
   }
-  if (line) ctx.fillText(line, x, currY);
+  if (line) {
+    ctx.fillText(line, x, currY);
+    currY += lineHeight;
+  }
+  return currY;
 }
