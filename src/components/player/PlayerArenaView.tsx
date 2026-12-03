@@ -52,10 +52,10 @@ const OPTION_KEYS = ['A', 'B', 'C', 'D'];
 const OPTION_ACCENTS = ['#FF4D6D', '#00E5FF', '#FFB703', '#06D6A0'];
 
 const DISC_STANDARD_LABEL: Record<'D' | 'I' | 'S' | 'C', string> = {
-  D: '🔴 D — THE BOSS · นักบุกเบิก',
-  I: '🟡 I — THE SOCIAL STAR · นักสร้างแรงบันดาลใจ',
-  S: '🟢 S — THE TEAM PLAYER · นักประสานงาน',
-  C: '🔵 C — THE MASTER MIND · นักวิเคราะห์',
+  D: '🐂 D — THE BOSS · นักบุกเบิก',
+  I: '🦅 I — THE SOCIAL STAR · นักสร้างแรงบันดาลใจ',
+  S: '🐭 S — THE TEAM PLAYER · นักประสานงาน',
+  C: '🐻 C — THE MASTER MIND · นักวิเคราะห์',
 };
 
 const PHASE_RULES_RECAP: Record<string, string[]> = {

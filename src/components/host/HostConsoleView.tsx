@@ -83,7 +83,7 @@ const ANIMAL_DIRECTIONS: Array<{
   {
     dim: 'D',
     animal: 'D — THE BOSS',
-    emoji: '🔴',
+    emoji: '🐂',
     focus: 'นักบุกเบิก',
     color: '#FF4D6D',
     trait: 'เด็ดขาด · แข่งขันสูง · มุ่งเน้นการลงมือทำ',
@@ -92,7 +92,7 @@ const ANIMAL_DIRECTIONS: Array<{
   {
     dim: 'I',
     animal: 'I — THE SOCIAL STAR',
-    emoji: '🟡',
+    emoji: '🦅',
     focus: 'นักสร้างแรงบันดาลใจ',
     color: '#FFB703',
     trait: 'กระฉับกระเฉง · เข้าสังคมเก่ง · ช่างแสดงออก',
@@ -101,7 +101,7 @@ const ANIMAL_DIRECTIONS: Array<{
   {
     dim: 'S',
     animal: 'S — THE TEAM PLAYER',
-    emoji: '🟢',
+    emoji: '🐭',
     focus: 'นักประสานงาน',
     color: '#06D6A0',
     trait: 'สนับสนุน · อดทน · ทำงานร่วมกับผู้อื่น',
@@ -110,7 +110,7 @@ const ANIMAL_DIRECTIONS: Array<{
   {
     dim: 'C',
     animal: 'C — THE MASTER MIND',
-    emoji: '🔵',
+    emoji: '🐻',
     focus: 'นักวิเคราะห์',
     color: '#38BDF8',
     trait: 'วิเคราะห์เก่ง · แม่นยำ · ใส่ใจรายละเอียด',

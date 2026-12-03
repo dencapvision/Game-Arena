@@ -55,10 +55,10 @@ const ANIMAL_META: Record<
   DiscDimension,
   { emoji: string; thai: string; axis: string; color: string; motto: string }
 > = {
-  D: { emoji: '🔴', thai: 'D — THE BOSS', axis: 'นักบุกเบิก', color: '#FF4D6D', motto: 'เด็ดขาด · แข่งขันสูง · มุ่งเน้นการลงมือทำ' },
-  I: { emoji: '🟡', thai: 'I — THE SOCIAL STAR', axis: 'นักสร้างแรงบันดาลใจ', color: '#FFB703', motto: 'กระฉับกระเฉง · เข้าสังคมเก่ง · ช่างแสดงออก' },
-  S: { emoji: '🟢', thai: 'S — THE TEAM PLAYER', axis: 'นักประสานงาน', color: '#06D6A0', motto: 'สนับสนุน · อดทน · ทำงานร่วมกับผู้อื่น' },
-  C: { emoji: '🔵', thai: 'C — THE MASTER MIND', axis: 'นักวิเคราะห์', color: '#38BDF8', motto: 'วิเคราะห์เก่ง · แม่นยำ · ใส่ใจรายละเอียด' },
+  D: { emoji: '🐂', thai: 'D — THE BOSS', axis: 'นักบุกเบิก', color: '#FF4D6D', motto: 'เด็ดขาด · แข่งขันสูง · มุ่งเน้นการลงมือทำ' },
+  I: { emoji: '🦅', thai: 'I — THE SOCIAL STAR', axis: 'นักสร้างแรงบันดาลใจ', color: '#FFB703', motto: 'กระฉับกระเฉง · เข้าสังคมเก่ง · ช่างแสดงออก' },
+  S: { emoji: '🐭', thai: 'S — THE TEAM PLAYER', axis: 'นักประสานงาน', color: '#06D6A0', motto: 'สนับสนุน · อดทน · ทำงานร่วมกับผู้อื่น' },
+  C: { emoji: '🐻', thai: 'C — THE MASTER MIND', axis: 'นักวิเคราะห์', color: '#38BDF8', motto: 'วิเคราะห์เก่ง · แม่นยำ · ใส่ใจรายละเอียด' },
 };
 
 export const StageArenaView: React.FC<StageArenaViewProps> = ({
@@ -463,7 +463,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         className="mt-3 font-display text-2xl font-extrabold"
                         style={{ color: animal.color }}
                       >
-                        ทิศ{animal.thai} · {info.title}
+                        {animal.thai}
                       </div>
                       <div className="mt-1 text-base font-semibold text-white">
                         {info.thaiTitle}
@@ -1123,7 +1123,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         className="mt-2 font-display text-lg font-bold"
                         style={{ color: animal.color }}
                       >
-                        ทิศ{animal.thai} · {info.thaiTitle}
+                        {animal.thai}
                       </div>
                       <div className="text-xs text-slate-400">{animal.motto}</div>
                       <div className="mt-3 flex items-baseline justify-between">

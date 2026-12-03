@@ -80,10 +80,10 @@ export function exportDiscCardDataUrl(
   );
 
   const DISC_STANDARD_LABEL: Record<'D' | 'I' | 'S' | 'C', string> = {
-    D: '🔴 D — THE BOSS · นักบุกเบิก',
-    I: '🟡 I — THE SOCIAL STAR · นักสร้างแรงบันดาลใจ',
-    S: '🟢 S — THE TEAM PLAYER · นักประสานงาน',
-    C: '🔵 C — THE MASTER MIND · นักวิเคราะห์',
+    D: '🐂 D — THE BOSS · นักบุกเบิก',
+    I: '🦅 I — THE SOCIAL STAR · นักสร้างแรงบันดาลใจ',
+    S: '🐭 S — THE TEAM PLAYER · นักประสานงาน',
+    C: '🐻 C — THE MASTER MIND · นักวิเคราะห์',
   };
 
   // Playing Style Pill
@@ -116,10 +116,10 @@ export function exportDiscCardDataUrl(
   const cy = 650;
   const radius = 148;
   const axes: Array<{ key: 'D' | 'I' | 'S' | 'C'; angle: number; label: string; color: string }> = [
-    { key: 'D', angle: -Math.PI / 2, label: '🔴 D — THE BOSS', color: '#FF4D6D' },
-    { key: 'I', angle: 0, label: '🟡 I — THE SOCIAL STAR', color: '#FFB703' },
-    { key: 'S', angle: Math.PI / 2, label: '🟢 S — THE TEAM PLAYER', color: '#06D6A0' },
-    { key: 'C', angle: Math.PI, label: '🔵 C — THE MASTER MIND', color: '#38BDF8' },
+    { key: 'D', angle: -Math.PI / 2, label: '🐂 D — THE BOSS', color: '#FF4D6D' },
+    { key: 'I', angle: 0, label: '🦅 I — THE SOCIAL STAR', color: '#FFB703' },
+    { key: 'S', angle: Math.PI / 2, label: '🐭 S — THE TEAM PLAYER', color: '#06D6A0' },
+    { key: 'C', angle: Math.PI, label: '🐻 C — THE MASTER MIND', color: '#38BDF8' },
   ];
 
   // Radar rings

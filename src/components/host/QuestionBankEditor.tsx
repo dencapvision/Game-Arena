@@ -30,10 +30,10 @@ const DISC_WEIGHT_META: Record<
   DiscDimension,
   { label: string; color: string }
 > = {
-  D: { label: '🔴 D — THE BOSS (นักบุกเบิก)', color: '#FF4D6D' },
-  I: { label: '🟡 I — THE SOCIAL STAR (นักสร้างแรงบันดาลใจ)', color: '#FFB703' },
-  S: { label: '🟢 S — THE TEAM PLAYER (นักประสานงาน)', color: '#06D6A0' },
-  C: { label: '🔵 C — THE MASTER MIND (นักวิเคราะห์)', color: '#38BDF8' },
+  D: { label: '🐂 D — THE BOSS (นักบุกเบิก)', color: '#FF4D6D' },
+  I: { label: '🦅 I — THE SOCIAL STAR (นักสร้างแรงบันดาลใจ)', color: '#FFB703' },
+  S: { label: '🐭 S — THE TEAM PLAYER (นักประสานงาน)', color: '#06D6A0' },
+  C: { label: '🐻 C — THE MASTER MIND (นักวิเคราะห์)', color: '#38BDF8' },
 };
 
 const PHASE_TABS: Array<{ id: EditablePhase; label: string }> = [
