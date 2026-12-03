@@ -79,6 +79,47 @@ export type FocusAxis = 'D-What' | 'I-Who' | 'S-How' | 'C-Why';
 
 export type PowerUpType = 'double' | 'steal' | 'shield' | 'risk';
 
+export type StageCutoff = 'ALL' | 'TOP_20' | 'TOP_10' | 'TOP_5';
+
+export interface AudienceCheerEvent {
+  id: string;
+  senderName: string;
+  targetPlayerId?: string;
+  targetPlayerName?: string;
+  emoji: string;
+  timestamp: number;
+}
+
+export interface AudienceVotePoll {
+  id: string;
+  kind: 'SAVE_WILDCARD' | 'CHALLENGE_SABOTAGE';
+  title: string;
+  options: Array<{ id: string; label: string; subLabel?: string; count: number }>;
+  active: boolean;
+  closedAt?: number;
+  winnerOptionId?: string;
+}
+
+export interface StageContenderSummary {
+  id: string;
+  nickname: string;
+  avatar: string;
+  score: number;
+  rank: number;
+  cheerCount: number;
+  supporterCount: number;
+  shieldActive: boolean;
+  savedByAudience?: boolean;
+}
+
+export interface SupporterSummary {
+  id: string;
+  nickname: string;
+  avatar: string;
+  backedPlayerName: string;
+  supporterScore: number;
+}
+
 export type ChallengeKind = 'memory' | 'audio' | 'whats_wrong' | 'visual_logic';
 
 export interface QuestionOption {
@@ -308,6 +349,13 @@ export interface RoomPublicSnapshot {
   moments: LeaderboardMoments;
   phaseCounts: Record<Exclude<ArenaPhase, 'LOBBY' | 'CELEBRATE_REVEAL'>, number>;
   tickMs: number;
+  soloMode: boolean;
+  stageCutoff: StageCutoff;
+  stageContenderIds: string[];
+  stageContenders: StageContenderSummary[];
+  audienceCheers: AudienceCheerEvent[];
+  audienceVote: AudienceVotePoll | null;
+  topSupporters: SupporterSummary[];
 }
 
 export interface PlayerPrivateState {
@@ -331,6 +379,12 @@ export interface PlayerPrivateState {
   discTotalQuestions: number;
   profile: ArchetypeProfile;
   telemetry: BehavioralTelemetry;
+  isOnStage: boolean;
+  backedPlayerId: string | null;
+  supporterScore: number;
+  cheersSent: number;
+  votedPollId: string | null;
+  votedOptionId: string | null;
 }
 
 export interface TeamDynamicsReport {

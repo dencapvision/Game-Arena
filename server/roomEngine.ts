@@ -11,6 +11,8 @@ import {
   TEAMS,
   type ArenaPhase,
   type ArenaQuestion,
+  type AudienceCheerEvent,
+  type AudienceVotePoll,
   type DiscDimension,
   type LeaderboardMoments,
   type LivePowerUpEvent,
@@ -19,6 +21,9 @@ import {
   type PowerUpType,
   type QuestionSubState,
   type RoomPublicSnapshot,
+  type StageContenderSummary,
+  type StageCutoff,
+  type SupporterSummary,
   type TeamId,
   type TeamStanding,
 } from '../src/shared/types.ts';
@@ -68,6 +73,19 @@ interface ActiveRoom {
   teamShields: Record<TeamId, boolean>;
   teamBonusScore: Record<TeamId, number>;
   recentPowerUps: LivePowerUpEvent[];
+  soloMode: boolean;
+  stageCutoff: StageCutoff;
+  stageContenderIds: string[];
+  savedByAudienceIds: Set<string>;
+  playerShields: Set<string>;
+  playerBackedId: Map<string, string>;
+  playerSupporterScore: Map<string, number>;
+  playerCheersSent: Map<string, number>;
+  playerLastCheerAt: Map<string, number>;
+  playerVotes: Map<string, { pollId: string; optionId: string }>;
+  contenderCheerCounts: Map<string, number>;
+  audienceCheers: AudienceCheerEvent[];
+  audienceVote: AudienceVotePoll | null;
   sockets: Set<ClientSocketMeta>;
   dirty: boolean;
   dirtyPlayers: Set<string>;
@@ -172,6 +190,19 @@ export class ArenaRoomManager {
       teamShields: { red: false, cyan: false, amber: false, emerald: false, violet: false },
       teamBonusScore: { red: 0, cyan: 0, amber: 0, emerald: 0, violet: 0 },
       recentPowerUps: [],
+      soloMode: true,
+      stageCutoff: 'ALL',
+      stageContenderIds: [],
+      savedByAudienceIds: new Set(),
+      playerShields: new Set(),
+      playerBackedId: new Map(),
+      playerSupporterScore: new Map(),
+      playerCheersSent: new Map(),
+      playerLastCheerAt: new Map(),
+      playerVotes: new Map(),
+      contenderCheerCounts: new Map(),
+      audienceCheers: [],
+      audienceVote: null,
       sockets: new Set(),
       dirty: true,
       dirtyPlayers: new Set(),
@@ -291,7 +322,9 @@ export class ArenaRoomManager {
         const teamId: TeamId =
           payload.teamId && TEAM_IDS.includes(payload.teamId)
             ? payload.teamId
-            : this.pickBalancedTeam(room);
+            : room.soloMode
+              ? 'cyan'
+              : this.pickBalancedTeam(room);
         const avatar =
           payload.avatar && AVATAR_OPTIONS.includes(payload.avatar)
             ? payload.avatar
@@ -429,6 +462,43 @@ export class ArenaRoomManager {
         String(msg.q ?? ''),
         String(msg.v ?? '')
       );
+      return;
+    }
+
+    // Audience 3-in-1 Engagement (available to all players, including eliminated audience)
+    if (type === 'audience_back_player' && meta.role === 'player' && meta.playerId) {
+      this.audienceBackPlayer(room.roomId, meta.playerId, String(msg.targetPlayerId ?? ''));
+      return;
+    }
+
+    if (type === 'audience_cheer' && meta.role === 'player' && meta.playerId) {
+      const targetPlayerId =
+        typeof msg.targetPlayerId === 'string' && msg.targetPlayerId.trim()
+          ? msg.targetPlayerId.trim()
+          : undefined;
+      const emoji = typeof msg.emoji === 'string' && msg.emoji.trim() ? msg.emoji.trim().slice(0, 8) : '🔥';
+      this.audienceCheer(room.roomId, meta.playerId, targetPlayerId, emoji);
+      return;
+    }
+
+    if (type === 'audience_vote' && meta.role === 'player' && meta.playerId) {
+      this.castAudienceVote(
+        room.roomId,
+        meta.playerId,
+        String(msg.pollId ?? ''),
+        String(msg.optionId ?? '')
+      );
+      return;
+    }
+
+    // Direct host stage/audience commands
+    if (
+      (type === 'host_set_stage_cutoff' ||
+        type === 'host_start_audience_vote' ||
+        type === 'host_close_audience_vote') &&
+      meta.role === 'host'
+    ) {
+      this.handleHostCommand(room, type, msg);
       return;
     }
 
@@ -620,6 +690,18 @@ export class ArenaRoomManager {
         room.recentPowerUps = [];
         room.teamBonusScore = { red: 0, cyan: 0, amber: 0, emerald: 0, violet: 0 };
         room.teamShields = { red: false, cyan: false, amber: false, emerald: false, violet: false };
+        room.stageCutoff = 'ALL';
+        room.stageContenderIds = [];
+        room.savedByAudienceIds.clear();
+        room.playerShields.clear();
+        room.playerBackedId.clear();
+        room.playerSupporterScore.clear();
+        room.playerCheersSent.clear();
+        room.playerLastCheerAt.clear();
+        room.playerVotes.clear();
+        room.contenderCheerCounts.clear();
+        room.audienceCheers = [];
+        room.audienceVote = null;
         for (const p of room.players.values()) {
           p.score = 0;
           p.prevRank = 1;
@@ -640,6 +722,28 @@ export class ArenaRoomManager {
           room.dirtyPlayers.add(p.id);
         }
         room.dirty = true;
+        break;
+      }
+      case 'host_set_stage_cutoff':
+      case 'SET_STAGE_CUTOFF': {
+        const cutoff = payload.cutoff as StageCutoff;
+        if (cutoff === 'ALL' || cutoff === 'TOP_20' || cutoff === 'TOP_10' || cutoff === 'TOP_5') {
+          this.setStageCutoff(room.roomId, cutoff);
+        }
+        break;
+      }
+      case 'host_start_audience_vote':
+      case 'START_AUDIENCE_VOTE': {
+        const kind = payload.kind as 'SAVE_WILDCARD' | 'CHALLENGE_SABOTAGE';
+        if (kind === 'SAVE_WILDCARD' || kind === 'CHALLENGE_SABOTAGE') {
+          const title = typeof payload.title === 'string' ? payload.title : undefined;
+          this.startAudienceVote(room.roomId, kind, title);
+        }
+        break;
+      }
+      case 'host_close_audience_vote':
+      case 'CLOSE_AUDIENCE_VOTE': {
+        this.closeAudienceVote(room.roomId);
         break;
       }
       default:
@@ -764,6 +868,9 @@ export class ArenaRoomManager {
     if (room.phase !== 'DISC_TEST') return;
     const player = room.players.get(playerId);
     if (!player) return;
+    if (room.stageCutoff !== 'ALL' && !this.isPlayerOnStage(room, playerId)) {
+      return;
+    }
     if (player.discAnsweredIds.includes(questionId)) return;
 
     const q = room.questions.find((item) => item.id === questionId && item.phase === 'DISC_TEST');
@@ -798,6 +905,9 @@ export class ArenaRoomManager {
 
     const player = room.players.get(playerId);
     if (!player) return;
+    if (room.stageCutoff !== 'ALL' && !this.isPlayerOnStage(room, playerId)) {
+      return;
+    }
 
     const isTextMode = q.inputMode === 'word_cloud' || q.inputMode === 'text';
     const cleanText = (textAnswer ?? optionId).trim().slice(0, 120);
@@ -819,6 +929,9 @@ export class ArenaRoomManager {
       player.powerUps[powerUp] = false;
 
       if (powerUp === 'shield') {
+        if (room.soloMode) {
+          room.playerShields.add(player.id);
+        }
         room.teamShields[player.teamId] = true;
         player.telemetry.collaborativePowerUps += 1;
         player.telemetry.shieldCount += 1;
@@ -1031,13 +1144,31 @@ export class ArenaRoomManager {
             delta += 150;
             note = isCorrect ? 'ตอบถูก + กางโล่พิทักษ์ทีม (+150)' : 'กางโล่พิทักษ์ทีม (+150)';
           } else if (ans.powerUp === 'steal') {
-            const target = this.findRivalTeamToSteal(room, player.teamId);
-            if (target && !room.teamShields[target]) {
-              room.teamBonusScore[target] -= 350;
-              delta += 350;
-              note = `ขโมย +350 แต้มจากทีมคู่แข่งสำเร็จ!`;
-            } else if (target && room.teamShields[target]) {
-              note = `ทีมคู่แข่งกาง Shield กันไว้ได้!`;
+            if (room.soloMode) {
+              const candidatesAbove = Array.from(room.players.values())
+                .filter((p) => p.id !== player.id && p.rank < player.rank && p.score > 0)
+                .sort((a, b) => a.rank - b.rank);
+              const unshieldedTarget = candidatesAbove.find((p) => !room.playerShields.has(p.id));
+              if (unshieldedTarget) {
+                const stolen = Math.min(350, unshieldedTarget.score);
+                unshieldedTarget.score = Math.max(0, unshieldedTarget.score - stolen);
+                delta += stolen;
+                room.dirtyPlayers.add(unshieldedTarget.id);
+                note = `ขโมย +${stolen} แต้มจาก ${unshieldedTarget.nickname} สำเร็จ!`;
+              } else if (candidatesAbove.length > 0) {
+                note = 'ผู้เล่นอันดับบนกาง Shield กันไว้ได้!';
+              } else {
+                note = 'คุณอยู่อันดับสูงสุดแล้ว ไม่มีเป้าหมายให้ขโมย';
+              }
+            } else {
+              const target = this.findRivalTeamToSteal(room, player.teamId);
+              if (target && !room.teamShields[target]) {
+                room.teamBonusScore[target] -= 350;
+                delta += 350;
+                note = `ขโมย +350 แต้มจากทีมคู่แข่งสำเร็จ!`;
+              } else if (target && room.teamShields[target]) {
+                note = `ทีมคู่แข่งกาง Shield กันไว้ได้!`;
+              }
             }
           }
         }
@@ -1057,9 +1188,9 @@ export class ArenaRoomManager {
       room.dirtyPlayers.add(player.id);
     }
 
-    // Mark non-answering players' round result
+    // Mark non-answering stage players' round result
     for (const p of room.players.values()) {
-      if (!room.roundAnswers.has(p.id)) {
+      if (!room.roundAnswers.has(p.id) && this.isPlayerOnStage(room, p.id)) {
         p.streak = 0;
         room.lastRoundResults.set(p.id, {
           delta: 0,
@@ -1074,6 +1205,235 @@ export class ArenaRoomManager {
     room.subState = 'REVEAL';
     room.timerRemainingSec = 0;
     room.dirty = true;
+  }
+
+  private isPlayerOnStage(room: ActiveRoom, playerId: string): boolean {
+    if (room.stageCutoff === 'ALL') return true;
+    return room.stageContenderIds.includes(playerId);
+  }
+
+  public setStageCutoff(roomId: string, cutoff: StageCutoff): RoomPublicSnapshot | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+
+    this.recalculateRanks(room);
+    room.stageCutoff = cutoff;
+
+    if (cutoff === 'ALL') {
+      room.stageContenderIds = [];
+      room.savedByAudienceIds.clear();
+    } else {
+      const limit = cutoff === 'TOP_20' ? 20 : cutoff === 'TOP_10' ? 10 : 5;
+      const top = Array.from(room.players.values())
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, limit);
+      room.stageContenderIds = top.map((p) => p.id);
+      room.savedByAudienceIds.clear();
+
+      // Award +100 supporterScore to audience members whose backed player made the cut
+      const contenderSet = new Set(room.stageContenderIds);
+      for (const [supporterId, backedId] of room.playerBackedId.entries()) {
+        if (contenderSet.has(backedId)) {
+          const prev = room.playerSupporterScore.get(supporterId) ?? 0;
+          room.playerSupporterScore.set(supporterId, prev + 100);
+        }
+      }
+    }
+
+    for (const p of room.players.values()) {
+      room.dirtyPlayers.add(p.id);
+    }
+    room.dirty = true;
+    return this.buildPublicSnapshot(room);
+  }
+
+  public audienceBackPlayer(roomId: string, playerId: string, targetPlayerId: string): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room) return false;
+    if (!room.players.has(playerId) || !room.players.has(targetPlayerId)) return false;
+    room.playerBackedId.set(playerId, targetPlayerId);
+    room.dirtyPlayers.add(playerId);
+    room.dirty = true;
+    return true;
+  }
+
+  public audienceCheer(
+    roomId: string,
+    playerId: string,
+    targetPlayerId: string | undefined,
+    emoji: string
+  ): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room) return false;
+    const sender = room.players.get(playerId);
+    if (!sender) return false;
+
+    const now = Date.now();
+    const lastAt = room.playerLastCheerAt.get(playerId) ?? 0;
+    if (now - lastAt < 400) return false;
+    room.playerLastCheerAt.set(playerId, now);
+
+    const sent = (room.playerCheersSent.get(playerId) ?? 0) + 1;
+    room.playerCheersSent.set(playerId, sent);
+    if (sent <= 20) {
+      room.playerSupporterScore.set(
+        playerId,
+        (room.playerSupporterScore.get(playerId) ?? 0) + 5
+      );
+    }
+
+    let targetPlayerName: string | undefined;
+    if (targetPlayerId && room.players.has(targetPlayerId)) {
+      targetPlayerName = room.players.get(targetPlayerId)?.nickname;
+      room.contenderCheerCounts.set(
+        targetPlayerId,
+        (room.contenderCheerCounts.get(targetPlayerId) ?? 0) + 1
+      );
+    }
+
+    const evt: AudienceCheerEvent = {
+      id: randomId('chr'),
+      senderName: sender.nickname,
+      targetPlayerId,
+      targetPlayerName,
+      emoji: emoji || '🔥',
+      timestamp: now,
+    };
+    room.audienceCheers = [evt, ...room.audienceCheers].slice(0, 20);
+    room.dirtyPlayers.add(playerId);
+    room.dirty = true;
+    return true;
+  }
+
+  public startAudienceVote(
+    roomId: string,
+    kind: 'SAVE_WILDCARD' | 'CHALLENGE_SABOTAGE',
+    title?: string
+  ): AudienceVotePoll | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+
+    this.recalculateRanks(room);
+    room.playerVotes.clear();
+
+    let options: AudienceVotePoll['options'] = [];
+    let defaultTitle = '';
+
+    if (kind === 'SAVE_WILDCARD') {
+      defaultTitle = 'โหวตช่วยเพื่อนกลับเข้าเวที (Wildcard Save!)';
+      const eliminated = Array.from(room.players.values())
+        .filter((p) => !this.isPlayerOnStage(room, p.id))
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, 4);
+      options = eliminated.map((p) => ({
+        id: p.id,
+        label: p.nickname,
+        subLabel: `${p.avatar} อันดับ #${p.rank} · ${p.score.toLocaleString()} คะแนน`,
+        count: 0,
+      }));
+    } else {
+      defaultTitle = 'ผู้ชมเลือกกติกาป่วนเวที (Stage Twist!)';
+      options = [
+        {
+          id: 'twist_double_next',
+          label: '⚡ X2 คูณสองข้อถัดไป',
+          subLabel: 'เพิ่มความเดือดให้ผู้เข้าแข่งขันบนเวที',
+          count: 0,
+        },
+        {
+          id: 'twist_speed_blitz',
+          label: '⏱️ Speed Blitz ลดเวลา 5 วิ',
+          subLabel: 'เร่งจังหวะวัดกึ๋นความไว',
+          count: 0,
+        },
+        {
+          id: 'twist_shield_reset',
+          label: '🛡️ แจกโล่ Shield ทุกคน',
+          subLabel: 'รีเซ็ตโล่ป้องกันให้ผู้เข้าแข่งขันบนเวที',
+          count: 0,
+        },
+      ];
+    }
+
+    room.audienceVote = {
+      id: randomId('poll'),
+      kind,
+      title: title?.trim() || defaultTitle,
+      options,
+      active: true,
+    };
+
+    for (const p of room.players.values()) {
+      room.dirtyPlayers.add(p.id);
+    }
+    room.dirty = true;
+    return room.audienceVote;
+  }
+
+  public castAudienceVote(
+    roomId: string,
+    playerId: string,
+    pollId: string,
+    optionId: string
+  ): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.audienceVote || !room.audienceVote.active) return false;
+    if (room.audienceVote.id !== pollId) return false;
+    if (!room.players.has(playerId)) return false;
+
+    const existing = room.playerVotes.get(playerId);
+    if (existing && existing.pollId === pollId) return false;
+
+    const option = room.audienceVote.options.find((o) => o.id === optionId);
+    if (!option) return false;
+
+    option.count += 1;
+    room.playerVotes.set(playerId, { pollId, optionId });
+    room.playerSupporterScore.set(
+      playerId,
+      (room.playerSupporterScore.get(playerId) ?? 0) + 20
+    );
+    room.dirtyPlayers.add(playerId);
+    room.dirty = true;
+    return true;
+  }
+
+  public closeAudienceVote(roomId: string): AudienceVotePoll | null {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.audienceVote) return null;
+    if (!room.audienceVote.active) return room.audienceVote;
+
+    room.audienceVote.active = false;
+    room.audienceVote.closedAt = Date.now();
+
+    const sortedOptions = [...room.audienceVote.options].sort((a, b) => b.count - a.count);
+    const winner = sortedOptions[0];
+    if (winner) {
+      room.audienceVote.winnerOptionId = winner.id;
+    }
+
+    if (room.audienceVote.kind === 'SAVE_WILDCARD' && winner?.id && room.players.has(winner.id)) {
+      if (!room.stageContenderIds.includes(winner.id)) {
+        room.stageContenderIds.push(winner.id);
+      }
+      room.savedByAudienceIds.add(winner.id);
+
+      const pollId = room.audienceVote.id;
+      for (const [voterId, vote] of room.playerVotes.entries()) {
+        if (vote.pollId === pollId && vote.optionId === winner.id) {
+          room.playerSupporterScore.set(
+            voterId,
+            (room.playerSupporterScore.get(voterId) ?? 0) + 100
+          );
+        }
+      }
+      for (const p of room.players.values()) {
+        room.dirtyPlayers.add(p.id);
+      }
+    }
+
+    room.dirty = true;
+    return room.audienceVote;
   }
 
   private findRivalTeamToSteal(room: ActiveRoom, myTeam: TeamId): TeamId | null {
@@ -1305,6 +1665,48 @@ export class ArenaRoomManager {
 
     room.lastTickMs = Math.max(1, Date.now() - t0);
 
+    const supporterCountsByTarget = new Map<string, number>();
+    for (const targetId of room.playerBackedId.values()) {
+      supporterCountsByTarget.set(targetId, (supporterCountsByTarget.get(targetId) ?? 0) + 1);
+    }
+
+    const stageContenderList =
+      room.stageCutoff === 'ALL'
+        ? [...players].sort((a, b) => a.rank - b.rank).slice(0, 20)
+        : room.stageContenderIds
+            .map((id) => room.players.get(id))
+            .filter((p): p is PlayerRecord => Boolean(p))
+            .sort((a, b) => a.rank - b.rank);
+
+    const stageContenders: StageContenderSummary[] = stageContenderList.map((p) => ({
+      id: p.id,
+      nickname: p.nickname,
+      avatar: p.avatar,
+      score: p.score,
+      rank: p.rank,
+      cheerCount: room.contenderCheerCounts.get(p.id) ?? 0,
+      supporterCount: supporterCountsByTarget.get(p.id) ?? 0,
+      shieldActive: room.playerShields.has(p.id),
+      savedByAudience: room.savedByAudienceIds.has(p.id) || undefined,
+    }));
+
+    const topSupporters: SupporterSummary[] = Array.from(room.playerSupporterScore.entries())
+      .filter(([, score]) => score > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([pid, supporterScore]) => {
+        const p = room.players.get(pid);
+        const backedId = room.playerBackedId.get(pid);
+        const backedPlayer = backedId ? room.players.get(backedId) : undefined;
+        return {
+          id: pid,
+          nickname: p?.nickname ?? 'ผู้ชม',
+          avatar: p?.avatar ?? '🌟',
+          backedPlayerName: backedPlayer?.nickname ?? '-',
+          supporterScore,
+        };
+      });
+
     return {
       roomId: room.roomId,
       roomName: room.roomName,
@@ -1342,6 +1744,13 @@ export class ArenaRoomManager {
       phaseCounts,
       tickMs: room.lastTickMs,
       wordCloudEntries: wordCloudEntries.slice(-500),
+      soloMode: room.soloMode,
+      stageCutoff: room.stageCutoff,
+      stageContenderIds: [...room.stageContenderIds],
+      stageContenders,
+      audienceCheers: room.audienceCheers,
+      audienceVote: room.audienceVote,
+      topSupporters,
     };
   }
 
@@ -1351,6 +1760,8 @@ export class ArenaRoomManager {
   ): PlayerPrivateState {
     const ans = room.roundAnswers.get(player.id);
     const lastRes = room.lastRoundResults.get(player.id);
+    const vote = room.playerVotes.get(player.id);
+    const activePollId = room.audienceVote?.id ?? null;
     return {
       id: player.id,
       token: player.token,
@@ -1372,6 +1783,12 @@ export class ArenaRoomManager {
       discTotalQuestions: this.getPhaseQuestions(room, 'DISC_TEST').length,
       profile: player.profile,
       telemetry: player.telemetry,
+      isOnStage: this.isPlayerOnStage(room, player.id),
+      backedPlayerId: room.playerBackedId.get(player.id) ?? null,
+      supporterScore: room.playerSupporterScore.get(player.id) ?? 0,
+      cheersSent: room.playerCheersSent.get(player.id) ?? 0,
+      votedPollId: vote && vote.pollId === activePollId ? vote.pollId : null,
+      votedOptionId: vote && vote.pollId === activePollId ? vote.optionId : null,
     };
   }
 
@@ -1487,7 +1904,7 @@ export class ArenaRoomManager {
     if (!q) return;
 
     const bots = Array.from(room.players.values()).filter(
-      (p) => p.isBot && !room.roundAnswers.has(p.id)
+      (p) => p.isBot && !room.roundAnswers.has(p.id) && this.isPlayerOnStage(room, p.id)
     );
     if (bots.length === 0) return;
 

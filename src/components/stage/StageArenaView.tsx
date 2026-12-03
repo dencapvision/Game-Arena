@@ -3,7 +3,9 @@ import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
 import {
   ArrowLeft,
+  Crown,
   Flame,
+  Heart,
   Lock,
   Shield,
   Sparkles,
@@ -27,9 +29,9 @@ import { DISC_STYLE_INFO } from '../../shared/personalityEngine';
 import {
   PHASE_META,
   POWER_UP_META,
-  TEAMS,
   type DiscDimension,
   type LiveRoomDiscPulse,
+  type StageCutoff,
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
 
@@ -173,7 +175,33 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
   }
 
   const phaseMeta = PHASE_META[snapshot.phase];
-  const maxTeamScore = Math.max(100, ...snapshot.teamStandings.map((t) => t.score));
+  const stageCutoffLabel: Record<StageCutoff, string> = {
+    ALL: 'SOLO ARENA · ทุกคนบนเวที',
+    TOP_20: 'STAGE KNOCKOUT · TOP 20',
+    TOP_10: 'SEMI-FINAL · TOP 10',
+    TOP_5: 'GRAND FINAL · TOP 5',
+  };
+  const stageCutoffShort: Record<StageCutoff, string> = {
+    ALL: 'Solo Arena',
+    TOP_20: 'Top 20',
+    TOP_10: 'Top 10',
+    TOP_5: 'Top 5',
+  };
+  const stageList =
+    snapshot.stageContenders.length > 0
+      ? snapshot.stageContenders
+      : snapshot.topPlayers.map((p) => ({
+          id: p.id,
+          nickname: p.nickname,
+          avatar: p.avatar,
+          score: p.score,
+          rank: p.rank,
+          cheerCount: 0,
+          supporterCount: 0,
+          shieldActive: false,
+          savedByAudience: false,
+        }));
+  const maxContenderScore = Math.max(100, ...stageList.map((c) => c.score));
   const responsePct =
     snapshot.playerCount > 0
       ? Math.min(100, Math.round((snapshot.questionStats.totalResponses / snapshot.playerCount) * 100))
@@ -294,33 +322,36 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   </div>
                 </div>
 
-                {/* 5 Teams live roster */}
+                {/* Solo Contenders Live Roster */}
                 <div className="mt-8 space-y-4">
-                  {TEAMS.map((team) => {
-                    const st = snapshot.teamStandings.find((t) => t.teamId === team.id);
-                    const count = st?.memberCount ?? 0;
-                    const maxMem = Math.max(
-                      1,
-                      ...snapshot.teamStandings.map((t) => t.memberCount)
-                    );
-                    const widthPct = Math.max(4, Math.round((count / maxMem) * 100));
-                    return (
-                      <div key={team.id} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="font-display font-bold" style={{ color: team.color }}>
-                            {team.thaiName} · {team.name}
-                          </span>
-                          <span className="font-mono-num font-bold text-white">{count} คน</span>
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
+                    <span className="text-[#00E5FF]">{stageCutoffLabel[snapshot.stageCutoff]}</span>
+                    <span>ผู้เข้าแข่งขันล่าสุด</span>
+                  </div>
+                  {snapshot.topPlayers.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] py-10 text-center text-sm text-slate-400">
+                      สแกน QR Code ด้านซ้ายเพื่อลงทะเบียนเข้าสู่สมรภูมิ Solo Mode...
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
+                      {snapshot.topPlayers.slice(0, 18).map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-[#090D16]/80 px-3 py-2.5"
+                        >
+                          <span className="text-xl shrink-0">{p.avatar}</span>
+                          <div className="min-w-0">
+                            <div className="font-display text-sm font-bold text-white truncate">
+                              {p.nickname}
+                            </div>
+                            <div className="text-[10px] font-mono-num text-[#00E5FF]">
+                              พร้อมลุย #{p.rank}
+                            </div>
+                          </div>
                         </div>
-                        <div className="h-3.5 w-full overflow-hidden rounded-full bg-white/5">
-                          <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${widthPct}%`, backgroundColor: team.color }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -535,14 +566,14 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         ) : (
                           <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
                             {(snapshot.wordCloudEntries ?? []).slice(-36).map((entry, idx) => {
-                              const team = TEAMS.find((t) => t.id === entry.teamId);
+                              const accent = CLOUD_PALETTE[idx % CLOUD_PALETTE.length];
                               return (
                                 <div
                                   key={`${entry.nickname}-${idx}`}
                                   className="inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 transition-all"
                                   style={{
-                                    borderColor: `${team?.color ?? '#00E5FF'}55`,
-                                    backgroundColor: `${team?.color ?? '#00E5FF'}14`,
+                                    borderColor: `${accent}55`,
+                                    backgroundColor: `${accent}14`,
                                   }}
                                 >
                                   <span className="font-display text-base lg:text-lg font-bold text-white">
@@ -550,7 +581,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                   </span>
                                   <span
                                     className="text-xs font-semibold"
-                                    style={{ color: team?.color ?? '#94A3B8' }}
+                                    style={{ color: accent }}
                                   >
                                     {entry.nickname}
                                   </span>
@@ -707,95 +738,183 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-                {/* Left: 5-Team Bar Race */}
-                <div className="lg:col-span-6 rounded-3xl border border-white/10 bg-[#121A2B] p-6 flex flex-col justify-between">
+                {/* Left: Solo Stage Contenders Race */}
+                <div className="lg:col-span-7 rounded-3xl border border-white/10 bg-[#121A2B] p-6 flex flex-col justify-between">
                   <div>
-                    <h2 className="font-display text-2xl font-bold">คะแนนรวม 5 ทีม</h2>
-                    <div className="mt-6 space-y-5">
-                      {snapshot.teamStandings.map((st, idx) => {
-                        const team = TEAMS.find((t) => t.id === st.teamId)!;
-                        const pct = Math.max(6, Math.round((st.score / maxTeamScore) * 100));
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="font-display text-2xl font-bold">
+                        Solo Individual Ranking
+                      </h2>
+                      <span className="rounded-full border border-[#00E5FF]/35 bg-[#00E5FF]/15 px-3 py-1 text-xs font-bold text-[#00E5FF]">
+                        {stageCutoffShort[snapshot.stageCutoff]} ({stageList.length} คน)
+                      </span>
+                    </div>
+                    <div className="mt-5 space-y-3.5">
+                      {stageList.slice(0, 10).map((c) => {
+                        const pct = Math.max(8, Math.round((c.score / maxContenderScore) * 100));
+                        const barColor =
+                          c.rank === 1
+                            ? '#FFB703'
+                            : c.rank === 2
+                            ? '#00E5FF'
+                            : c.rank === 3
+                            ? '#FF4D6D'
+                            : '#06D6A0';
                         return (
-                          <div key={st.teamId} className="space-y-2">
+                          <div key={c.id} className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className="font-mono-num text-lg font-bold text-slate-400">
-                                  #{idx + 1}
-                                </span>
+                              <div className="flex items-center gap-2.5 min-w-0">
                                 <span
-                                  className="font-display text-lg font-bold truncate"
-                                  style={{ color: team.color }}
+                                  className="font-mono-num text-base font-extrabold w-8 shrink-0"
+                                  style={{ color: barColor }}
                                 >
-                                  {team.thaiName}
+                                  #{c.rank}
                                 </span>
-                                {st.shieldActive && (
+                                <span className="text-xl shrink-0">{c.avatar}</span>
+                                <span className="font-display text-lg font-bold truncate text-white">
+                                  {c.nickname}
+                                </span>
+                                {c.savedByAudience && (
+                                  <span className="rounded-full bg-[#FFB703]/20 border border-[#FFB703]/45 px-2 py-0.5 text-[10px] font-bold text-[#FFB703] shrink-0">
+                                    Golden Save
+                                  </span>
+                                )}
+                                {c.shieldActive && (
                                   <Shield className="h-4 w-4 text-[#00E5FF] shrink-0" />
                                 )}
+                                {c.cheerCount > 0 && (
+                                  <span className="text-xs font-mono-num text-[#FF4D6D] shrink-0">
+                                    ♥ {c.cheerCount}
+                                  </span>
+                                )}
                               </div>
-                              <div className="text-right shrink-0">
-                                <span className="font-display text-2xl font-extrabold tabular-nums text-white">
-                                  {st.score.toLocaleString()}
-                                </span>
-                                <span className="ml-2 text-xs text-slate-400 tabular-nums">
-                                  (เฉลี่ย {st.avgScore.toLocaleString()})
-                                </span>
+                              <div className="font-display text-xl font-extrabold tabular-nums text-white shrink-0">
+                                {c.score.toLocaleString()}
                               </div>
                             </div>
-                            <div className="h-5 w-full overflow-hidden rounded-full bg-white/5">
+                            <div className="h-3 w-full overflow-hidden rounded-full bg-white/5">
                               <div
                                 className="h-full rounded-full transition-all duration-700"
-                                style={{ width: `${pct}%`, backgroundColor: team.color }}
+                                style={{ width: `${pct}%`, backgroundColor: barColor }}
                               />
                             </div>
                           </div>
                         );
                       })}
+                      {stageList.length === 0 && (
+                        <div className="py-10 text-center text-sm text-slate-400">
+                          ยังไม่มีคะแนนสะสมในห้องนี้
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
 
-                {/* Right: Top 10 Individual Players */}
-                <div className="lg:col-span-6 rounded-3xl border border-white/10 bg-[#121A2B] p-6">
-                  <h2 className="font-display text-2xl font-bold">Top 10 ผู้เล่นคะแนนสูงสุด</h2>
-                  <div className="mt-4 divide-y divide-white/10">
-                    {snapshot.topPlayers.slice(0, 8).map((p) => {
-                      const team = TEAMS.find((t) => t.id === p.teamId)!;
-                      return (
-                        <div
-                          key={p.id}
-                          className="py-2.5 flex items-center justify-between gap-4"
+                {/* Right: Live Audience Vote & Top Supporters */}
+                <div className="lg:col-span-5 rounded-3xl border border-white/10 bg-[#121A2B] p-6 flex flex-col justify-between gap-6">
+                  {/* Live Audience Vote Bar */}
+                  {snapshot.audienceVote ? (
+                    <div className="rounded-2xl border border-[#9B5DE5]/35 bg-[#090D16] p-5 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#D6B8FF]">
+                          AUDIENCE LIVE VOTE
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            snapshot.audienceVote.active
+                              ? 'bg-[#06D6A0]/20 text-[#06D6A0]'
+                              : 'bg-slate-700/60 text-slate-300'
+                          }`}
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span className="w-7 font-mono-num text-base font-bold text-slate-400">
-                              #{p.rank}
-                            </span>
-                            <span className="text-xl">{p.avatar}</span>
-                            <span className="font-display text-lg font-bold truncate">
-                              {p.nickname}
-                            </span>
-                            <span
-                              className="text-xs font-semibold shrink-0"
-                              style={{ color: team.color }}
-                            >
-                              {team.thaiName}
-                            </span>
-                            {p.rankGain > 0 && (
-                              <span className="font-mono-num text-xs font-bold text-[#06D6A0]">
-                                ▲{p.rankGain}
-                              </span>
-                            )}
-                          </div>
-                          <div className="font-display text-xl font-extrabold tabular-nums text-white shrink-0">
-                            {p.score.toLocaleString()}
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {snapshot.topPlayers.length === 0 && (
-                      <div className="py-8 text-center text-sm text-slate-400">
-                        ยังไม่มีคะแนนสะสมในห้องนี้
+                          {snapshot.audienceVote.active ? 'กำลังโหวตสด' : 'ประกาศผลแล้ว'}
+                        </span>
                       </div>
-                    )}
+                      <h3 className="font-display text-lg font-bold text-white">
+                        {snapshot.audienceVote.title}
+                      </h3>
+                      <div className="space-y-2.5">
+                        {snapshot.audienceVote.options.map((opt) => {
+                          const totalVotes = snapshot.audienceVote!.options.reduce(
+                            (s, o) => s + o.count,
+                            0
+                          );
+                          const pct =
+                            totalVotes > 0 ? Math.round((opt.count / totalVotes) * 100) : 0;
+                          const isWinner = snapshot.audienceVote?.winnerOptionId === opt.id;
+                          return (
+                            <div key={opt.id} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className={isWinner ? 'font-bold text-[#FFB703]' : 'text-slate-200'}>
+                                  {isWinner ? '👑 ' : ''}
+                                  {opt.label}
+                                </span>
+                                <span className="font-mono-num font-bold text-[#00E5FF]">
+                                  {opt.count} ({pct}%)
+                                </span>
+                              </div>
+                              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                                <div
+                                  className="h-full rounded-full transition-all duration-500"
+                                  style={{
+                                    width: `${pct}%`,
+                                    backgroundColor: isWinner ? '#FFB703' : '#9B5DE5',
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-white/10 bg-[#090D16]/70 p-5 text-center space-y-1">
+                      <Heart className="h-6 w-6 text-[#FF4D6D] mx-auto" />
+                      <div className="font-display text-base font-bold text-white">
+                        พลังเชียร์จากกองเชียร์ด้านล่างเวที
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        ส่งอิโมจิเชียร์และทายแชมป์ได้สดๆ จากมือถือ
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Top Supporters */}
+                  <div>
+                    <h3 className="font-display text-lg font-bold flex items-center gap-2">
+                      <Crown className="h-4 w-4 text-[#FFB703]" />
+                      Top Supporters (สุดยอดกองเชียร์)
+                    </h3>
+                    <div className="mt-3 divide-y divide-white/10">
+                      {snapshot.topSupporters.slice(0, 5).map((sup, idx) => (
+                        <div
+                          key={sup.id}
+                          className="py-2.5 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="font-mono-num text-xs font-bold text-[#FFB703]">
+                              #{idx + 1}
+                            </span>
+                            <span className="text-lg">{sup.avatar}</span>
+                            <div className="min-w-0">
+                              <div className="font-semibold text-sm text-white truncate">
+                                {sup.nickname}
+                              </div>
+                              <div className="text-[11px] text-slate-400 truncate">
+                                เชียร์ {sup.backedPlayerName}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="font-mono-num text-sm font-extrabold text-[#06D6A0] shrink-0">
+                            +{sup.supporterScore}
+                          </span>
+                        </div>
+                      ))}
+                      {snapshot.topSupporters.length === 0 && (
+                        <div className="py-6 text-center text-xs text-slate-500">
+                          รอกองเชียร์เลือกเชียร์ผู้เข้าแข่งขันบนเวที
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -842,16 +961,11 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               <h1 className="mt-2 font-display text-5xl lg:text-6xl font-extrabold text-balance">
                 ขอแสดงความยินดีกับแชมป์ Game Arena!
               </h1>
-              {snapshot.teamStandings[0] && (
-                <p
-                  className="mt-2 font-display text-2xl font-bold"
-                  style={{
-                    color: TEAMS.find((t) => t.id === snapshot.teamStandings[0].teamId)?.color,
-                  }}
-                >
-                  แชมป์ประเภททีม:{' '}
-                  {TEAMS.find((t) => t.id === snapshot.teamStandings[0].teamId)?.thaiName} (
-                  {snapshot.teamStandings[0].score.toLocaleString()} คะแนน)
+              {snapshot.topPlayers[0] && (
+                <p className="mt-2 font-display text-2xl font-bold text-[#FFB703]">
+                  แชมป์ Solo Arena: {snapshot.topPlayers[0].avatar}{' '}
+                  {snapshot.topPlayers[0].nickname} (
+                  {snapshot.topPlayers[0].score.toLocaleString()} คะแนน)
                 </p>
               )}
             </div>
@@ -862,7 +976,6 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 (p, visualIdx) => {
                   const place = visualIdx === 0 ? 2 : visualIdx === 1 ? 1 : 3;
                   const accent = place === 1 ? '#FFB703' : place === 2 ? '#00E5FF' : '#FF4D6D';
-                  const team = p ? TEAMS.find((t) => t.id === p.teamId) : null;
                   return (
                     <div
                       key={place}
@@ -882,11 +995,8 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                           <div className="mt-2 font-display text-2xl font-extrabold truncate">
                             {p.nickname}
                           </div>
-                          <div
-                            className="text-xs font-semibold"
-                            style={{ color: team?.color }}
-                          >
-                            {team?.thaiName} · {ANIMAL_META[p.primaryStyle].emoji}{' '}
+                          <div className="text-xs font-semibold text-slate-300">
+                            {ANIMAL_META[p.primaryStyle].emoji}{' '}
                             {p.animalThai ?? ANIMAL_META[p.primaryStyle].thai} (
                             {p.focusAxis ?? ANIMAL_META[p.primaryStyle].axis})
                           </div>
@@ -998,6 +1108,28 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
           </div>
         )}
       </main>
+
+      {/* Live Floating Cheer Emojis & Active Audience Vote Ticker */}
+      {snapshot.audienceCheers.length > 0 && (
+        <div className="pointer-events-none fixed bottom-5 right-5 z-30 flex flex-col items-end gap-2 max-w-xs">
+          {snapshot.audienceCheers.slice(-5).map((cheer) => (
+            <div
+              key={cheer.id}
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#121A2B]/90 backdrop-blur-md px-3.5 py-1.5 text-xs shadow-lg"
+            >
+              <span className="text-lg">{cheer.emoji}</span>
+              <span className="font-bold text-white truncate max-w-[110px]">
+                {cheer.senderName}
+              </span>
+              {cheer.targetPlayerName && (
+                <span className="text-[#00E5FF] truncate max-w-[100px]">
+                  → {cheer.targetPlayerName}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -1007,7 +1139,6 @@ const MomentCard: React.FC<{
   title: string;
   player: { nickname: string; teamId: string; value: string } | null;
 }> = ({ icon, title, player }) => {
-  const team = player ? TEAMS.find((t) => t.id === player.teamId) : null;
   return (
     <div className="rounded-2xl border border-white/10 bg-[#121A2B] p-4 flex items-center gap-3.5">
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5">
@@ -1020,9 +1151,7 @@ const MomentCard: React.FC<{
             <div className="font-display text-lg font-bold truncate text-white">
               {player.nickname}
             </div>
-            <div className="text-xs font-mono-num" style={{ color: team?.color ?? '#94A3B8' }}>
-              {player.value} · {team?.thaiName}
-            </div>
+            <div className="text-xs font-mono-num text-[#00E5FF]">{player.value}</div>
           </>
         ) : (
           <div className="text-sm text-slate-500">รอสถิติรอบถัดไป</div>

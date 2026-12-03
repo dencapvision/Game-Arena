@@ -31,13 +31,13 @@ import {
 import {
   PHASE_META,
   POWER_UP_META,
-  TEAMS,
   type PlayerAIInsight,
   type PowerUpType,
   type TeamId,
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
 import { DiscRadarChart } from '../shared/DiscRadarChart';
+import { AudienceCheerView } from './AudienceCheerView';
 
 interface PlayerArenaViewProps {
   roomId: string;
@@ -83,6 +83,9 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     errorMessage,
     sendAnswer,
     sendDiscAnswer,
+    backPlayer,
+    sendCheer,
+    castAudienceVote,
   } = useArenaSocket(joinParams);
 
   // Optimistic UI states for zero-latency mobile tap feedback
@@ -127,11 +130,6 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     }
     prevSubStateRef.current = snapshot?.subState ?? '';
   }, [snapshot?.subState]);
-
-  const teamConfig = useMemo(() => {
-    const id = playerState?.teamId ?? teamId ?? 'cyan';
-    return TEAMS.find((t) => t.id === id) ?? TEAMS[1];
-  }, [playerState?.teamId, teamId]);
 
   const handleSelectOption = (optionId: string) => {
     if (!currentQuestion || !snapshot || snapshot.subState !== 'ACTIVE' || snapshot.isPaused) {
@@ -277,10 +275,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
       {/* Compact Top HUD Bar (<= 56px to respect 15% mobile sticky cap) */}
       <header className="shrink-0 h-14 px-4 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0F172A]/95 backdrop-blur-md">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg font-bold"
-            style={{ backgroundColor: teamConfig.bgTint, border: `1.5px solid ${teamConfig.color}` }}
-          >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg font-bold bg-[#00E5FF]/15 border border-[#00E5FF]/50">
             {playerState.avatar}
           </span>
           <div className="min-w-0">
@@ -288,11 +283,9 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               {playerState.nickname}
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              <span style={{ color: teamConfig.color }} className="font-semibold">
-                {teamConfig.thaiName}
-              </span>
+              <span className="font-semibold text-[#00E5FF]">Solo Rank</span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono-num">#{playerState.rank}</span>
+              <span className="font-mono-num font-bold">#{playerState.rank}</span>
             </div>
           </div>
         </div>
@@ -336,6 +329,16 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
       {/* Main Content Area — Scrollable Stretch Zone + Thumb-Zone Controls */}
       <main className="flex-1 flex flex-col overflow-y-auto px-4 py-4 max-w-xl w-full mx-auto">
+        {!playerState.isOnStage && snapshot.stageCutoff !== 'ALL' ? (
+          <AudienceCheerView
+            snapshot={snapshot}
+            playerState={playerState}
+            onBackPlayer={backPlayer}
+            onSendCheer={sendCheer}
+            onCastVote={castAudienceVote}
+          />
+        ) : (
+          <>
         {/* ==================== LOBBY ==================== */}
         {snapshot.phase === 'LOBBY' && (
           <div className="flex-1 flex flex-col justify-between py-2">
@@ -352,15 +355,12 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
               <div className="mt-5 grid grid-cols-2 gap-3 text-left">
                 <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3.5">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">ทีมของคุณ</div>
-                  <div
-                    className="mt-1 font-display text-base font-bold"
-                    style={{ color: teamConfig.color }}
-                  >
-                    {teamConfig.thaiName}
+                  <div className="text-xs text-slate-500 dark:text-slate-400">โหมดการแข่งขัน</div>
+                  <div className="mt-1 font-display text-base font-bold text-[#00E5FF]">
+                    Solo Battle
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {teamConfig.tagline}
+                    คัดเลือก Top 20 → 10 → 5
                   </div>
                 </div>
                 <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3.5">
@@ -1112,6 +1112,8 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               </div>
             )}
           </div>
+        )}
+          </>
         )}
       </main>
     </div>

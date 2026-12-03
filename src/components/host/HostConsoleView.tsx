@@ -10,6 +10,7 @@ import {
   Edit3,
   Eye,
   Flame,
+  Heart,
   Lock,
   LogOut,
   Monitor,
@@ -20,6 +21,7 @@ import {
   Shield,
   SkipForward,
   Sparkles,
+  Swords,
   Trophy,
   Unlock,
   Users,
@@ -28,10 +30,10 @@ import {
 import { useArenaSocket } from '../../hooks/useArenaSocket';
 import {
   PHASE_META,
-  TEAMS,
   type ArenaPhase,
   type ArenaQuestion,
   type DiscDimension,
+  type StageCutoff,
   type TeamDynamicsReport,
 } from '../../shared/types';
 import { QuestionBankEditor } from './QuestionBankEditor';
@@ -647,42 +649,248 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Team Standings Live Compact Table */}
+                  {/* Solo Ranking & Stage Contenders */}
                   <div className="border-t border-white/10 pt-4">
                     <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
-                      <span>อันดับคะแนน 5 ทีม</span>
+                      <span>
+                        อันดับคะแนนเดี่ยว (Solo Ranking) ·{' '}
+                        <strong className="text-[#00E5FF]">
+                          {snapshot.stageCutoff === 'ALL'
+                            ? 'ทุกคนบนเวที'
+                            : `${snapshot.stageCutoff.replace('_', ' ')} (${snapshot.stageContenders.length} คน)`}
+                        </strong>
+                      </span>
                       <span className="flex items-center gap-1">
-                        <Users className="h-3.5 w-3.5" /> อัปเดตทุก 150ms
+                        <Users className="h-3.5 w-3.5" /> อัปเดตสด
                       </span>
                     </div>
-                    <div className="space-y-2.5">
-                      {snapshot.teamStandings.map((st, idx) => {
-                        const team = TEAMS.find((t) => t.id === st.teamId)!;
-                        return (
-                          <div
-                            key={st.teamId}
-                            className="flex items-center justify-between rounded-xl bg-[#090D16] px-3.5 py-2.5 text-sm"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span className="font-mono-num text-xs text-slate-500">#{idx + 1}</span>
-                              <span
-                                className="font-semibold truncate"
-                                style={{ color: team.color }}
-                              >
-                                {team.thaiName}
-                              </span>
-                              <span className="text-xs text-slate-500 font-mono-num">
-                                ({st.memberCount})
-                              </span>
-                            </div>
-                            <span className="font-mono-num font-bold text-white">
-                              {st.score.toLocaleString()}
+                    <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                      {(snapshot.stageContenders.length > 0
+                        ? snapshot.stageContenders.slice(0, 10)
+                        : snapshot.topPlayers.slice(0, 10).map((p) => ({
+                            id: p.id,
+                            nickname: p.nickname,
+                            avatar: p.avatar,
+                            score: p.score,
+                            rank: p.rank,
+                            cheerCount: 0,
+                            supporterCount: 0,
+                            shieldActive: false,
+                            savedByAudience: false,
+                          }))
+                      ).map((contender) => (
+                        <div
+                          key={contender.id}
+                          className="flex items-center justify-between rounded-xl bg-[#090D16] px-3.5 py-2.5 text-sm"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="font-mono-num text-xs font-bold text-[#FFB703]">
+                              #{contender.rank}
                             </span>
+                            <span className="text-base">{contender.avatar}</span>
+                            <span className="font-semibold text-white truncate">
+                              {contender.nickname}
+                            </span>
+                            {contender.savedByAudience && (
+                              <span className="rounded-full bg-[#FFB703]/20 border border-[#FFB703]/40 px-2 py-0.5 text-[10px] font-bold text-[#FFB703] shrink-0">
+                                Golden Save
+                              </span>
+                            )}
+                            {contender.cheerCount > 0 && (
+                              <span className="text-[11px] font-mono-num text-[#FF4D6D] shrink-0">
+                                ♥ {contender.cheerCount}
+                              </span>
+                            )}
                           </div>
-                        );
-                      })}
+                          <span className="font-mono-num font-bold text-[#00E5FF]">
+                            {contender.score.toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                      {snapshot.topPlayers.length === 0 && (
+                        <div className="rounded-xl bg-[#090D16]/60 px-3.5 py-4 text-center text-xs text-slate-500">
+                          ยังไม่มีผู้เล่นในห้อง
+                        </div>
+                      )}
                     </div>
                   </div>
+                </section>
+
+                {/* Stage Knockout (คัดตัวขึ้นเวที) */}
+                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Swords className="h-4 w-4 text-[#FFB703]" />
+                      <h3 className="font-display text-lg font-bold">
+                        Stage Knockout (คัดตัวขึ้นเวที)
+                      </h3>
+                    </div>
+                    <span className="rounded-full border border-[#FFB703]/35 bg-[#FFB703]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#FFB703]">
+                      {snapshot.stageCutoff === 'ALL'
+                        ? `ทุกคน (${snapshot.playerCount})`
+                        : `${snapshot.stageCutoff.replace('_', ' ')} · ${snapshot.stageContenders.length} คน`}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    คัดผู้เล่นคะแนนสูงสุดขึ้นสู้ต่อบนเวที ส่วนผู้เล่นด้านล่างเวทีจะเปลี่ยนเป็นโหมดกองเชียร์ทันที
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {(
+                      [
+                        { cutoff: 'ALL', label: 'ทุกคน (ALL)' },
+                        { cutoff: 'TOP_20', label: 'คัด Top 20' },
+                        { cutoff: 'TOP_10', label: 'คัด Top 10' },
+                        { cutoff: 'TOP_5', label: 'รอบชิง Top 5' },
+                      ] as Array<{ cutoff: StageCutoff; label: string }>
+                    ).map((item) => {
+                      const active = snapshot.stageCutoff === item.cutoff;
+                      return (
+                        <button
+                          key={item.cutoff}
+                          type="button"
+                          onClick={() =>
+                            sendHostCommand('host_set_stage_cutoff', { cutoff: item.cutoff })
+                          }
+                          className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#FFB703] bg-[#FFB703] text-[#090D16]'
+                              : 'border-white/10 bg-[#090D16] text-slate-200 hover:border-[#FFB703]/50 hover:bg-white/5'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* Audience Engagement (กองเชียร์ด้านล่างเวที) */}
+                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Heart className="h-4 w-4 text-[#FF4D6D]" />
+                      <h3 className="font-display text-lg font-bold">
+                        Audience Engagement (กองเชียร์ด้านล่างเวที)
+                      </h3>
+                    </div>
+                    <span className="text-xs font-mono-num text-slate-400">
+                      พลังเชียร์ล่าสุด {snapshot.audienceCheers.length} ครั้ง
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sendHostCommand('host_start_audience_vote', { kind: 'SAVE_WILDCARD' })
+                      }
+                      className="rounded-xl border border-[#06D6A0]/40 bg-[#06D6A0]/15 px-3.5 py-2.5 text-xs font-bold text-[#06D6A0] hover:bg-[#06D6A0]/25 cursor-pointer"
+                    >
+                      โหวตช่วยชีวิต 1 คน (Wildcard)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sendHostCommand('host_start_audience_vote', { kind: 'CHALLENGE_SABOTAGE' })
+                      }
+                      className="rounded-xl border border-[#9B5DE5]/40 bg-[#9B5DE5]/15 px-3.5 py-2.5 text-xs font-bold text-[#D6B8FF] hover:bg-[#9B5DE5]/25 cursor-pointer"
+                    >
+                      โหวตภารกิจพิเศษบนเวที
+                    </button>
+                  </div>
+
+                  {snapshot.audienceVote && (
+                    <div className="rounded-xl border border-white/10 bg-[#090D16] p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-white">
+                          {snapshot.audienceVote.title}
+                        </div>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            snapshot.audienceVote.active
+                              ? 'bg-[#06D6A0]/20 text-[#06D6A0]'
+                              : 'bg-slate-700/60 text-slate-300'
+                          }`}
+                        >
+                          {snapshot.audienceVote.active ? 'กำลังเปิดโหวต' : 'ปิดโหวตแล้ว'}
+                        </span>
+                      </div>
+
+                      <div className="space-y-2">
+                        {snapshot.audienceVote.options.map((opt) => {
+                          const totalVotes = snapshot.audienceVote!.options.reduce(
+                            (sum, o) => sum + o.count,
+                            0
+                          );
+                          const pct =
+                            totalVotes > 0 ? Math.round((opt.count / totalVotes) * 100) : 0;
+                          const isWinner = snapshot.audienceVote?.winnerOptionId === opt.id;
+                          return (
+                            <div key={opt.id} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className={isWinner ? 'font-bold text-[#FFB703]' : 'text-slate-200'}>
+                                  {isWinner ? '👑 ' : ''}
+                                  {opt.label}
+                                  {opt.subLabel ? (
+                                    <span className="ml-1.5 text-[11px] text-slate-400">
+                                      ({opt.subLabel})
+                                    </span>
+                                  ) : null}
+                                </span>
+                                <span className="font-mono-num font-bold text-[#00E5FF]">
+                                  {opt.count} โหวต ({pct}%)
+                                </span>
+                              </div>
+                              <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                                <div
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{
+                                    width: `${pct}%`,
+                                    backgroundColor: isWinner ? '#FFB703' : '#00E5FF',
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {snapshot.audienceVote.active && (
+                        <button
+                          type="button"
+                          onClick={() => sendHostCommand('host_close_audience_vote')}
+                          className="w-full rounded-xl bg-[#FFB703] px-4 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 cursor-pointer"
+                        >
+                          ปิดโหวตและประกาศผล
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {snapshot.topSupporters.length > 0 && (
+                    <div className="border-t border-white/10 pt-3">
+                      <div className="mb-2 text-[11px] font-semibold text-slate-400">
+                        Top กองเชียร์ (Supporters)
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {snapshot.topSupporters.slice(0, 5).map((sup) => (
+                          <div
+                            key={sup.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#090D16] px-3 py-1 text-xs"
+                          >
+                            <span>{sup.avatar}</span>
+                            <span className="font-semibold text-white">{sup.nickname}</span>
+                            <span className="text-[10px] text-slate-400">
+                              เชียร์ {sup.backedPlayerName}
+                            </span>
+                            <span className="font-mono-num font-bold text-[#FFB703]">
+                              +{sup.supporterScore}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </section>
 
                 {/* 4-Direction Behavioral Telemetry Panel */}

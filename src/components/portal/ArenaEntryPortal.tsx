@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, Hash, ShieldCheck, Sparkles, User } from 'lucide-react';
 import { getSavedPlayerToken } from '../../hooks/useArenaSocket';
-import { AVATAR_OPTIONS, TEAMS, type TeamId } from '../../shared/types';
+import { AVATAR_OPTIONS, type TeamId } from '../../shared/types';
 import { PWAInstallButton } from '../shared/PWAControls';
 
 interface ArenaEntryPortalProps {
@@ -23,7 +23,6 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
 }) => {
   const [roomPin, setRoomPin] = useState(initialRoomPin || '888888');
   const [nickname, setNickname] = useState('');
-  const [selectedTeam, setSelectedTeam] = useState<TeamId>('cyan');
   const [selectedAvatar, setSelectedAvatar] = useState(AVATAR_OPTIONS[0]);
   const [joinError, setJoinError] = useState<string | null>(null);
 
@@ -44,7 +43,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
     onJoinAsPlayer({
       roomId: cleanedPin,
       nickname: nickname.trim() || 'Player',
-      teamId: selectedTeam,
+      teamId: 'cyan',
       avatar: selectedAvatar,
       playerToken: existingToken ?? undefined,
     });
@@ -91,7 +90,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                   เริ่มเข้าสู่เกมส์
                 </h1>
                 <p className="mt-1 text-xs leading-relaxed text-[#62635d]">
-                  กรอกรหัสห้อง 6 หลัก ตั้งชื่อเล่น เลือกอวาตาร์และทีมของคุณ
+                  แข่งเดี่ยว Solo Mode · กรอกรหัสห้อง 6 หลัก ตั้งชื่อเล่น และเลือกอวาตาร์ของคุณ
                 </p>
               </div>
             </div>
@@ -177,46 +176,6 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                         }`}
                       >
                         {av}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Team Selector Card */}
-              <div className="rounded-[1.75rem] bg-[#ffffff] border border-[#d6d3cc]/70 p-5 space-y-3 shadow-sm">
-                <div className="text-sm font-bold text-[#252622]">เลือกทีมของคุณ</div>
-                <div className="grid grid-cols-1 gap-2">
-                  {TEAMS.map((team) => {
-                    const active = selectedTeam === team.id;
-                    return (
-                      <button
-                        key={team.id}
-                        type="button"
-                        onClick={() => setSelectedTeam(team.id)}
-                        className={`min-h-[48px] rounded-[1rem] border px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-all active:scale-[0.99] cursor-pointer ${
-                          active
-                            ? 'bg-[#ffffff] border-[#252622] shadow-sm'
-                            : 'border-[#d6d3cc] bg-[#f3f0eb]/70 hover:bg-[#eae6df]'
-                        }`}
-                        style={
-                          active
-                            ? { boxShadow: `0 0 0 2px ${team.color}` }
-                            : undefined
-                        }
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className="h-3.5 w-3.5 rounded-full shrink-0 border border-black/10"
-                            style={{ backgroundColor: team.color }}
-                          />
-                          <span className="text-sm font-bold text-[#252622] truncate">
-                            {team.thaiName}
-                          </span>
-                        </div>
-                        <span className="text-[11px] font-medium text-[#62635d] shrink-0">
-                          {team.tagline}
-                        </span>
                       </button>
                     );
                   })}

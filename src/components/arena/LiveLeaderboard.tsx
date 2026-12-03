@@ -14,6 +14,7 @@ import type {
   RoomPlayer,
   RoomStatus,
 } from '../../types/gameArena';
+import type { StageCutoff } from '../../shared/types';
 
 export interface LiveLeaderboardProps {
   leaderboard: LeaderboardEntry[];
@@ -23,6 +24,9 @@ export interface LiveLeaderboardProps {
   onAwardPoints?: (playerId: string, pointsDelta: number) => Promise<RoomPlayer> | void;
   defaultLimit?: 10 | 25 | 50;
   title?: string;
+  stageCutoff?: StageCutoff;
+  stageContenderIds?: string[];
+  savedByAudiencePlayerIds?: string[];
 }
 
 const TEAM_BADGE_MAP: Record<string, { bg: string; dot: string }> = {
@@ -113,10 +117,22 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
   isHost = false,
   onAwardPoints,
   defaultLimit = 10,
-  title = 'Live Leaderboard',
+  title = 'Solo Live Leaderboard',
+  stageCutoff = 'ALL',
+  stageContenderIds,
+  savedByAudiencePlayerIds,
 }) => {
   const [limit, setLimit] = useState<10 | 25 | 50>(defaultLimit);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const stageLabel =
+    stageCutoff === 'TOP_20'
+      ? 'Top 20'
+      : stageCutoff === 'TOP_10'
+      ? 'Top 10'
+      : stageCutoff === 'TOP_5'
+      ? 'Top 5'
+      : null;
 
   const topThree = useMemo(() => leaderboard.slice(0, 3), [leaderboard]);
 
@@ -126,11 +142,7 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
       return leaderboard.slice(0, limit);
     }
     return leaderboard
-      .filter(
-        (entry) =>
-          entry.nickname.toLowerCase().includes(q) ||
-          entry.teamColor.toLowerCase().includes(q)
-      )
+      .filter((entry) => entry.nickname.toLowerCase().includes(q))
       .slice(0, limit);
   }, [leaderboard, limit, searchQuery]);
 
@@ -203,8 +215,10 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
             {topThree.map((entry, idx) => {
               const place = idx + 1;
               const podium = PODIUM_STYLES[place] ?? PODIUM_STYLES[3];
-              const teamBadge = getTeamBadge(entry.teamColor);
               const isMe = currentPlayer?.id === entry.playerId;
+              const isSaved = savedByAudiencePlayerIds?.includes(entry.playerId);
+              const isOnStage =
+                stageLabel && stageContenderIds?.includes(entry.playerId);
 
               return (
                 <div
@@ -235,14 +249,20 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
                     {entry.nickname}
                   </p>
 
-                  <div className="mt-1.5 flex items-center justify-center gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize ${teamBadge.bg}`}
-                    >
-                      <span className={`h-1.5 w-1.5 rounded-full ${teamBadge.dot}`} />
-                      {entry.teamColor}
-                    </span>
-                  </div>
+                  {(isOnStage || isSaved) && (
+                    <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                      {isOnStage && (
+                        <span className="rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
+                          {stageLabel}
+                        </span>
+                      )}
+                      {isSaved && (
+                        <span className="rounded-full border border-amber-400/50 bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                          Golden Save
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   <div className="mt-2.5 font-mono-num text-2xl font-extrabold text-white">
                     {entry.score.toLocaleString()}
@@ -283,8 +303,10 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
             </div>
           ) : (
             filteredEntries.map((entry) => {
-              const teamBadge = getTeamBadge(entry.teamColor);
               const isMe = currentPlayer?.id === entry.playerId;
+              const isSaved = savedByAudiencePlayerIds?.includes(entry.playerId);
+              const isOnStage =
+                stageLabel && stageContenderIds?.includes(entry.playerId);
 
               return (
                 <div
@@ -314,14 +336,18 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
                             You
                           </span>
                         )}
+                        {isSaved && (
+                          <span className="rounded-full bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                            Golden Save
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 flex items-center gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize ${teamBadge.bg}`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${teamBadge.dot}`} />
-                          {entry.teamColor}
-                        </span>
+                        {isOnStage && (
+                          <span className="rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
+                            {stageLabel}
+                          </span>
+                        )}
                         <RankDeltaBadge
                           delta={entry.delta}
                           previousRank={entry.previousRank}

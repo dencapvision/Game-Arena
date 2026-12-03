@@ -110,7 +110,7 @@ export function useArenaSocket(params: JoinParams | null) {
             role: current.role,
             tk: storedToken,
             n: current.nickname,
-            tm: current.teamId,
+            tm: current.teamId ?? 'cyan',
             av: current.avatar,
           })
         );
@@ -216,6 +216,51 @@ export function useArenaSocket(params: JoinParams | null) {
     [sendRaw]
   );
 
+  const sendAudienceAction = useCallback(
+    (
+      type: 'audience_back_player' | 'audience_cheer' | 'audience_vote',
+      payload: Record<string, unknown>
+    ) => {
+      return sendRaw({
+        t: type,
+        ...payload,
+      });
+    },
+    [sendRaw]
+  );
+
+  const backPlayer = useCallback(
+    (targetPlayerId: string) => {
+      return sendRaw({
+        t: 'audience_back_player',
+        targetPlayerId,
+      });
+    },
+    [sendRaw]
+  );
+
+  const sendCheer = useCallback(
+    (emoji: string, targetPlayerId?: string) => {
+      return sendRaw({
+        t: 'audience_cheer',
+        emoji,
+        ...(targetPlayerId ? { targetPlayerId } : {}),
+      });
+    },
+    [sendRaw]
+  );
+
+  const castAudienceVote = useCallback(
+    (pollId: string, optionId: string) => {
+      return sendRaw({
+        t: 'audience_vote',
+        pollId,
+        optionId,
+      });
+    },
+    [sendRaw]
+  );
+
   return {
     status,
     snapshot,
@@ -225,5 +270,9 @@ export function useArenaSocket(params: JoinParams | null) {
     sendAnswer,
     sendDiscAnswer,
     sendHostCommand,
+    sendAudienceAction,
+    backPlayer,
+    sendCheer,
+    castAudienceVote,
   };
 }
