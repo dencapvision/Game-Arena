@@ -161,7 +161,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                       className="flex items-center gap-1.5 text-sm font-bold text-[#252622] mb-2"
                     >
                       <User className="h-4 w-4 text-[#62635d]" />
-                      ชื่อจริง (สำหรับ HR)
+                      ชื่อจริง
                     </label>
                     <input
                       id="fullname-input"

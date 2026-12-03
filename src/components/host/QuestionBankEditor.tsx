@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, ImagePlus, Plus, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
+import { Check, Download, ImagePlus, Plus, RotateCcw, Save, Trash2, Upload, X } from 'lucide-react';
 import {
   PHASE_META,
   type ArenaPhase,
@@ -59,8 +59,8 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
   const [activePhase, setActivePhase] = useState<EditablePhase>('SPEED_BATTLE');
   const [draft, setDraft] = useState<ArenaQuestion[]>(questions);
   const [saving, setSaving] = useState(false);
-  const [uploadingQId, setUploadingQId] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{ text: string; tone: 'info' | 'success' | 'error' } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const phaseQuestions = draft.filter((q) => q.phase === activePhase);
@@ -70,21 +70,28 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
     setStatusMsg(null);
   };
 
-  const handleUploadQuestionImage = (qId: string, file: File) => {
+  const uploadImageFile = (
+    key: string,
+    file: File,
+    onSuccess: (url: string) => void
+  ) => {
     if (!file.type.startsWith('image/')) {
-      setStatusMsg('กรุณาเลือกไฟล์รูปภาพเท่านั้น (PNG, JPG, WebP, SVG)');
+      setStatusMsg({
+        text: 'กรุณาเลือกไฟล์รูปภาพเท่านั้น (PNG, JPG, WebP, SVG)',
+        tone: 'error',
+      });
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setStatusMsg('ไฟล์รูปภาพต้องมีขนาดไม่เกิน 5MB');
+      setStatusMsg({ text: 'ไฟล์รูปภาพต้องมีขนาดไม่เกิน 5MB', tone: 'error' });
       return;
     }
-    setUploadingQId(qId);
+    setUploadingKey(key);
     setStatusMsg(null);
     const reader = new FileReader();
     reader.onerror = () => {
-      setUploadingQId(null);
-      setStatusMsg('ไม่สามารถอ่านไฟล์รูปภาพได้');
+      setUploadingKey(null);
+      setStatusMsg({ text: 'ไม่สามารถอ่านไฟล์รูปภาพได้', tone: 'error' });
     };
     reader.onload = async () => {
       try {
@@ -101,12 +108,18 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
         if (!res.ok || !data.url) {
           throw new Error(data.error || 'อัปโหลดรูปภาพไม่สำเร็จ');
         }
-        updateQuestion(qId, { imageUrl: data.url as string });
-        setStatusMsg('อัปโหลดรูปภาพขึ้น R2 สำเร็จ — กดปุ่ม "บันทึกชุดคำถาม" เพื่ออัปเดตห้องสด');
+        onSuccess(data.url as string);
+        setStatusMsg({
+          text: 'อัปโหลดรูปภาพสำเร็จ — กดปุ่ม "บันทึกชุดคำถาม" เพื่ออัปเดตห้องสด',
+          tone: 'success',
+        });
       } catch (err) {
-        setStatusMsg(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ');
+        setStatusMsg({
+          text: err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ',
+          tone: 'error',
+        });
       } finally {
-        setUploadingQId(null);
+        setUploadingKey(null);
       }
     };
     reader.readAsDataURL(file);
@@ -115,7 +128,7 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
   const updateOption = (
     qId: string,
     optId: string,
-    patch: { label?: string; emoji?: string; discWeight?: DiscDimension }
+    patch: { label?: string; emoji?: string; imageUrl?: string; discWeight?: DiscDimension }
   ) => {
     setDraft((prev) =>
       prev.map((q) =>
@@ -161,12 +174,18 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
       ],
     };
     setDraft((prev) => [...prev, newQ]);
-    setStatusMsg('เพิ่มคำถามใหม่แล้ว — กดปุ่ม "บันทึกชุดคำถาม" เพื่ออัปเดตห้องสด');
+    setStatusMsg({
+      text: 'เพิ่มคำถามใหม่แล้ว — กดปุ่ม "บันทึกชุดคำถาม" เพื่ออัปเดตห้องสด',
+      tone: 'info',
+    });
   };
 
   const handleDeleteQuestion = (id: string) => {
     setDraft((prev) => prev.filter((q) => q.id !== id));
-    setStatusMsg('ลบคำถามแล้ว — กดปุ่ม "บันทึกชุดคำถาม" เพื่อยืนยัน');
+    setStatusMsg({
+      text: 'ลบคำถามแล้ว — กดปุ่ม "บันทึกชุดคำถาม" เพื่อยืนยัน',
+      tone: 'info',
+    });
   };
 
   const handleSave = async () => {
@@ -181,9 +200,15 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'บันทึกไม่สำเร็จ');
       onQuestionsUpdated(data.questions as ArenaQuestion[]);
-      setStatusMsg('บันทึกชุดคำถามเรียบร้อยแล้ว! มีผลกับห้องสดทันที');
+      setStatusMsg({
+        text: 'บันทึกชุดคำถามเรียบร้อยแล้ว! มีผลกับห้องสดทันที',
+        tone: 'success',
+      });
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการบันทึก');
+      setStatusMsg({
+        text: err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการบันทึก',
+        tone: 'error',
+      });
     } finally {
       setSaving(false);
     }
@@ -200,9 +225,15 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
       if (!res.ok) throw new Error(data.error || 'รีเซ็ตไม่สำเร็จ');
       setDraft(data.questions as ArenaQuestion[]);
       onQuestionsUpdated(data.questions as ArenaQuestion[]);
-      setStatusMsg('คืนค่าโจทย์มาตรฐาน 90 นาทีเรียบร้อยแล้ว');
+      setStatusMsg({
+        text: 'คืนค่าโจทย์มาตรฐาน 90 นาทีเรียบร้อยแล้ว',
+        tone: 'success',
+      });
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'เกิดข้อผิดพลาด');
+      setStatusMsg({
+        text: err instanceof Error ? err.message : 'เกิดข้อผิดพลาด',
+        tone: 'error',
+      });
     } finally {
       setSaving(false);
     }
@@ -227,9 +258,15 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
         const parsed = JSON.parse(String(reader.result));
         if (!Array.isArray(parsed)) throw new Error('รูปแบบไฟล์ไม่ถูกต้อง');
         setDraft(parsed as ArenaQuestion[]);
-        setStatusMsg('นำเข้าไฟล์คำถามแล้ว — กด "บันทึกชุดคำถาม" เพื่ออัปเดตห้องสด');
+        setStatusMsg({
+          text: 'นำเข้าไฟล์คำถามแล้ว — กด "บันทึกชุดคำถาม" เพื่ออัปเดตห้องสด',
+          tone: 'info',
+        });
       } catch {
-        setStatusMsg('ไม่สามารถอ่านไฟล์ JSON ได้ กรุณาตรวจสอบรูปแบบ');
+        setStatusMsg({
+          text: 'ไม่สามารถอ่านไฟล์ JSON ได้ กรุณาตรวจสอบรูปแบบ',
+          tone: 'error',
+        });
       }
     };
     reader.readAsText(file);
@@ -315,8 +352,17 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
       </div>
 
       {statusMsg && (
-        <div className="rounded-xl border border-[#00E5FF]/30 bg-[#00E5FF]/10 px-4 py-2.5 text-xs font-semibold text-[#00E5FF]">
-          {statusMsg}
+        <div
+          className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
+            statusMsg.tone === 'success'
+              ? 'border-[#06D6A0]/40 bg-[#06D6A0]/15 text-[#06D6A0]'
+              : statusMsg.tone === 'error'
+              ? 'border-[#FF4D6D]/40 bg-[#FF4D6D]/15 text-[#FF8FA3]'
+              : 'border-[#00E5FF]/30 bg-[#00E5FF]/10 text-[#00E5FF]'
+          }`}
+        >
+          {statusMsg.tone === 'success' && <Check className="h-4 w-4 shrink-0" />}
+          <span>{statusMsg.text}</span>
         </div>
       )}
 
@@ -463,9 +509,9 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
-                  ลิงก์รูปภาพกำหนดเอง (Image URL — เช่น โลโก้บริษัทจริง)
+              <div className="space-y-2">
+                <label className="block text-[11px] text-slate-400">
+                  รูปภาพโจทย์ทายภาพ (Image URL หรืออัพโหลดรูปภาพ)
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -474,29 +520,56 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
                     onChange={(e) =>
                       updateQuestion(q.id, { imageUrl: e.target.value.trim() || undefined })
                     }
-                    placeholder="https://.../logo.png หรือ /game-media/..."
-                    className="flex-1 min-w-0 rounded-xl border border-white/10 bg-[#090D16] px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:border-[#00E5FF] focus:outline-none"
+                    placeholder="https://.../logo.png หรือ /api/media/..."
+                    className="flex-1 min-w-0 rounded-xl border border-white/10 bg-[#090D16] px-3 py-2 text-xs text-slate-200 placeholder:text-slate-600 focus:border-[#00E5FF] focus:outline-none"
                   />
                   <label
-                    className={`inline-flex items-center gap-1.5 rounded-xl border border-[#00E5FF]/40 bg-[#00E5FF]/10 px-3 py-1.5 text-[11px] font-bold text-[#00E5FF] hover:bg-[#00E5FF]/20 whitespace-nowrap shrink-0 cursor-pointer ${
-                      uploadingQId === q.id ? 'opacity-60 pointer-events-none' : ''
+                    className={`inline-flex items-center gap-1.5 rounded-xl bg-[#00E5FF] px-3.5 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer ${
+                      uploadingKey === `q:${q.id}` ? 'opacity-60 pointer-events-none' : ''
                     }`}
                   >
                     <ImagePlus className="h-3.5 w-3.5" />
-                    {uploadingQId === q.id ? 'กำลังอัปโหลด...' : 'Upload Image (R2)'}
+                    {uploadingKey === `q:${q.id}` ? 'กำลังอัปโหลด...' : 'อัพโหลดรูปภาพ'}
                     <input
                       type="file"
                       accept="image/*"
-                      disabled={uploadingQId === q.id}
+                      disabled={uploadingKey === `q:${q.id}`}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) handleUploadQuestionImage(q.id, file);
+                        if (file) {
+                          uploadImageFile(`q:${q.id}`, file, (url) =>
+                            updateQuestion(q.id, { imageUrl: url })
+                          );
+                        }
                         e.target.value = '';
                       }}
                       className="hidden"
                     />
                   </label>
                 </div>
+                {q.imageUrl && (
+                  <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#090D16]/80 p-2.5">
+                    <img
+                      src={q.imageUrl}
+                      alt="ตัวอย่างรูปภาพโจทย์"
+                      className="h-16 w-24 rounded-lg object-cover border border-white/10 bg-black/40 shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[11px] font-semibold text-[#06D6A0]">
+                        พร้อมแสดงบนจอใหญ่ &amp; มือถือ
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate">{q.imageUrl}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateQuestion(q.id, { imageUrl: undefined })}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#FF4D6D]/30 bg-[#FF4D6D]/10 px-2.5 py-1.5 text-[11px] font-bold text-[#FF8FA3] hover:bg-[#FF4D6D]/20 cursor-pointer shrink-0"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      ลบรูป
+                    </button>
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-[11px] text-slate-400 mb-1">
@@ -559,6 +632,49 @@ export const QuestionBankEditor: React.FC<QuestionBankEditorProps> = ({
                       onChange={(e) => updateOption(q.id, opt.id, { label: e.target.value })}
                       className="flex-1 min-w-0 bg-transparent text-sm text-white focus:outline-none"
                     />
+                    {opt.imageUrl ? (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <img
+                          src={opt.imageUrl}
+                          alt={opt.label}
+                          className="h-7 w-7 rounded-md object-cover border border-white/15"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateOption(q.id, opt.id, { imageUrl: undefined })}
+                          className="rounded-md p-1 text-slate-400 hover:bg-[#FF4D6D]/15 hover:text-[#FF8FA3] cursor-pointer"
+                          title="ลบรูปตัวเลือก"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label
+                        className={`inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:border-[#00E5FF]/50 hover:text-[#00E5FF] cursor-pointer shrink-0 ${
+                          uploadingKey === `opt:${q.id}:${opt.id}`
+                            ? 'opacity-50 pointer-events-none'
+                            : ''
+                        }`}
+                        title="อัพโหลดรูปสำหรับตัวเลือกนี้"
+                      >
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingKey === `opt:${q.id}:${opt.id}`}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              uploadImageFile(`opt:${q.id}:${opt.id}`, file, (url) =>
+                                updateOption(q.id, opt.id, { imageUrl: url })
+                              );
+                            }
+                            e.target.value = '';
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    )}
                     <select
                       value={opt.discWeight ?? ''}
                       onChange={(e) => {

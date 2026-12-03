@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   Activity,
   ArrowLeft,
@@ -7,6 +8,7 @@ import {
   Compass,
   Copy,
   Crown,
+  Download,
   Edit3,
   Eye,
   FileSpreadsheet,
@@ -18,6 +20,7 @@ import {
   Pause,
   Play,
   Printer,
+  QrCode,
   RotateCcw,
   Shield,
   SkipForward,
@@ -26,6 +29,7 @@ import {
   Trophy,
   Unlock,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import { useArenaSocket } from '../../hooks/useArenaSocket';
@@ -135,6 +139,8 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
   const [hrExportBusy, setHrExportBusy] = useState(false);
   const [hrExportError, setHrExportError] = useState<string | null>(null);
   const [staffModalOpen, setStaffModalOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
   const isGameMaster = currentUser?.role === 'GAME_MASTER';
   const canEditQuestions = hasControllerPermission(currentUser, 'edit_questions');
@@ -151,6 +157,20 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
       .catch(() => {});
   }, [roomId]);
 
+  const joinUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/?join=${roomId}` : `/?join=${roomId}`;
+
+  useEffect(() => {
+    if (!qrModalOpen) return;
+    QRCode.toDataURL(joinUrl, {
+      width: 420,
+      margin: 2,
+      color: { dark: '#090D16', light: '#FFFFFF' },
+    })
+      .then(setQrDataUrl)
+      .catch(() => {});
+  }, [joinUrl, qrModalOpen]);
+
   const handleCopyJoinLink = () => {
     const url = `${window.location.origin}/?join=${roomId}`;
     navigator.clipboard?.writeText(url).catch(() => {});
@@ -166,6 +186,27 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ count }),
       });
+    } finally {
+      setBotBusy(false);
+    }
+  };
+
+  const handleResetAllPlayers = async () => {
+    const confirmed = window.confirm(
+      'ต้องการรีเซ็ตผู้เล่นช่วงทดสอบ (ล้างผู้เล่นจริงและบอททั้งหมดให้เป็น 0 และกลับไปหน้า Lobby) ใช่หรือไม่?'
+    );
+    if (!confirmed) return;
+
+    setBotBusy(true);
+    try {
+      const res = await fetch(`/api/rooms/${roomId}/players/reset`, {
+        method: 'POST',
+      });
+      if (!res.ok) {
+        sendHostCommand('host_reset_players');
+      }
+    } catch {
+      sendHostCommand('host_reset_players');
     } finally {
       setBotBusy(false);
     }
@@ -396,6 +437,14 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
             </button>
           )}
 
+          <button
+            type="button"
+            onClick={() => setQrModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#00E5FF]/45 bg-[#00E5FF]/15 px-3.5 py-2 text-xs font-bold text-[#00E5FF] hover:bg-[#00E5FF]/25 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <QrCode className="h-3.5 w-3.5" />
+            แสดง QR Code เข้าห้อง
+          </button>
           <button
             type="button"
             onClick={handleCopyJoinLink}
@@ -644,6 +693,15 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       className="rounded-xl border border-[#FF4D6D]/30 bg-[#FF4D6D]/10 px-4 py-2 text-xs font-bold text-[#FF4D6D] hover:bg-[#FF4D6D]/20 cursor-pointer disabled:opacity-40 whitespace-nowrap"
                     >
                       ล้างบอททั้งหมด
+                    </button>
+                    <button
+                      type="button"
+                      disabled={botBusy}
+                      onClick={handleResetAllPlayers}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#FFB703]/45 bg-[#FFB703]/15 px-4 py-2 text-xs font-bold text-[#FFB703] hover:bg-[#FFB703]/25 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      รีเซ็ตผู้เล่นช่วงทดสอบ (ล้างผู้เล่นเป็น 0)
                     </button>
                   </div>
                 </section>
@@ -1222,6 +1280,89 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
           onClose={() => setStaffModalOpen(false)}
           currentUser={currentUser}
         />
+      )}
+
+      {/* Room Join QR Code Modal */}
+      {qrModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 print:hidden"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQrModalOpen(false);
+          }}
+        >
+          <div className="relative w-full max-w-md rounded-3xl border border-white/15 bg-[#0D1424] p-6 sm:p-8 text-center shadow-2xl space-y-5">
+            <button
+              type="button"
+              onClick={() => setQrModalOpen(false)}
+              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+              aria-label="ปิดหน้าต่าง QR Code"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div>
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#00E5FF]/15 px-3 py-1 text-[11px] font-bold text-[#00E5FF]">
+                <QrCode className="h-3.5 w-3.5" />
+                SCAN TO JOIN · {snapshot.playerCount} ผู้เล่นในห้อง
+              </div>
+              <h2 className="mt-2 font-display text-2xl font-extrabold text-white">
+                สแกน QR Code เพื่อเข้าห้อง
+              </h2>
+            </div>
+
+            {qrDataUrl ? (
+              <div className="mx-auto inline-block rounded-2xl bg-white p-4 shadow-xl">
+                <img
+                  src={qrDataUrl}
+                  alt={`QR Code เข้าร่วมห้อง ${roomId}`}
+                  className="h-60 w-60 object-contain"
+                />
+              </div>
+            ) : (
+              <div className="mx-auto flex h-60 w-60 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xs text-slate-400">
+                กำลังสร้าง QR Code...
+              </div>
+            )}
+
+            <div>
+              <div className="text-[11px] font-semibold tracking-widest text-slate-400">
+                ROOM PIN
+              </div>
+              <div className="font-display text-5xl font-extrabold tracking-[0.16em] text-[#00E5FF] tabular-nums">
+                {roomId}
+              </div>
+              <div className="mt-2 text-xs text-slate-400 break-all">{joinUrl}</div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              {qrDataUrl && (
+                <a
+                  href={qrDataUrl}
+                  download={`game-arena-qr-${roomId}.png`}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/10"
+                >
+                  <Download className="h-4 w-4" />
+                  ดาวน์โหลด QR
+                </a>
+              )}
+              {canControlStage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQrModalOpen(false);
+                    onSwitchToStage();
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FFB703] px-4 py-2.5 text-xs font-extrabold text-[#090D16] hover:opacity-90 cursor-pointer ${
+                    qrDataUrl ? '' : 'col-span-2'
+                  }`}
+                >
+                  <Monitor className="h-4 w-4" />
+                  เปิดจอ Stage เต็มจอ
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

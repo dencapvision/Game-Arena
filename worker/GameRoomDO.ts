@@ -373,6 +373,14 @@ export class GameRoomDO {
           players,
         });
       }
+
+      if (subPath === '/players/reset' && request.method === 'POST') {
+        const snapshot = this.roomManager.resetRoomPlayers(roomId);
+        if (!snapshot) {
+          return jsonResponse({ error: 'ไม่พบห้องที่ระบุ' }, 404);
+        }
+        return jsonResponse({ snapshot });
+      }
     }
 
     if (pathname.startsWith('/api/ai/')) {

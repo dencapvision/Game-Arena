@@ -270,6 +270,46 @@ export class ArenaRoomManager {
     return room.questions;
   }
 
+  public resetRoomPlayers(roomId: string): RoomPublicSnapshot | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+
+    this.clearBotTimers(room);
+    room.players.clear();
+    room.tokenToPlayerId.clear();
+    room.roundAnswers.clear();
+    room.lastRoundResults.clear();
+    room.dirtyPlayers.clear();
+    room.recentPowerUps = [];
+    room.teamBonusScore = { red: 0, cyan: 0, amber: 0, emerald: 0, violet: 0 };
+    room.teamShields = { red: false, cyan: false, amber: false, emerald: false, violet: false };
+    room.stageCutoff = 'ALL';
+    room.stageContenderIds = [];
+    room.savedByAudienceIds.clear();
+    room.playerShields.clear();
+    room.playerBackedId.clear();
+    room.playerSupporterScore.clear();
+    room.playerCheersSent.clear();
+    room.playerLastCheerAt.clear();
+    room.playerVotes.clear();
+    room.contenderCheerCounts.clear();
+    room.audienceCheers = [];
+    room.audienceVote = null;
+    room.phase = 'LOBBY';
+    room.subState = 'INTRO';
+    room.questionIndex = 0;
+    room.timerRemainingSec = 0;
+    room.timerTotalSec = 0;
+    room.isPaused = false;
+    room.isFrozen = false;
+    room.isSuddenDeath = false;
+    room.dirty = true;
+
+    const snapshot = this.buildPublicSnapshot(room);
+    this.flushDirtyRooms();
+    return snapshot;
+  }
+
   public getPlayerByToken(roomId: string, token: string): PlayerRecord | null {
     const room = this.rooms.get(roomId);
     if (!room) return null;
@@ -545,7 +585,8 @@ export class ArenaRoomManager {
     if (
       (type === 'host_set_stage_cutoff' ||
         type === 'host_start_audience_vote' ||
-        type === 'host_close_audience_vote') &&
+        type === 'host_close_audience_vote' ||
+        type === 'host_reset_players') &&
       meta.role === 'host'
     ) {
       this.handleHostCommand(room, type, msg);
@@ -796,6 +837,11 @@ export class ArenaRoomManager {
       case 'host_close_audience_vote':
       case 'CLOSE_AUDIENCE_VOTE': {
         this.closeAudienceVote(room.roomId);
+        break;
+      }
+      case 'host_reset_players':
+      case 'RESET_PLAYERS': {
+        this.resetRoomPlayers(room.roomId);
         break;
       }
       default:

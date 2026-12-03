@@ -282,7 +282,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
 
       {/* Main Projector Stage Canvas */}
       <main className="flex-1 mx-auto w-full max-w-[1440px] px-6 lg:px-10 py-8 flex flex-col justify-center">
-        {/* ==================== STAGE: LOBBY (QR + PIN + 5 TEAMS) ==================== */}
+        {/* ==================== STAGE: LOBBY (QR + PIN + SOLO CONTENDERS) ==================== */}
         {snapshot.phase === 'LOBBY' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
             <div className="lg:col-span-5 rounded-3xl border border-white/10 bg-[#121A2B] p-8 flex flex-col items-center justify-center text-center">
@@ -342,7 +342,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                           <span className="text-xl shrink-0">{p.avatar}</span>
                           <div className="min-w-0">
                             <div className="font-display text-sm font-bold text-white truncate">
-                              {p.nickname}
+                              {p.fullName ? `${p.nickname} ${p.fullName}` : p.nickname}
                             </div>
                             <div className="text-[10px] font-mono-num text-[#00E5FF]">
                               พร้อมลุย #{p.rank}

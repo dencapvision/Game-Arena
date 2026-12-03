@@ -58,7 +58,7 @@ function requireGameMaster(
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '10mb' }));
 
   const roomManager = new ArenaRoomManager();
 
@@ -235,6 +235,63 @@ async function startServer() {
       return;
     }
     res.json({ snapshot });
+  });
+
+  app.post('/api/rooms/:roomId/players/reset', (req, res) => {
+    const snapshot = roomManager.resetRoomPlayers(req.params.roomId);
+    if (!snapshot) {
+      res.status(404).json({ error: 'ไม่พบห้องที่ระบุ' });
+      return;
+    }
+    res.json({ snapshot });
+  });
+
+  const mediaDir = path.join(__dirname, 'server', 'data', 'media');
+
+  app.post('/api/media/upload', (req, res) => {
+    try {
+      const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
+      const rawFilename = typeof req.body?.filename === 'string' ? req.body.filename : 'image';
+      const match = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i.exec(
+        dataUrl.trim()
+      );
+      if (!match) {
+        res.status(400).json({ error: 'รองรับเฉพาะไฟล์รูปภาพ PNG, JPG, WEBP หรือ GIF แบบ Base64' });
+        return;
+      }
+
+      const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+      const buffer = Buffer.from(match[2], 'base64');
+      if (buffer.length === 0 || buffer.length > 6 * 1024 * 1024) {
+        res.status(400).json({ error: 'ขนาดรูปภาพต้องไม่เกิน 6 MB' });
+        return;
+      }
+
+      if (!fs.existsSync(mediaDir)) {
+        fs.mkdirSync(mediaDir, { recursive: true });
+      }
+
+      const safeBase = rawFilename
+        .replace(/\.[^.]+$/, '')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 32) || 'img';
+      const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeBase}.${ext}`;
+      fs.writeFileSync(path.join(mediaDir, fileName), buffer);
+
+      res.status(201).json({ url: `/api/media/${fileName}` });
+    } catch {
+      res.status(500).json({ error: 'ไม่สามารถอัปโหลดรูปภาพได้' });
+    }
+  });
+
+  app.get('/api/media/:file', (req, res) => {
+    const safeFile = path.basename(req.params.file);
+    const fullPath = path.join(mediaDir, safeFile);
+    if (!fs.existsSync(fullPath)) {
+      res.status(404).json({ error: 'ไม่พบไฟล์รูปภาพ' });
+      return;
+    }
+    res.sendFile(fullPath);
   });
 
   app.post('/api/ai/team-report', async (req, res) => {

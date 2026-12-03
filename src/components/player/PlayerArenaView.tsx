@@ -54,6 +54,33 @@ interface PlayerArenaViewProps {
 const OPTION_KEYS = ['A', 'B', 'C', 'D'];
 const OPTION_ACCENTS = ['#FF4D6D', '#00E5FF', '#FFB703', '#06D6A0'];
 
+const PHASE_RULES_RECAP: Record<string, string[]> = {
+  WARMUP: [
+    'ตอบคำถามสั้นๆ หรือส่งคำตอบสดขึ้นจอใหญ่เพื่ออุ่นเครื่อง',
+    'เก็บคะแนนเริ่มต้นก่อนเข้าสู่รอบคัดเลือก',
+  ],
+  DISC_TEST: [
+    'เลือกคำตอบที่ตรงกับสัญชาตญาณของคุณที่สุด ไม่มีถูกหรือผิด',
+    'ระบบจะวิเคราะห์ DISC Playing Style ของคุณทันที',
+  ],
+  SPEED_BATTLE: [
+    'ยิ่งกดตอบไวและถูกต้อง ยิ่งได้โบนัสความเร็วสูง',
+    'ตอบถูกต่อเนื่องเพื่อสะสม Streak Combo ไต่อันดับ',
+  ],
+  CRAZY_CHOICE: [
+    'ทายใจคนส่วนใหญ่ในห้องให้ถูก เพื่อรับคะแนนหลัก',
+    'เสียงส่วนน้อยสายแรร์ก็มีลุ้นโบนัสพิเศษ!',
+  ],
+  CHALLENGE_MODE: [
+    'ใช้ไหวพริบ ความจำ และการสังเกตภาพ/เสียงให้แม่นยำ',
+    'โฟกัสเต็มที่ก่อนเวลาจะหมดลงในแต่ละข้อ',
+  ],
+  FINAL_BATTLE: [
+    'รอบชิงสุดเดือด คะแนนสูงขึ้นและลุ้นพลิกเกมได้ทุกข้อ',
+    'ใช้การ์ดพลัง (2X · Steal · Shield · Risk) ให้ถูกจังหวะ!',
+  ],
+};
+
 export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   roomId,
   nickname,
@@ -104,6 +131,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   const [sharedCardUrl, setSharedCardUrl] = useState<string | null>(null);
   const [sharedCardCopied, setSharedCardCopied] = useState(false);
   const [cardUploadError, setCardUploadError] = useState<string | null>(null);
+  const [hypeTaps, setHypeTaps] = useState(0);
 
   const questionAppearRef = useRef<number>(Date.now());
   const prevSubStateRef = useRef<string>('');
@@ -117,6 +145,10 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     setArmedPowerUp(null);
     questionAppearRef.current = Date.now();
   }, [currentQuestion?.id, snapshot?.phase]);
+
+  useEffect(() => {
+    setHypeTaps(0);
+  }, [snapshot?.phase]);
 
   // Sync DISC progress index with server if reconnecting mid-test
   useEffect(() => {
@@ -344,46 +376,41 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
           <>
         {/* ==================== LOBBY ==================== */}
         {snapshot.phase === 'LOBBY' && (
-          <div className="flex-1 flex flex-col justify-between py-2">
-            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6 text-center">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <div className="flex-1 flex flex-col gap-5 py-2">
+            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6 sm:p-7 text-center space-y-4">
+              <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
                 Room PIN {snapshot.roomId} · ผู้เล่นในสนาม {snapshot.playerCount} คน
               </div>
-              <h1 className="mt-2 font-display text-2xl font-extrabold text-balance">
+              <h1 className="font-display text-3xl font-extrabold text-balance leading-tight">
                 พร้อมลงสนามแล้ว!
               </h1>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed">
                 เงยหน้ามองจอใหญ่รอสัญญาณจากวิทยากร เมื่อเริ่มเกมปุ่มจะเด้งขึ้นมาบนจอมือถือทันที
               </p>
 
-              <div className="mt-5 grid grid-cols-2 gap-3 text-left">
-                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3.5">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">โหมดการแข่งขัน</div>
-                  <div className="mt-1 font-display text-base font-bold text-[#00E5FF]">
+              <div className="pt-2 grid grid-cols-1 gap-3 text-left">
+                <div className="rounded-2xl bg-slate-100 dark:bg-[#0F172A] p-4 sm:p-5">
+                  <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                    โหมดการแข่งขัน
+                  </div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-[#00E5FF]">
                     Solo Battle
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-1 text-base text-slate-600 dark:text-slate-300">
                     คัดเลือก Top 20 → 10 → 5
-                  </div>
-                </div>
-                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3.5">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">การ์ดพลังรอบชิง</div>
-                  <div className="mt-1 font-display text-base font-bold">4 ใบพร้อมใช้</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    2X · Steal · Shield · Risk
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="mt-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-4">
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6 sm:p-7 space-y-3">
+              <div className="text-sm font-bold text-slate-500 dark:text-slate-400">
                 กติกา 3 ข้อสำหรับผู้เล่น
               </div>
-              <ul className="mt-2 space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
+              <ul className="space-y-3 text-base sm:text-lg text-slate-700 dark:text-slate-200 leading-relaxed">
                 <li>1. กดตอบให้ไวและแม่นยำ ยิ่งเร็วยิ่งได้โบนัสความเร็ว</li>
                 <li>2. ทุกการตัดสินใจจะถูกวิเคราะห์เป็น DISC Playing Style ของคุณ</li>
-                <li>3. สลับแอปไปตอบแชทได้ กลับมากดต่อทีมและคะแนนเดิมทันที</li>
+                <li>3. สลับแอปไปตอบแชทได้ กลับมากดเล่นต่อด้วยคะแนนเดิมทันที</li>
               </ul>
             </div>
           </div>
@@ -525,8 +552,98 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                 </div>
               </div>
 
-              {/* Phase intro or intermission */}
-              {(snapshot.subState === 'INTRO' || snapshot.subState === 'LEADERBOARD') && (
+              {/* Phase INTRO: Welcome + Rules Recap + Hype */}
+              {snapshot.subState === 'INTRO' && (
+                <div className="flex-1 flex flex-col justify-center gap-4 py-2">
+                  <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 sm:p-6 space-y-4">
+                    {/* 1. Welcome Header */}
+                    <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-white/10">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#00E5FF]/15 border border-[#00E5FF]/40 text-2xl">
+                          {playerState.avatar}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-[#00E5FF]">
+                            {phaseMeta.label} · {phaseMeta.duration}
+                          </div>
+                          <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
+                            ยินดีต้อนรับสู่ด่านนี้, {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}!
+                          </h2>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="font-mono-num text-sm font-extrabold text-[#FFB703]">
+                          #{playerState.rank}
+                        </div>
+                        <div className="font-mono-num text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {playerState.score.toLocaleString()} pts
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 2. Phase-Specific Rules Recap */}
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className="font-display text-xl font-extrabold"
+                          style={{ color: phaseMeta.accent }}
+                        >
+                          {phaseMeta.thaiLabel}
+                        </span>
+                        <span className="rounded-full bg-[#9B5DE5]/15 px-3 py-1 text-[11px] font-bold text-[#9B5DE5] dark:text-[#C79BFF]">
+                          Solo: Top 20 → Top 10 → Top 5
+                        </span>
+                      </div>
+
+                      <ul className="space-y-2 rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed">
+                        {(PHASE_RULES_RECAP[snapshot.phase] ?? [
+                          'อ่านคำถามบนจอใหญ่และเลือกคำตอบบนมือถือให้ไวที่สุด',
+                          'สะสมคะแนนเพื่อไต่อันดับขึ้นเวที',
+                        ]).map((rule, idx) => (
+                          <li key={idx} className="flex items-start gap-2">
+                            <span className="font-mono-num font-bold text-[#00E5FF] shrink-0">
+                              {idx + 1}.
+                            </span>
+                            <span>{rule}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    {snapshot.isFrozen && (
+                      <div className="rounded-xl bg-[#00E5FF]/15 px-4 py-2.5 text-xs font-bold text-[#00E5FF]">
+                        SCORE FREEZE — คะแนนถูกล็อกชั่วคราวเพื่อลุ้นผลรอบตัดสิน!
+                      </div>
+                    )}
+
+                    {/* 3. Hype / Readiness CTA */}
+                    <div className="rounded-2xl bg-gradient-to-r from-[#FFB703]/20 via-[#FF4D6D]/15 to-[#00E5FF]/20 border border-[#FFB703]/40 p-4 text-center space-y-3">
+                      <div className="font-display text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                        🔥 เตรียมนิ้วให้พร้อม! 3... 2... 1... ลุย!
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHypeTaps((c) => c + 1);
+                          triggerHaptic(18);
+                          playTapSound();
+                        }}
+                        className="min-h-[50px] w-full rounded-xl bg-gradient-to-r from-[#FFB703] to-[#FF4D6D] px-5 py-3 font-display text-base font-extrabold text-[#090D16] flex items-center justify-center gap-2 shadow-md active:scale-95 transition-transform cursor-pointer"
+                      >
+                        <span>กดส่งพลังพร้อมลุย ⚡</span>
+                        {hypeTaps > 0 && (
+                          <span className="rounded-full bg-[#090D16]/20 px-2.5 py-0.5 font-mono-num text-sm font-black">
+                            {hypeTaps}
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Phase LEADERBOARD intermission */}
+              {snapshot.subState === 'LEADERBOARD' && (
                 <div className="flex-1 flex flex-col items-center justify-center text-center">
                   <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6">
                     <div
@@ -536,14 +653,10 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                       {phaseMeta.label} · {phaseMeta.duration}
                     </div>
                     <h2 className="mt-2 font-display text-2xl font-extrabold text-balance">
-                      {snapshot.subState === 'LEADERBOARD'
-                        ? 'เช็กอันดับบนจอใหญ่!'
-                        : phaseMeta.thaiLabel}
+                      เช็กอันดับบนจอใหญ่!
                     </h2>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                      {snapshot.subState === 'LEADERBOARD'
-                        ? `ตอนนี้อยู่อันดับ #${playerState.rank} (${playerState.score.toLocaleString()} คะแนน) เตรียมตัวสำหรับข้อถัดไป`
-                        : 'ตั้งสมาธิเตรียมนิ้วให้พร้อม วิทยากรกำลังจะกดเริ่มข้อต่อไป'}
+                      {`ตอนนี้อยู่อันดับ #${playerState.rank} (${playerState.score.toLocaleString()} คะแนน) เตรียมตัวสำหรับข้อถัดไป`}
                     </p>
                     {snapshot.isFrozen && (
                       <div className="mt-4 rounded-xl bg-[#00E5FF]/15 px-4 py-2.5 text-xs font-bold text-[#00E5FF]">
