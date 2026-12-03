@@ -846,74 +846,68 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                         {currentQuestion.inputMode === 'word_cloud' &&
                           currentQuestion.options.length > 0 && (
                             <div>
-                              <div className="mb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                              <div className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                                 แตะเลือกคำแนะนำไว หรือพิมพ์คำของคุณเอง (1-3 คำ):
                               </div>
-                              <div className="flex flex-wrap gap-2">
+                              <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5">
                                 {currentQuestion.options.map((opt) => (
                                   <button
                                     key={opt.id}
                                     type="button"
                                     disabled={snapshot.isPaused}
-                                    onClick={() => setTextInput(opt.label)}
-                                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold active:scale-95 transition-transform cursor-pointer ${
+                                    onClick={() => {
+                                      triggerHaptic(12);
+                                      setTextInput(opt.label);
+                                    }}
+                                    className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-left text-xs sm:text-sm font-semibold active:scale-95 transition-transform cursor-pointer ${
                                       textInput.trim() === opt.label
                                         ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF]'
                                         : 'border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] text-slate-700 dark:text-slate-200'
                                     }`}
                                   >
-                                    {opt.emoji && <span>{opt.emoji}</span>}
-                                    <span>{opt.label}</span>
+                                    {opt.emoji && <span className="shrink-0">{opt.emoji}</span>}
+                                    <span className="leading-snug">{opt.label}</span>
                                   </button>
                                 ))}
                               </div>
                             </div>
                           )}
 
-                        {/* Quick Emoji Picker Grid */}
-                        <div>
-                          <div className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                            แตะเลือกอิโมจิด่วน หรือพิมพ์เพิ่มเติม:
-                          </div>
-                          <div className="grid grid-cols-5 gap-2">
-                            {[
-                              '🔥',
-                              '🚀',
-                              '⚡',
-                              '😄',
-                              '😎',
-                              '🥳',
-                              '🤩',
-                              '🥰',
-                              '💪',
-                              '👏',
-                              '❤️',
-                              '🎯',
-                              '💡',
-                              '🌟',
-                              '🏆',
-                              '☕',
-                              '😴',
-                              '🤯',
-                              '😂',
-                              '🙌',
-                            ].map((emo) => (
-                              <button
-                                key={emo}
-                                type="button"
-                                disabled={snapshot.isPaused}
-                                onClick={() => {
-                                  triggerHaptic(12);
-                                  setTextInput((prev) => `${prev}${emo}`.slice(0, 120));
-                                }}
-                                className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] text-2xl flex items-center justify-center hover:border-[#00E5FF]/60 active:scale-90 transition-transform cursor-pointer disabled:opacity-45"
-                                aria-label={`เลือกอิโมจิ ${emo}`}
-                              >
-                                {emo}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                        {/* Quick Emoji Picker Grid (40 mood & feeling emojis; hidden on wu-2 / superpower options) */}
+                        {currentQuestion.id !== 'wu-2' &&
+                          currentQuestion.options.length === 0 && (
+                            <div>
+                              <div className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                แตะเลือกอิโมจิด่วน หรือพิมพ์เพิ่มเติม:
+                              </div>
+                              <div className="grid grid-cols-5 gap-1.5 max-h-60 overflow-y-auto pr-0.5">
+                                {[
+                                  '🔥', '🚀', '⚡', '😄', '😎',
+                                  '🥳', '🤩', '🥰', '💪', '👏',
+                                  '❤️', '🎯', '💡', '🌟', '🏆',
+                                  '☕', '😴', '🤯', '😂', '🙌',
+                                  '🥺', '😭', '😤', '🫠', '🤔',
+                                  '😇', '🤗', '🌈', '🍀', '🔋',
+                                  '🪫', '🍕', '🧋', '🎵', '🎉',
+                                  '✨', '👑', '🦋', '🐢', '🦊',
+                                ].map((emo) => (
+                                  <button
+                                    key={emo}
+                                    type="button"
+                                    disabled={snapshot.isPaused}
+                                    onClick={() => {
+                                      triggerHaptic(12);
+                                      setTextInput((prev) => `${prev}${emo}`.slice(0, 120));
+                                    }}
+                                    className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] text-2xl flex items-center justify-center hover:border-[#00E5FF]/60 active:scale-90 transition-transform cursor-pointer disabled:opacity-45"
+                                    aria-label={`เลือกอิโมจิ ${emo}`}
+                                  >
+                                    {emo}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
 
                         <input
                           type="text"
