@@ -7,6 +7,22 @@ export function GeniMascot({
   size?: number;
   className?: string;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (!imgFailed) {
+    return (
+      <img
+        src="/assets/geni-mascot.png"
+        alt="Geni Mascot"
+        width={size}
+        height={size}
+        onError={() => setImgFailed(true)}
+        style={{ width: size, height: size }}
+        className={`object-contain rounded-2xl ${className}`}
+      />
+    );
+  }
+
   return (
     <svg
       width={size}

@@ -715,11 +715,32 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     </div>
                   </div>
 
+                  {/* Dedicated 05B Pose Match Challenge Stage Guide Banner */}
+                  {snapshot.phase === 'POSE_GAME' && currentQuestion.imageUrl && (
+                    <div className="hero-prism-bg rounded-3xl p-4 sm:p-5">
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 rounded-full border border-[#f4d0a4]/30 bg-[#5c244c]/70 px-3.5 py-1 text-xs font-extrabold text-[#f4d0a4]">
+                          <Sparkles className="h-3.5 w-3.5" />
+                          05B · POSE MATCH CHALLENGE STAGE GUIDE
+                        </span>
+                        <span className="text-xs font-semibold text-[#f8eff6]/75">
+                          ทำท่าให้เหมือนภาพต้นแบบบนเวที!
+                        </span>
+                      </div>
+                      <img
+                        src={currentQuestion.imageUrl}
+                        alt={currentQuestion.prompt}
+                        className="mx-auto max-h-[420px] w-full rounded-2xl border border-[rgba(244,208,164,0.22)] bg-[#110711]/80 object-contain shadow-2xl"
+                      />
+                    </div>
+                  )}
+
                   {/* Visual Scenes (Challenge Mode + Crazy Choice image/video questions) */}
-                  {(snapshot.phase === 'CHALLENGE_MODE' ||
-                    Boolean(currentQuestion.visualSceneId) ||
-                    Boolean(currentQuestion.imageUrl) ||
-                    Boolean(currentQuestion.videoUrl)) && (
+                  {snapshot.phase !== 'POSE_GAME' &&
+                    (snapshot.phase === 'CHALLENGE_MODE' ||
+                      Boolean(currentQuestion.visualSceneId) ||
+                      Boolean(currentQuestion.imageUrl) ||
+                      Boolean(currentQuestion.videoUrl)) && (
                     <div className="py-2">
                       <ChallengeVisuals question={currentQuestion} subState={snapshot.subState} />
                     </div>
