@@ -90,6 +90,18 @@ export default {
       return authStub.fetch(new Request(internalUrl.toString(), request));
     }
 
+    // 1.6. Standalone /vote -> route to dedicated __VOTE_STORE__ DO
+    if (
+      pathname === '/api/vote' ||
+      pathname === '/api/vote/cast' ||
+      pathname === '/api/vote/host'
+    ) {
+      const internalUrl = new URL(request.url);
+      internalUrl.pathname = pathname.replace(/^\/api\/vote/, '/internal/vote');
+      const voteStub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName('__VOTE_STORE__'));
+      return voteStub.fetch(new Request(internalUrl.toString(), request));
+    }
+
     // 2. R2 Media Upload: POST /api/media/upload
     if (pathname === '/api/media/upload' && request.method === 'POST') {
       if (!env.ARENA_ASSETS) {

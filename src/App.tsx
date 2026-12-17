@@ -10,6 +10,7 @@ import { PlayerArenaView } from './components/player/PlayerArenaView';
 import { ArenaEntryPortal } from './components/portal/ArenaEntryPortal';
 import { OfflineIndicator } from './components/shared/PWAControls';
 import { StageArenaView } from './components/stage/StageArenaView';
+import { VoteArenaPage } from './components/vote/VoteArenaPage';
 import { getSavedPlayerToken } from './hooks/useArenaSocket';
 import {
   clearAuthSession,
@@ -34,7 +35,13 @@ type ActiveRoute =
     }
   | { view: 'stage'; roomId: string }
   | { view: 'host-login'; initialRoomId?: string }
-  | { view: 'host'; roomId: string };
+  | { view: 'host'; roomId: string }
+  | { view: 'vote' };
+
+function isVoteUrl(pathname: string, params: URLSearchParams): boolean {
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  return normalizedPath === '/vote' || params.has('vote');
+}
 
 function isHostUrl(pathname: string, params: URLSearchParams): boolean {
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
@@ -44,6 +51,10 @@ function isHostUrl(pathname: string, params: URLSearchParams): boolean {
 function getInitialRouteFromUrl(): ActiveRoute {
   if (typeof window === 'undefined') return { view: 'portal' };
   const params = new URLSearchParams(window.location.search);
+
+  if (isVoteUrl(window.location.pathname, params)) {
+    return { view: 'vote' };
+  }
 
   const stagePin = params.get('stage');
   if (stagePin && /^\d{6}$/.test(stagePin)) {
@@ -248,6 +259,8 @@ export default function App() {
           }
         />
       )}
+
+      {route.view === 'vote' && <VoteArenaPage onBackToArena={goPortal} />}
 
       <OfflineIndicator />
     </>

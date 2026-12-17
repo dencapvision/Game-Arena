@@ -19,6 +19,7 @@ import {
   type ControllerUser,
 } from './server/authService.ts';
 import { ArenaRoomManager } from './server/roomEngine.ts';
+import { applyHostVoteAction, castVote, getVoteState } from './server/voteService.ts';
 import type { ArenaQuestion } from './src/shared/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -61,6 +62,37 @@ async function startServer() {
   app.use(express.json({ limit: '10mb' }));
 
   const roomManager = new ArenaRoomManager();
+
+  // ==================== STANDALONE /vote ROUTES ====================
+  app.get('/api/vote', (_req, res) => {
+    res.json({ state: getVoteState() });
+  });
+
+  app.post('/api/vote/cast', (req, res) => {
+    try {
+      const contestantId = Number(req.body?.contestantId);
+      if (!Number.isFinite(contestantId)) {
+        res.status(400).json({ error: 'รหัสผู้เข้าประกวดไม่ถูกต้อง' });
+        return;
+      }
+      const state = castVote(contestantId);
+      res.json({ state });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'ไม่สามารถบันทึกคะแนนโหวตได้';
+      res.status(400).json({ error: message });
+    }
+  });
+
+  app.post('/api/vote/host', (req, res) => {
+    try {
+      const action = typeof req.body?.action === 'string' ? req.body.action : '';
+      const state = applyHostVoteAction(action, req.body ?? {});
+      res.json({ state });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'ไม่สามารถดำเนินการจัดการโหวตได้';
+      res.status(400).json({ error: message });
+    }
+  });
 
   // ==================== REST API ROUTES ====================
   app.get('/api/health', (_req, res) => {

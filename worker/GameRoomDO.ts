@@ -1,4 +1,10 @@
 import { ArenaRoomManager } from '../server/roomEngine.ts';
+import {
+  DEFAULT_VOTE_TITLE,
+  INITIAL_CONTESTANTS,
+  type Contestant,
+  type VoteState,
+} from '../src/data/mockContestants.ts';
 import type {
   ArenaQuestion,
   PlayerAIInsight,
@@ -35,6 +41,7 @@ interface DOStorageAdapter extends StaffStorageAdapter {
 }
 
 const CUSTOM_QUESTIONS_KEY = 'custom_questions';
+const VOTE_STATE_KEY = 'vote_state';
 
 export class GameRoomDO {
   private readonly roomManager: ArenaRoomManager;
@@ -281,6 +288,10 @@ export class GameRoomDO {
 
     if (pathname.startsWith('/internal/auth/')) {
       return this.handleAuthRequest(request, pathname);
+    }
+
+    if (pathname === '/internal/vote' || pathname.startsWith('/internal/vote/')) {
+      return this.handleVoteRequest(request, pathname);
     }
 
     await this.ensureCustomQuestionsLoaded();
@@ -649,5 +660,139 @@ ${topPerformers || '- ยังไม่มีข้อมูลผู้เล�
         error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการวิเคราะห์ตัวตนด้วย AI';
       return jsonResponse({ error: message }, 500);
     }
+  }
+
+  private computeVoteTotal(contestants: Contestant[]): number {
+    return contestants.reduce((sum, c) => sum + (Number.isFinite(c.votes) ? c.votes : 0), 0);
+  }
+
+  private async loadVoteState(): Promise<VoteState> {
+    const storage = this.getDOStorage();
+    const saved = await storage.get<Partial<VoteState>>(VOTE_STATE_KEY);
+    if (!saved || !Array.isArray(saved.contestants)) {
+      const contestants = INITIAL_CONTESTANTS.map((c) => ({ ...c }));
+      const initial: VoteState = {
+        title: DEFAULT_VOTE_TITLE,
+        votingOpen: true,
+        contestants,
+        totalVotes: this.computeVoteTotal(contestants),
+        updatedAt: Date.now(),
+      };
+      await storage.put(VOTE_STATE_KEY, initial);
+      return initial;
+    }
+    const contestants = saved.contestants.map((c) => ({ ...c }));
+    return {
+      title: typeof saved.title === 'string' && saved.title.trim() ? saved.title : DEFAULT_VOTE_TITLE,
+      votingOpen: typeof saved.votingOpen === 'boolean' ? saved.votingOpen : true,
+      contestants,
+      totalVotes: this.computeVoteTotal(contestants),
+      updatedAt: typeof saved.updatedAt === 'number' ? saved.updatedAt : Date.now(),
+    };
+  }
+
+  private async saveVoteState(state: VoteState): Promise<VoteState> {
+    const normalized: VoteState = {
+      ...state,
+      totalVotes: this.computeVoteTotal(state.contestants),
+      updatedAt: Date.now(),
+    };
+    await this.getDOStorage().put(VOTE_STATE_KEY, normalized);
+    return normalized;
+  }
+
+  private async handleVoteRequest(request: Request, pathname: string): Promise<Response> {
+    if (pathname === '/internal/vote' && request.method === 'GET') {
+      const state = await this.loadVoteState();
+      return jsonResponse({ state });
+    }
+
+    if (pathname === '/internal/vote/cast' && request.method === 'POST') {
+      try {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const contestantId = Number(body.contestantId);
+        if (!Number.isFinite(contestantId)) {
+          return jsonResponse({ error: 'รหัสผู้เข้าประกวดไม่ถูกต้อง' }, 400);
+        }
+        const state = await this.loadVoteState();
+        if (!state.votingOpen) {
+          return jsonResponse({ error: 'ระบบปิดรับโหวตชั่วคราว' }, 400);
+        }
+        const target = state.contestants.find((c) => c.id === contestantId);
+        if (!target) {
+          return jsonResponse({ error: 'ไม่พบหมายเลขผู้เข้าประกวดที่เลือก' }, 400);
+        }
+        target.votes += 1;
+        const saved = await this.saveVoteState(state);
+        return jsonResponse({ state: saved });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'ไม่สามารถบันทึกคะแนนโหวตได้';
+        return jsonResponse({ error: message }, 400);
+      }
+    }
+
+    if (pathname === '/internal/vote/host' && request.method === 'POST') {
+      try {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const action = typeof body.action === 'string' ? body.action : '';
+        const state = await this.loadVoteState();
+
+        switch (action) {
+          case 'toggle_open': {
+            state.votingOpen =
+              typeof body.votingOpen === 'boolean' ? body.votingOpen : !state.votingOpen;
+            return jsonResponse({ state: await this.saveVoteState(state) });
+          }
+          case 'reset_votes': {
+            state.contestants = state.contestants.map((c) => ({ ...c, votes: 0 }));
+            return jsonResponse({ state: await this.saveVoteState(state) });
+          }
+          case 'update_contestant': {
+            const id = Number(body.id);
+            const target = state.contestants.find((c) => c.id === id);
+            if (!target) {
+              return jsonResponse({ error: 'ไม่พบผู้เข้าประกวดที่ต้องการแก้ไข' }, 400);
+            }
+            if (typeof body.name === 'string' && body.name.trim()) {
+              target.name = body.name.trim().slice(0, 80);
+            }
+            if (typeof body.code === 'string' && body.code.trim()) {
+              target.code = body.code.trim().slice(0, 12);
+            }
+            return jsonResponse({ state: await this.saveVoteState(state) });
+          }
+          case 'add_contestant': {
+            const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+            if (!name) {
+              return jsonResponse({ error: 'กรุณาระบุชื่อผู้เข้าประกวด' }, 400);
+            }
+            const nextId = state.contestants.reduce((max, c) => Math.max(max, c.id), 0) + 1;
+            const code =
+              typeof body.code === 'string' && body.code.trim()
+                ? body.code.trim().slice(0, 12)
+                : String(nextId).padStart(2, '0');
+            state.contestants.push({ id: nextId, code, name, votes: 0 });
+            return jsonResponse({ state: await this.saveVoteState(state) });
+          }
+          case 'set_title': {
+            const title = typeof body.title === 'string' ? body.title.trim().slice(0, 120) : '';
+            if (!title) {
+              return jsonResponse({ error: 'กรุณาระบุหัวข้อการโหวต' }, 400);
+            }
+            state.title = title;
+            return jsonResponse({ state: await this.saveVoteState(state) });
+          }
+          default:
+            return jsonResponse({ error: 'คำสั่งจัดการโหวตไม่ถูกต้อง' }, 400);
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'ไม่สามารถดำเนินการจัดการโหวตได้';
+        return jsonResponse({ error: message }, 400);
+      }
+    }
+
+    return jsonResponse({ error: 'Not Found' }, 404);
   }
 }
