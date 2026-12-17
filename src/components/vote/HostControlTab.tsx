@@ -176,60 +176,72 @@ export const HostControlTab: React.FC<HostControlTabProps> = ({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Top Status & Quick Actions */}
-      <div className="rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#f4d0a4]">
-            <Shield className="h-3.5 w-3.5" />
-            ควบคุมโดย: {user.name}
+    <div className="space-y-5">
+      {/* Top Sleek Plum Luxury Status & Voting Control Card */}
+      <div className="hero-prism-bg rounded-3xl p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#f4d0a4]">
+              <Shield className="h-3.5 w-3.5" />
+              ควบคุมโดย: {user.name}
+            </div>
+            <h2 className="font-heading text-lg sm:text-xl font-extrabold text-rose-gold">
+              Host Control Panel
+            </h2>
+            <p className="text-xs text-[#f8eff6]/70">
+              คะแนนรวม {state.totalVotes.toLocaleString()} โหวต
+            </p>
           </div>
-          <h2 className="font-heading text-xl font-extrabold text-rose-gold">
-            Host Vote Control Panel
-          </h2>
-          <p className="text-xs text-[#f8eff6]/65">
-            สถานะปัจจุบัน:{' '}
-            <span className={state.votingOpen ? 'text-emerald-300 font-bold' : 'text-[#ff7597] font-bold'}>
-              {state.votingOpen ? 'เปิดรับโหวตอยู่' : 'ปิดรับโหวตชั่วคราว'}
-            </span>{' '}
-            · คะแนนรวม {state.totalVotes.toLocaleString()} โหวต
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void onHostAction('toggle_open')}
-            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs sm:text-sm font-extrabold transition-all cursor-pointer disabled:opacity-50 ${
-              state.votingOpen
-                ? 'border border-[#ff7597]/45 bg-[#ff7597]/15 text-[#ff7597] hover:bg-[#ff7597]/25'
-                : 'bar-gold-gradient text-[#110711] hover:brightness-105'
-            }`}
-          >
-            <Power className="h-4 w-4" />
-            {state.votingOpen ? 'ปิดรับโหวต' : 'เปิดรับโหวต'}
-          </button>
 
           <button
             type="button"
             onClick={handleCopyVoteUrl}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(244,208,164,0.2)] bg-[#110711] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#f4d0a4] hover:bg-[#281628] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(244,208,164,0.22)] bg-[#110711]/80 px-3 py-1.5 text-[11px] font-semibold text-[#f4d0a4] hover:bg-[#281628] cursor-pointer shrink-0"
           >
-            {copiedLink ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-            {copiedLink ? 'คัดลอกลิงก์ /vote แล้ว' : 'คัดลอกลิงก์ /vote'}
+            {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+            {copiedLink ? 'คัดลอกแล้ว' : 'ลิงก์ /vote'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={busy || state.votingOpen}
+            onClick={() => void onHostAction('toggle_open')}
+            className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-extrabold transition-all cursor-pointer disabled:opacity-50 ${
+              state.votingOpen
+                ? 'bar-gold-gradient text-[#110711] ring-2 ring-[#f4d0a4]/60'
+                : 'border border-[rgba(244,208,164,0.2)] bg-[#110711]/70 text-[#f4d0a4] hover:bg-[#281628]'
+            }`}
+          >
+            <Power className="h-4 w-4" />
+            เปิดรับโหวตสด
           </button>
 
           <button
             type="button"
-            disabled={busy}
-            onClick={() => void handleResetVotes()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#ff7597]/30 bg-[#110711] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#ff7597] hover:bg-[#ff7597]/15 cursor-pointer disabled:opacity-50"
+            disabled={busy || !state.votingOpen}
+            onClick={() => void onHostAction('toggle_open')}
+            className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-extrabold transition-all cursor-pointer disabled:opacity-50 ${
+              !state.votingOpen
+                ? 'bar-pink-gradient text-white ring-2 ring-[#ff7597]/60'
+                : 'border border-[#ff7597]/35 bg-[#110711]/70 text-[#ff7597] hover:bg-[#ff7597]/15'
+            }`}
           >
-            <RotateCcw className="h-4 w-4" />
-            รีเซ็ตคะแนนทั้งหมด
+            <Power className="h-4 w-4" />
+            ปิดรับโหวต
           </button>
         </div>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void handleResetVotes()}
+          className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#ff7597]/35 bg-[#110711]/75 px-4 py-2 text-xs sm:text-sm font-bold text-[#ff7597] hover:bg-[#ff7597]/15 cursor-pointer disabled:opacity-50"
+        >
+          <RotateCcw className="h-4 w-4" />
+          รีเซ็ตคะแนนเสียงทั้งหมดเป็น 0
+        </button>
       </div>
 
       {/* Edit Event Title */}
@@ -269,7 +281,7 @@ export const HostControlTab: React.FC<HostControlTabProps> = ({
           </h3>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-2.5">
           {state.contestants.map((c) => {
             const draft = nameDrafts[c.id] ?? c.name;
             const changed = draft.trim() !== c.name;

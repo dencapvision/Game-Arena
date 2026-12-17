@@ -163,7 +163,7 @@ export const VoteArenaPage: React.FC<VoteArenaPageProps> = ({ onBackToArena }) =
 
       <main
         className={`flex-1 mx-auto w-full px-4 py-6 ${
-          activeTab === 'projector' ? 'max-w-[1400px]' : 'max-w-5xl'
+          activeTab === 'projector' ? 'max-w-5xl' : 'max-w-md'
         }`}
       >
         {error && (
