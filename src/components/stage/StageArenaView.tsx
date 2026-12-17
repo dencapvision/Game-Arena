@@ -725,6 +725,104 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     </div>
                   )}
 
+                  {/* Stage Contenders + Live TikTok-Style Cheer & Gift Bar during 05A LUCKY_DRAW & 05B POSE_GAME */}
+                  {(snapshot.phase === 'LUCKY_DRAW' || snapshot.phase === 'POSE_GAME') && (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                      <div className="lg:col-span-7 rounded-3xl border border-[rgba(244,208,164,0.18)] bg-[#1d101d] p-5 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-display text-lg font-extrabold text-[#f4d0a4] flex items-center gap-2">
+                            <Crown className="h-4 w-4 text-[#f4d0a4]" />
+                            {snapshot.phase === 'LUCKY_DRAW'
+                              ? 'ผู้เข้าแข่งขันบนเวที · ลุ้นใบแดง/ใบดำ (Top 10)'
+                              : 'ผู้เข้ารอบชิงท่าเด็ดบนเวที (Stage Contenders)'}
+                          </h3>
+                          <span className="rounded-full border border-[#f4d0a4]/30 bg-[#5c244c]/60 px-2.5 py-0.5 font-mono-num text-xs font-bold text-[#f4d0a4]">
+                            {snapshot.stageContenders.length} คน
+                          </span>
+                        </div>
+                        {snapshot.stageContenders.length === 0 ? (
+                          <div className="rounded-2xl border border-dashed border-[rgba(244,208,164,0.16)] bg-[#110711]/50 py-6 text-center text-sm text-[#f8eff6]/60">
+                            รอผู้เข้าแข่งขันขึ้นเวที...
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                            {snapshot.stageContenders.map((c) => (
+                              <div
+                                key={c.id}
+                                className="flex items-center justify-between gap-2 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/85 px-3 py-2"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="font-mono-num text-xs font-extrabold text-[#f4d0a4] shrink-0">
+                                    #{c.rank}
+                                  </span>
+                                  <span className="text-lg shrink-0">{c.avatar}</span>
+                                  <span className="font-display text-sm font-bold text-white truncate">
+                                    {c.fullName ? `${c.nickname} ${c.fullName}` : c.nickname}
+                                  </span>
+                                </div>
+                                {c.cheerCount > 0 && (
+                                  <span className="font-mono-num text-[11px] font-bold text-[#ff7597] shrink-0">
+                                    ♥ {c.cheerCount}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="lg:col-span-5 rounded-3xl border border-[rgba(244,208,164,0.18)] bg-[#1d101d] p-5 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-display text-base font-extrabold text-[#ff7597] flex items-center gap-2">
+                            <Gift className="h-4 w-4 text-[#ff7597]" />
+                            TikTok Live Cheer &amp; Gift Bar
+                          </h3>
+                          <span className="font-mono-num text-xs text-[#f4d0a4]/80">
+                            ♥ {snapshot.audienceCheers.length} เชียร์
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          {(() => {
+                            const topGifters = (snapshot.topGifters ?? []).slice(0, 3);
+                            const maxGift = Math.max(1, ...topGifters.map((x) => x.giftScoreSent));
+                            return topGifters.map((g, idx) => {
+                              const giftPct = Math.max(10, Math.round((g.giftScoreSent / maxGift) * 100));
+                              return (
+                                <div
+                                  key={g.id}
+                                  className="rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711] px-3 py-2 text-xs space-y-1"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-white truncate">
+                                      #{idx + 1} {g.avatar} {g.nickname}
+                                      {g.lastTargetName ? ` → ${g.lastTargetName}` : ''}
+                                    </span>
+                                    <span className="font-mono-num font-extrabold text-[#f4d0a4] shrink-0">
+                                      💎 {g.giftScoreSent.toLocaleString()}
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                                    <div
+                                      className={`h-full rounded-full transition-all duration-500 ${
+                                        idx === 0 ? 'bar-gold-gradient' : 'bar-pink-gradient'
+                                      }`}
+                                      style={{ width: `${giftPct}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            });
+                          })()}
+                          {(snapshot.topGifters ?? []).length === 0 && (
+                            <div className="py-3 text-center text-xs text-[#f8eff6]/55">
+                              กองเชียร์ส่งหัวใจ ❤️ 🔥 👏 และของขวัญ 🌹 ☕ 💎 👑 ขึ้นจอสดได้เลย!
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Live Power-Up Feed during Final Battle */}
                   {snapshot.phase === 'FINAL_BATTLE' && snapshot.recentPowerUps.length > 0 && (
                     <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] px-5 py-3">
@@ -1324,15 +1422,50 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 </div>
               </div>
 
-              {/* 2 Supporter Awards */}
+              {/* 1 Fan Favorite Award + 2 Supporter Awards */}
               <div className="lg:col-span-5 flex flex-col gap-4">
-                <div className="flex-1 rounded-3xl border border-[#f4d0a4]/40 bg-gradient-to-br from-[#5c244c]/45 to-[#1d101d] p-6 flex flex-col justify-center">
+                <div className="flex-1 rounded-3xl border border-[#ff7597]/45 bg-gradient-to-br from-[#5c244c]/60 to-[#1d101d] p-5 flex flex-col justify-center">
+                  <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#ff7597]">
+                    <Heart className="h-4 w-4" />
+                    FAN FAVORITE AWARD · ขวัญใจแฟนๆ
+                  </div>
+                  <h3 className="mt-1 font-display text-xl font-extrabold text-white">
+                    MVP ขวัญใจมหาชน (Top 10)
+                  </h3>
+                  {snapshot.fanFavoriteWinner ? (
+                    <div className="mt-3 flex items-center gap-3.5 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/85 p-3.5">
+                      <span className="text-4xl">{snapshot.fanFavoriteWinner.avatar}</span>
+                      <div className="min-w-0">
+                        <div className="font-display text-lg font-extrabold text-white truncate">
+                          {snapshot.fanFavoriteWinner.nickname}{' '}
+                          {snapshot.fanFavoriteWinner.fullName || ''}
+                        </div>
+                        <div className="text-xs text-[#ff7597] font-semibold">
+                          ♥ {snapshot.fanFavoriteWinner.cheerCount} เชียร์ · 💎{' '}
+                          {snapshot.fanFavoriteWinner.giftScore.toLocaleString()} ของขวัญ (รวม{' '}
+                          {snapshot.fanFavoriteWinner.totalLove.toLocaleString()})
+                        </div>
+                        {snapshot.fanFavoriteWinner.employeeId && (
+                          <div className="text-[11px] font-mono-num text-slate-400">
+                            รหัสพนักงาน {snapshot.fanFavoriteWinner.employeeId}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-2 text-sm text-slate-400">
+                      รอผลสรุปผู้ที่ได้กำลังใจ/ของขวัญเชียร์สูงสุดใน Top 10
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex-1 rounded-3xl border border-[#f4d0a4]/40 bg-gradient-to-br from-[#5c244c]/45 to-[#1d101d] p-5 flex flex-col justify-center">
                   <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#f4d0a4]">
                     <Crown className="h-4 w-4" />
                     SUPPORTER AWARD #1
                   </div>
-                  <h3 className="mt-1 font-display text-2xl font-extrabold text-white">
-                    รางวัลทายแชมป์แม่นยำ
+                  <h3 className="mt-1 font-display text-xl font-extrabold text-white">
+                    รางวัล Vote แม่นยำ (ทายแชมป์)
                   </h3>
                   {snapshot.bestPredictorWinner ? (
                     <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/85 p-4">

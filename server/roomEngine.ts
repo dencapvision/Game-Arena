@@ -15,6 +15,7 @@ import {
   type AudienceCheerEvent,
   type AudienceVotePoll,
   type DiscDimension,
+  type FanFavoriteSummary,
   type GifterSummary,
   type GiftType,
   type HrDiscPlayerReport,
@@ -113,8 +114,8 @@ const BOT_FIRST_NAMES = [
 const TEAM_IDS: TeamId[] = ['red', 'cyan', 'amber', 'emerald', 'violet'];
 const DISC_KEYS: DiscDimension[] = ['D', 'I', 'S', 'C'];
 const MANUAL_PACED_PHASES: ReadonlySet<ArenaPhase> = new Set([
-  'CRAZY_CHOICE',
-  'CHALLENGE_MODE',
+  'LUCKY_DRAW',
+  'POSE_GAME',
   'FINAL_BATTLE',
 ]);
 
@@ -804,6 +805,9 @@ export class ArenaRoomManager {
       }
       case 'NEXT_STEP':
       case 'NEXT_QUESTION': {
+        if (room.subState === 'ACTIVE' && room.phase !== 'DISC_TEST') {
+          this.resolveAndRevealCurrentQuestion(room);
+        }
         const list = this.getPhaseQuestions(room, room.phase);
         if (room.questionIndex + 1 < list.length) {
           room.questionIndex += 1;
@@ -929,6 +933,8 @@ export class ArenaRoomManager {
       'SPEED_BATTLE',
       'CRAZY_CHOICE',
       'CHALLENGE_MODE',
+      'LUCKY_DRAW',
+      'POSE_GAME',
       'FINAL_BATTLE',
       'CELEBRATE_REVEAL',
     ];
@@ -945,6 +951,10 @@ export class ArenaRoomManager {
     room.roundAnswers.clear();
     room.lastRoundResults.clear();
     room.teamShields = { red: false, cyan: false, amber: false, emerald: false, violet: false };
+
+    if (nextPhase === 'LUCKY_DRAW') {
+      this.applyStageCutoff(room, 'TOP_10');
+    }
 
     if (nextPhase === 'LOBBY') {
       room.subState = 'INTRO';
@@ -1213,6 +1223,79 @@ export class ArenaRoomManager {
       p.prevRank = p.rank;
     }
 
+    if (room.phase === 'LUCKY_DRAW') {
+      const contenders =
+        room.stageCutoff !== 'ALL'
+          ? room.stageContenderIds
+              .map((id) => room.players.get(id))
+              .filter((p): p is PlayerRecord => Boolean(p))
+          : Array.from(room.players.values())
+              .sort((a, b) => a.rank - b.rank)
+              .slice(0, 10);
+
+      // Fisher-Yates shuffle so ~55% draw Red Card and ~45% draw Black Card
+      const shuffled = [...contenders];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      const redCount = shuffled.length > 0 ? Math.max(1, Math.ceil(shuffled.length * 0.55)) : 0;
+      const redWinners = shuffled.slice(0, redCount);
+      const redWinnerSet = new Set(redWinners.map((p) => p.id));
+
+      for (const p of contenders) {
+        if (redWinnerSet.has(p.id)) {
+          const bonus =
+            p.score > 0
+              ? Math.round(p.score * 1.5)
+              : Math.round((q.pointsBase ?? 800) * 2.5);
+          p.score = Math.max(0, p.score + bonus);
+          p.correctCount += 1;
+          p.streak += 1;
+          p.maxStreak = Math.max(p.maxStreak, p.streak);
+          room.lastRoundResults.set(p.id, {
+            delta: bonus,
+            correct: true,
+            note: '🔴 จับได้ใบแดง! รับโบนัส 2.5x ผ่านเข้ารอบ!',
+          });
+        } else {
+          p.streak = 0;
+          room.lastRoundResults.set(p.id, {
+            delta: 0,
+            correct: false,
+            note: '⚫ จับได้ใบดำ! ตกรอบบนเวที',
+          });
+        }
+        room.dirtyPlayers.add(p.id);
+      }
+
+      // Eliminate Black Card holders from stageContenderIds
+      room.stageContenderIds = redWinners.map((p) => p.id);
+
+      // Accurate audience backers get 2x bonus added to their score
+      for (const [backerId, targetId] of room.playerBackedId.entries()) {
+        if (redWinnerSet.has(targetId) && !redWinnerSet.has(backerId)) {
+          const backer = room.players.get(backerId);
+          if (backer) {
+            const backerBonus = backer.score > 0 ? backer.score : 500;
+            backer.score += backerBonus;
+            room.lastRoundResults.set(backerId, {
+              delta: backerBonus,
+              correct: true,
+              note: '🎯 ทายใบแดงแม่นยำ! รับโบนัส 2x!',
+            });
+            room.dirtyPlayers.add(backerId);
+          }
+        }
+      }
+
+      this.recalculateRanks(room);
+      room.subState = 'REVEAL';
+      room.timerRemainingSec = 0;
+      room.dirty = true;
+      return;
+    }
+
     // Tally option counts for Crazy Choice & stats
     const optionCounts: Record<string, number> = {};
     for (const opt of q.options) optionCounts[opt.id] = 0;
@@ -1278,6 +1361,22 @@ export class ArenaRoomManager {
           player.streak = 0;
           delta = 0;
           note = 'สไตล์คิดต่าง ไม่ซ้ำเสียงส่วนใหญ่';
+        }
+      } else if (room.phase === 'POSE_GAME') {
+        isCorrect = ans.optionId === q.correctOptionId;
+        if (isCorrect) {
+          player.correctCount += 1;
+          player.streak += 1;
+          player.maxStreak = Math.max(player.maxStreak, player.streak);
+          delta = Math.max(
+            Math.round((q.pointsBase ?? 1000) * 3.5),
+            Math.round(player.score * 2.5)
+          );
+          note = '🦸 ท่าเป๊ะ! รับโบนัส 3.5x!';
+        } else {
+          player.streak = 0;
+          delta = 0;
+          note = 'เกือบเป๊ะ! ลุ้นต่อช่วงถัดไป';
         }
       } else {
         // SPEED_BATTLE, CHALLENGE_MODE, FINAL_BATTLE
@@ -1376,6 +1475,31 @@ export class ArenaRoomManager {
     }
 
     this.recalculateRanks(room);
+    if (room.phase === 'POSE_GAME') {
+      const correctContenders = new Set<string>();
+      for (const [pid, ans] of room.roundAnswers.entries()) {
+        if (ans.optionId === q.correctOptionId) {
+          correctContenders.add(pid);
+        }
+      }
+      for (const [backerId, targetId] of room.playerBackedId.entries()) {
+        if (correctContenders.has(targetId) && !correctContenders.has(backerId)) {
+          const backer = room.players.get(backerId);
+          if (backer) {
+            const backerBonus = backer.score > 0 ? backer.score : 500;
+            backer.score += backerBonus;
+            room.lastRoundResults.set(backerId, {
+              delta: backerBonus,
+              correct: true,
+              note: '🎯 ทายท่าไหนใช่เลยแม่นยำ! รับโบนัส 2x!',
+            });
+            room.dirtyPlayers.add(backerId);
+          }
+        }
+      }
+      this.recalculateRanks(room);
+      this.applyStageCutoff(room, 'TOP_3');
+    }
     room.subState = 'REVEAL';
     room.timerRemainingSec = 0;
     room.dirty = true;
@@ -1386,10 +1510,7 @@ export class ArenaRoomManager {
     return room.stageContenderIds.includes(playerId);
   }
 
-  public setStageCutoff(roomId: string, cutoff: StageCutoff): RoomPublicSnapshot | null {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-
+  private applyStageCutoff(room: ActiveRoom, cutoff: StageCutoff): void {
     this.recalculateRanks(room);
     room.stageCutoff = cutoff;
 
@@ -1418,6 +1539,12 @@ export class ArenaRoomManager {
       room.dirtyPlayers.add(p.id);
     }
     room.dirty = true;
+  }
+
+  public setStageCutoff(roomId: string, cutoff: StageCutoff): RoomPublicSnapshot | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    this.applyStageCutoff(room, cutoff);
     return this.buildPublicSnapshot(room);
   }
 
@@ -1892,6 +2019,8 @@ export class ArenaRoomManager {
       SPEED_BATTLE: this.getPhaseQuestions(room, 'SPEED_BATTLE').length,
       CRAZY_CHOICE: this.getPhaseQuestions(room, 'CRAZY_CHOICE').length,
       CHALLENGE_MODE: this.getPhaseQuestions(room, 'CHALLENGE_MODE').length,
+      LUCKY_DRAW: this.getPhaseQuestions(room, 'LUCKY_DRAW').length,
+      POSE_GAME: this.getPhaseQuestions(room, 'POSE_GAME').length,
       FINAL_BATTLE: this.getPhaseQuestions(room, 'FINAL_BATTLE').length,
     };
 
@@ -2026,6 +2155,26 @@ export class ArenaRoomManager {
 
     const mvpGifterWinner: GifterSummary | null = topGifters[0] ?? null;
 
+    let fanFavoriteWinner: FanFavoriteSummary | null = null;
+    for (const w of top10Winners) {
+      const cheerCount = room.contenderCheerCounts.get(w.id) ?? 0;
+      const giftScore = room.playerGiftScoreReceived.get(w.id) ?? 0;
+      const totalLove = cheerCount + giftScore;
+      if (totalLove > 0 && (!fanFavoriteWinner || totalLove > fanFavoriteWinner.totalLove)) {
+        fanFavoriteWinner = {
+          id: w.id,
+          nickname: w.nickname,
+          fullName: w.fullName,
+          employeeId: w.employeeId,
+          avatar: w.avatar,
+          cheerCount,
+          giftScore,
+          totalLove,
+          score: w.score,
+        };
+      }
+    }
+
     return {
       roomId: room.roomId,
       roomName: room.roomName,
@@ -2075,6 +2224,7 @@ export class ArenaRoomManager {
       top10Winners,
       bestPredictorWinner,
       mvpGifterWinner,
+      fanFavoriteWinner,
     };
   }
 

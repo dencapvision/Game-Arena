@@ -28,10 +28,10 @@ interface AudienceCheerViewProps {
 }
 
 const CHEER_EMOJIS = [
-  { emoji: '🔥', label: 'เดือดมาก' },
-  { emoji: '👏', label: 'สุดยอด' },
-  { emoji: '⚡', label: 'ไวมาก' },
-  { emoji: '❤️', label: 'รักเลย' },
+  { emoji: '❤️', label: 'กดใจ' },
+  { emoji: '👍', label: 'กดไลค์' },
+  { emoji: '🔥', label: 'กดไฟ' },
+  { emoji: '👏', label: 'ปรบมือ' },
   { emoji: '🎉', label: 'เชียร์!' },
 ];
 
@@ -112,6 +112,11 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
     }, 380);
   };
 
+  const isHighStakesAudiencePhase =
+    snapshot.phase === 'LUCKY_DRAW' ||
+    snapshot.phase === 'POSE_GAME' ||
+    snapshot.phase === 'FINAL_BATTLE';
+
   return (
     <div className="space-y-4 pb-6">
       {/* Audience Status Banner (Plum Luxury + GeniMascot) */}
@@ -140,6 +145,24 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
           </div>
         }
       />
+
+      {isHighStakesAudiencePhase && (
+        <div className="rounded-2xl border border-[#f4d0a4]/30 bg-gradient-to-r from-[#5c244c]/60 via-[#281628] to-[#5c244c]/40 p-3.5 space-y-1.5">
+          <div className="text-xs font-extrabold text-[#f4d0a4]">
+            🎯 ภารกิจกองเชียร์ 2 ต่อ (รอบวัดใจบนเวที!)
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-[#f8eff6]/90">
+            <div className="rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/70 px-3 py-2">
+              <strong className="text-[#06D6A0]">1) Vote เชียร์คนเข้ารอบ / แชมป์:</strong>{' '}
+              รับ <span className="font-bold text-[#f4d0a4]">+2× โบนัสคะแนนสะสมเมื่อทายถูก!</span>
+            </div>
+            <div className="rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/70 px-3 py-2">
+              <strong className="text-[#ff7597]">2) กดใจ / ไลค์ / ไฟ + ส่งของขวัญ Live TikTok:</strong>{' '}
+              สะสม <span className="font-bold text-[#ff7597]">คะแนนสายเปย์ยอดเยี่ยม (MVP)</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Live TikTok-style Gift Sending */}
       <section className="rounded-2xl border border-[#ff7597]/35 bg-white dark:bg-[#1d101d] p-4 space-y-3 shadow-sm">
@@ -381,7 +404,7 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
             </h3>
           </div>
           <span className="text-[11px] font-semibold text-[#06D6A0]">
-            เข้ารอบรับ +100 pts
+            {isHighStakesAudiencePhase ? '+2× โบนัสคะแนนสะสมเมื่อทายถูก!' : 'เข้ารอบรับ +100 pts'}
           </span>
         </div>
 

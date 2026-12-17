@@ -75,6 +75,8 @@ const ORDERED_PHASES: ArenaPhase[] = [
   'SPEED_BATTLE',
   'CRAZY_CHOICE',
   'CHALLENGE_MODE',
+  'LUCKY_DRAW',
+  'POSE_GAME',
   'FINAL_BATTLE',
   'CELEBRATE_REVEAL',
 ];
@@ -551,7 +553,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                   กำลังอยู่ที่: {phaseMeta.step}. {phaseMeta.label}
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
                 {ORDERED_PHASES.map((phase) => {
                   const meta = PHASE_META[phase];
                   const active = snapshot.phase === phase;

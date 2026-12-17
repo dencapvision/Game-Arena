@@ -84,6 +84,14 @@ const PHASE_RULES_RECAP: Record<string, string[]> = {
     'ใช้ไหวพริบ ความจำ และการสังเกตภาพ/เสียงให้แม่นยำ',
     'โฟกัสเต็มที่ก่อนเวลาจะหมดลงในแต่ละข้อ',
   ],
+  LUCKY_DRAW: [
+    '05A เกมส์วัดดวง: เลือกหยิบการ์ด 🔴 ใบแดง หรือ ⚫ ใบดำ ลุ้นผ่านเข้ารอบ',
+    'ผู้โชคดีที่หยิบได้ใบแดงรับโบนัส Top-up 2.5× และทะยานสู่รอบต่อไปทันที!',
+  ],
+  POSE_GAME: [
+    '05B เวทีเกมโชว์ท่าไหนใช่เลย!: เลือกภาพต้นแบบ 1 ใน 3 ท่า แล้วโพสต์ท่านั้นจริงๆ บนเวที!',
+    'ผู้ที่เลือกท่าใช่เลยรับโบนัส Top-up 3.5× คัด Top 3 เข้าสู่รอบชิง Final Battle!',
+  ],
   FINAL_BATTLE: [
     'รอบชิงสุดเดือดสำหรับ Top 3 Finalists ตอบคำถามระดับผู้บริหาร (Executive Questions)',
     'ใช้การ์ดพลัง 4 ใบ (2X · Steal · Shield · Risk) ให้ถูกจังหวะเพื่อคว้าแชมป์!',
@@ -926,6 +934,88 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                           ส่งขึ้นจอใหญ่!
                         </button>
                       </form>
+                    ) : snapshot.phase === 'LUCKY_DRAW' ? (
+                      <div className="space-y-3">
+                        <div className="rounded-xl border border-[#f4d0a4]/25 bg-[#5c244c]/40 px-3.5 py-2.5 text-center text-xs font-bold text-[#f4d0a4]">
+                          🎲 เกมส์วัดดวง ใบแดง / ใบดำ — เลือกการ์ดของคุณ 1 ใบ (ลุ้น Top-up 2.5×!)
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          {currentQuestion.options.slice(0, 2).map((opt, idx) => {
+                            const isRed = opt.id === 'red' || idx === 0;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                disabled={snapshot.isPaused}
+                                onClick={() => handleSelectOption(opt.id)}
+                                className={`min-h-[140px] rounded-2xl border-2 p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-all active:scale-95 cursor-pointer disabled:opacity-50 ${
+                                  isRed
+                                    ? 'border-[#ff7597]/60 bg-gradient-to-br from-[#5c244c] via-[#3a1228] to-[#1d101d] hover:border-[#ff7597] shadow-[0_10px_28px_rgba(255,117,151,0.2)]'
+                                    : 'border-[#f4d0a4]/45 bg-gradient-to-br from-[#281628] via-[#1d101d] to-[#110711] hover:border-[#f4d0a4] shadow-[0_10px_28px_rgba(244,208,164,0.12)]'
+                                }`}
+                              >
+                                <span className="text-4xl leading-none">
+                                  {isRed ? '🔴' : '⚫'}
+                                </span>
+                                <span className="font-heading text-base sm:text-lg font-extrabold text-[#f8eff6] leading-snug">
+                                  {opt.label}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                    isRed
+                                      ? 'bg-[#ff7597]/20 text-[#ff7597]'
+                                      : 'bg-[#f4d0a4]/15 text-[#f4d0a4]'
+                                  }`}
+                                >
+                                  แตะเพื่อเลือกการ์ดนี้
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : snapshot.phase === 'POSE_GAME' ? (
+                      <div className="space-y-3">
+                        <div className="hero-prism-bg rounded-2xl px-4 py-3 text-center">
+                          <div className="text-xs font-extrabold text-rose-gold">
+                            🕺 เลือกภาพต้นแบบ แล้วทำท่านั้นจริงๆ เรียกเสียงเชียร์จากผู้ชม!
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-[#f8eff6]/75">
+                            ทายท่าใช่เลยรับ Top-up 3.5× · คัด Top 3 เข้าสู่ Final Battle
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {currentQuestion.options.map((opt, idx) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              disabled={snapshot.isPaused}
+                              onClick={() => handleSelectOption(opt.id)}
+                              className="min-h-[88px] rounded-2xl border border-[rgba(244,208,164,0.22)] bg-[#1d101d] hover:border-[#f4d0a4] hover:bg-[#281628] p-3.5 flex sm:flex-col items-center justify-start sm:justify-center gap-3 sm:gap-2 text-left sm:text-center transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                            >
+                              {opt.imageUrl ? (
+                                <img
+                                  src={opt.imageUrl}
+                                  alt={opt.label}
+                                  className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 rounded-xl border border-[#f4d0a4]/25 bg-[#110711] object-contain p-1"
+                                />
+                              ) : (
+                                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bar-gold-gradient font-heading text-lg font-extrabold text-[#250f22]">
+                                  {idx + 1}
+                                </span>
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-[#f4d0a4]/75">
+                                  ท่าที่ {idx + 1}
+                                </div>
+                                <div className="font-heading text-sm sm:text-base font-extrabold text-[#f8eff6] leading-snug">
+                                  {opt.label}
+                                </div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     ) : (
                       <div className="grid grid-cols-1 gap-2.5">
                         {currentQuestion.options.map((opt, idx) => (

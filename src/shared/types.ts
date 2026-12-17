@@ -59,6 +59,8 @@ export type ArenaPhase =
   | 'SPEED_BATTLE'
   | 'CRAZY_CHOICE'
   | 'CHALLENGE_MODE'
+  | 'LUCKY_DRAW'
+  | 'POSE_GAME'
   | 'FINAL_BATTLE'
   | 'CELEBRATE_REVEAL';
 
@@ -140,6 +142,18 @@ export interface WinnerAwardSummary {
   avatar: string;
   score: number;
   primaryStyle: DiscDimension;
+}
+
+export interface FanFavoriteSummary {
+  id: string;
+  nickname: string;
+  fullName?: string;
+  employeeId?: string;
+  avatar: string;
+  cheerCount: number;
+  giftScore: number;
+  totalLove: number;
+  score: number;
 }
 
 export interface AudienceCheerEvent {
@@ -462,6 +476,7 @@ export interface RoomPublicSnapshot {
   top10Winners: WinnerAwardSummary[];
   bestPredictorWinner: SupporterSummary | null;
   mvpGifterWinner: GifterSummary | null;
+  fanFavoriteWinner: FanFavoriteSummary | null;
 }
 
 export interface PlayerPrivateState {
@@ -563,6 +578,20 @@ export const PHASE_META: Record<
     thaiLabel: 'ภารกิจความจำ เสียง และจับผิดภาพ',
     duration: '01:00–01:18',
     accent: '#06D6A0',
+  },
+  LUCKY_DRAW: {
+    step: '05A',
+    label: 'Game 4: Red / Black Card',
+    thaiLabel: 'เกมส์วัดดวง ใบแดง/ใบดำ',
+    duration: '01:10–01:15',
+    accent: '#FF4D6D',
+  },
+  POSE_GAME: {
+    step: '05B',
+    label: 'Game 5: Strike a Pose',
+    thaiLabel: 'เวทีเกมโชว์ท่าไหนใช่เลย!',
+    duration: '01:15–01:20',
+    accent: '#FFB703',
   },
   FINAL_BATTLE: {
     step: '06',

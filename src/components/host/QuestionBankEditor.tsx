@@ -42,6 +42,8 @@ const PHASE_TABS: Array<{ id: EditablePhase; label: string }> = [
   { id: 'SPEED_BATTLE', label: 'Speed Battle' },
   { id: 'CRAZY_CHOICE', label: 'Crazy Choice' },
   { id: 'CHALLENGE_MODE', label: 'Challenge' },
+  { id: 'LUCKY_DRAW', label: '05A · เกมส์วัดดวง ใบแดง/ดำ' },
+  { id: 'POSE_GAME', label: '05B · ท่าไหนใช่เลย!' },
   { id: 'FINAL_BATTLE', label: 'Final Battle' },
 ];
 
