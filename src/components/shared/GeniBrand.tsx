@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 export function GeniMascot({
   size = 56,
@@ -81,7 +81,27 @@ export function GeniLogo({
   size?: 'sm' | 'md';
   className?: string;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
   const isSm = size === 'sm';
+
+  if (!imgFailed) {
+    return (
+      <div className={`inline-flex items-center gap-2 ${className}`}>
+        <img
+          src="/assets/gi-intention-logo.png"
+          alt="GI INTENTION"
+          onError={() => setImgFailed(true)}
+          className={`w-auto object-contain drop-shadow-[0_0_12px_rgba(244,208,164,0.28)] ${
+            isSm ? 'h-8' : 'h-10'
+          }`}
+        />
+        <span className="rounded-full border border-[#f4d0a4]/25 bg-[#5c244c]/60 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#f4d0a4]">
+          GAME ARENA
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className={`inline-flex items-center gap-2.5 ${className}`}>
       <div
