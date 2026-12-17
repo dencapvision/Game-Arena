@@ -344,7 +344,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
             <div className="lg:col-span-5 hero-prism-bg rounded-3xl p-8 flex flex-col items-center justify-center text-center">
               <div className="inline-flex items-center gap-2.5 rounded-full border border-[#f4d0a4]/30 bg-[#5c244c]/70 px-3.5 py-1 text-xs font-bold text-[#f4d0a4]">
                 <GeniMascot size={24} />
-                GI INTENTION · JOIN ARENA
+                Gen-i Intention · JOIN ARENA
               </div>
               <div className="mt-3 text-sm font-medium text-[#f4d0a4]">
                 สแกน QR Code หรือกรอกรหัสห้องบนสมาร์ทโฟน

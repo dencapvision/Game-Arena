@@ -13,7 +13,7 @@ export interface VoteState {
   updatedAt: number;
 }
 
-export const DEFAULT_VOTE_TITLE = 'GI INTENTION · Live Popular Vote';
+export const DEFAULT_VOTE_TITLE = 'Gen-i Intention · Live Popular Vote';
 
 export const INITIAL_CONTESTANTS: Contestant[] = [
   { id: 1, code: '01', name: 'ผู้เข้าประกวด 01', votes: 0 },

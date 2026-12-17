@@ -59,7 +59,7 @@ export const GeniHeader: React.FC<GeniHeaderProps> = ({
               {!logoFailed ? (
                 <img
                   src={logoUrl}
-                  alt="GI INTENTION"
+                  alt="Gen-i Intention"
                   className="h-12 object-contain drop-shadow-[0_0_12px_rgba(244,208,164,0.25)]"
                   onError={() => setLogoFailed(true)}
                 />

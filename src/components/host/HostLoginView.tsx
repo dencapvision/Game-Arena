@@ -248,7 +248,7 @@ export const HostLoginView: React.FC<HostLoginViewProps> = ({
           <GeniMascot size={60} />
           <div className="inline-flex items-center gap-2 rounded-full border border-[#f4d0a4]/30 bg-[#5c244c]/70 px-4 py-1.5 text-xs font-bold text-[#f4d0a4]">
             <Shield className="h-3.5 w-3.5" />
-            GI INTENTION · HOST CONSOLE
+            Gen-i Intention · HOST CONSOLE
           </div>
           <h1 className="font-heading text-2xl sm:text-[1.75rem] font-extrabold tracking-tight text-rose-gold leading-snug">
             Host Console — Game Master (ครูเด่น) &amp; ทีมงานควบคุมเกม
@@ -500,7 +500,7 @@ export const HostLoginView: React.FC<HostLoginViewProps> = ({
       </main>
 
       <footer className="py-5 text-center text-xs text-[#f8eff6]/55">
-        GI INTENTION · Game Arena · Host &amp; Staff Control Portal
+        Gen-i Intention · Game Arena · Host &amp; Staff Control Portal
       </footer>
 
       {user && user.role === 'GAME_MASTER' && (

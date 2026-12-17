@@ -105,7 +105,7 @@ export function GeniLogo({
       <div className={`inline-flex items-center gap-2 ${className}`}>
         <img
           src="/assets/gi-intention-logo.png"
-          alt="GI INTENTION"
+          alt="Gen-i Intention"
           onError={() => setImgFailed(true)}
           className={`w-auto object-contain drop-shadow-[0_0_12px_rgba(244,208,164,0.28)] ${
             isSm ? 'h-8' : 'h-10'
@@ -134,7 +134,7 @@ export function GeniLogo({
               isSm ? 'text-sm' : 'text-base'
             }`}
           >
-            GI INTENTION
+            Gen-i Intention
           </span>
           <span className="rounded-full border border-[#f4d0a4]/25 bg-[#5c244c]/60 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#f4d0a4]">
             GAME ARENA
