@@ -70,24 +70,24 @@ export class GameRoomDO {
       if (q.id === 'ch-4' && !q.correctOptionId) {
         next = { ...next, correctOptionId: 'b' };
       }
-      if (next.id === 'fb-1' && typeof next.prompt === 'string' && next.prompt.includes('เลือกใช้ Power-up Card ก่อนตอบ! ')) {
-        next = {
-          ...next,
-          prompt: next.prompt.replace('เลือกใช้ Power-up Card ก่อนตอบ! ', ''),
-        };
-      }
-      if (
-        next.id.startsWith('fb-') &&
-        typeof next.subtitle === 'string' &&
-        next.subtitle.includes('รอบชิงแต้มสูง! เปิดการ์ด 2X / Steal / Shield / Risk It ได้เลย')
-      ) {
-        next = {
-          ...next,
-          subtitle: next.subtitle.replace(
-            'รอบชิงแต้มสูง! เปิดการ์ด 2X / Steal / Shield / Risk It ได้เลย',
-            'รอบชิงชนะเลิศ (Top 3) — ตอบถูกสะสมคะแนนลุ้นแชมป์!'
-          ),
-        };
+      if (next.phase === 'FINAL_BATTLE' || next.id.startsWith('fb-')) {
+        if (typeof next.prompt === 'string') {
+          const cleanedPrompt = next.prompt
+            .replace(/เลือกใช้\s*Power-up\s*Card\s*ก่อนตอบ!\s*/gi, '')
+            .trim();
+          if (cleanedPrompt !== next.prompt) {
+            next = { ...next, prompt: cleanedPrompt };
+          }
+        }
+        if (
+          typeof next.subtitle === 'string' &&
+          /เปิดการ์ด|2X\s*\/\s*Steal|Power-up/i.test(next.subtitle)
+        ) {
+          next = {
+            ...next,
+            subtitle: 'รอบชิงชนะเลิศ (Top 3) — ตอบถูกสะสมคะแนนลุ้นแชมป์!',
+          };
+        }
       }
       return next;
     });
@@ -116,7 +116,14 @@ export class GameRoomDO {
     if (storage && typeof storage.get === 'function') {
       const saved = await storage.get<ArenaQuestion[]>(CUSTOM_QUESTIONS_KEY);
       if (Array.isArray(saved) && saved.length > 0) {
-        this.cachedCustomQuestions = this.normalizeCustomQuestions(saved);
+        const normalized = this.normalizeCustomQuestions(saved);
+        this.cachedCustomQuestions = normalized;
+        if (
+          typeof storage.put === 'function' &&
+          JSON.stringify(normalized) !== JSON.stringify(saved)
+        ) {
+          await storage.put(CUSTOM_QUESTIONS_KEY, normalized);
+        }
       }
     }
   }
@@ -432,7 +439,8 @@ export class GameRoomDO {
         if (!Array.isArray(questions)) {
           return jsonResponse({ error: 'ข้อมูลชุดคำถามไม่ถูกต้อง' }, 400);
         }
-        const updated = this.roomManager.updateRoomQuestions(roomId, questions);
+        const normalizedQuestions = this.normalizeCustomQuestions(questions);
+        const updated = this.roomManager.updateRoomQuestions(roomId, normalizedQuestions);
         if (!updated) {
           return jsonResponse({ error: 'ไม่พบห้องที่ระบุ' }, 404);
         }
