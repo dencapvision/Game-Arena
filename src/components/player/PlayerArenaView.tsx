@@ -23,16 +23,13 @@ import {
   exportDiscCardDataUrl,
 } from '../../lib/discCardExport';
 import {
-  playPowerUpSound,
   playRevealChime,
   playTapSound,
   triggerHaptic,
 } from '../../lib/soundFx';
 import {
   PHASE_META,
-  POWER_UP_META,
   type PlayerAIInsight,
-  type PowerUpType,
   type TeamId,
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
@@ -93,8 +90,8 @@ const PHASE_RULES_RECAP: Record<string, string[]> = {
     'ผู้ที่เลือกท่าใช่เลยรับโบนัส Top-up 3.5× คัด Top 3 เข้าสู่รอบชิง Final Battle!',
   ],
   FINAL_BATTLE: [
-    'รอบชิงสุดเดือดสำหรับ Top 3 Finalists ตอบคำถามระดับผู้บริหาร (Executive Questions)',
-    'ใช้การ์ดพลัง 4 ใบ (2X · Steal · Shield · Risk) ให้ถูกจังหวะเพื่อคว้าแชมป์!',
+    'รอบชิงชนะเลิศ 3 คนสุดท้าย ตอบคำถามตรงจากผู้บริหาร',
+    'ตอบถูกสะสมคะแนนทันที เพื่อชิงอันดับ 1–3!',
   ],
 };
 
@@ -141,7 +138,6 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   // Optimistic UI states for zero-latency mobile tap feedback
   const [optimisticOptionId, setOptimisticOptionId] = useState<string | null>(null);
   const [textInput, setTextInput] = useState('');
-  const [armedPowerUp, setArmedPowerUp] = useState<PowerUpType | null>(null);
   const [localDiscIdx, setLocalDiscIdx] = useState(0);
   const [localDiscLocked, setLocalDiscLocked] = useState<Record<string, string>>({});
   const [aiInsight, setAiInsight] = useState<PlayerAIInsight | null>(null);
@@ -162,7 +158,6 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   useEffect(() => {
     setOptimisticOptionId(null);
     setTextInput('');
-    setArmedPowerUp(null);
     questionAppearRef.current = Date.now();
   }, [currentQuestion?.id, snapshot?.phase]);
 
@@ -196,7 +191,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     setOptimisticOptionId(optionId);
     triggerHaptic(24);
     playTapSound();
-    sendAnswer(currentQuestion.id, optionId, elapsed, armedPowerUp);
+    sendAnswer(currentQuestion.id, optionId, elapsed, null);
   };
 
   const handleSubmitTextAnswer = (value: string) => {
@@ -210,7 +205,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     setOptimisticOptionId(trimmed);
     triggerHaptic(24);
     playTapSound();
-    sendAnswer(currentQuestion.id, trimmed, elapsed, armedPowerUp);
+    sendAnswer(currentQuestion.id, trimmed, elapsed, null);
   };
 
   const handleSelectDiscOption = (questionId: string, optionId: string) => {
@@ -222,13 +217,6 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     window.setTimeout(() => {
       setLocalDiscIdx((i) => i + 1);
     }, 180);
-  };
-
-  const handleTogglePowerUp = (pu: PowerUpType) => {
-    if (!playerState?.powerUps[pu] || optimisticOptionId || playerState.hasAnsweredCurrent) return;
-    triggerHaptic(15);
-    playPowerUpSound();
-    setArmedPowerUp((prev) => (prev === pu ? null : pu));
   };
 
   const handleRequestAIInsight = async () => {
@@ -771,58 +759,8 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     )}
                   </div>
 
-                  {/* Bottom Natural Thumb Zone: Power-Ups (Final Battle) + Big Tap Cards */}
+                  {/* Bottom Natural Thumb Zone: Big Tap Cards */}
                   <div className="mt-4 space-y-2.5 pb-1">
-                    {snapshot.phase === 'FINAL_BATTLE' && !hasAnswered && (
-                      <div>
-                        <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          <span>เลือก Power-up Card ก่อนกดคำตอบ (ถ้าต้องการ)</span>
-                          {armedPowerUp && (
-                            <span style={{ color: POWER_UP_META[armedPowerUp].color }}>
-                              เปิดใช้ {POWER_UP_META[armedPowerUp].name}
-                            </span>
-                          )}
-                        </div>
-                        <div className="grid grid-cols-4 gap-2">
-                          {(['double', 'steal', 'shield', 'risk'] as PowerUpType[]).map((pu) => {
-                            const meta = POWER_UP_META[pu];
-                            const avail = playerState.powerUps[pu];
-                            const selected = armedPowerUp === pu;
-                            return (
-                              <button
-                                key={pu}
-                                type="button"
-                                disabled={!avail}
-                                onClick={() => handleTogglePowerUp(pu)}
-                                className={`min-h-[46px] rounded-xl border px-1.5 py-2 text-center transition-transform active:scale-95 cursor-pointer ${
-                                  !avail
-                                    ? 'opacity-35 border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-slate-100 dark:bg-[#110711] cursor-not-allowed'
-                                    : selected
-                                    ? 'bg-[#250f22] text-white'
-                                    : 'border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d]'
-                                }`}
-                                style={
-                                  selected
-                                    ? { borderColor: meta.color, boxShadow: `0 0 0 1px ${meta.color}` }
-                                    : undefined
-                                }
-                              >
-                                <div
-                                  className="font-display text-xs font-extrabold whitespace-nowrap"
-                                  style={{ color: avail ? meta.color : undefined }}
-                                >
-                                  {meta.shortTag}
-                                </div>
-                                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                                  {avail ? (selected ? 'พร้อมใช้' : 'กดเลือก') : 'ใช้แล้ว'}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
                     {/* Optimistic confirmation or Active controls (Choice vs Word Cloud / Text) */}
                     {hasAnswered ? (
                       <div className="rounded-2xl border border-[#06D6A0]/40 bg-[#06D6A0]/10 p-5 text-center">
@@ -937,41 +875,28 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     ) : snapshot.phase === 'LUCKY_DRAW' ? (
                       <div className="space-y-3">
                         <div className="rounded-xl border border-[#f4d0a4]/25 bg-[#5c244c]/40 px-3.5 py-2.5 text-center text-xs font-bold text-[#f4d0a4]">
-                          🎲 เกมส์วัดดวง ใบแดง / ใบดำ — เลือกการ์ดของคุณ 1 ใบ (ลุ้น Top-up 2.5×!)
+                          🃏 ไพ่คว่ำหน้าเหมือนกันทั้ง 2 ใบ — เลือกไพ่ปริศนา 1 ใบ (ลุ้นใบแดง Top-up ×2.5!)
                         </div>
                         <div className="grid grid-cols-2 gap-3">
-                          {currentQuestion.options.slice(0, 2).map((opt, idx) => {
-                            const isRed = opt.id === 'red' || idx === 0;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                disabled={snapshot.isPaused}
-                                onClick={() => handleSelectOption(opt.id)}
-                                className={`min-h-[140px] rounded-2xl border-2 p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-all active:scale-95 cursor-pointer disabled:opacity-50 ${
-                                  isRed
-                                    ? 'border-[#ff7597]/60 bg-gradient-to-br from-[#5c244c] via-[#3a1228] to-[#1d101d] hover:border-[#ff7597] shadow-[0_10px_28px_rgba(255,117,151,0.2)]'
-                                    : 'border-[#f4d0a4]/45 bg-gradient-to-br from-[#281628] via-[#1d101d] to-[#110711] hover:border-[#f4d0a4] shadow-[0_10px_28px_rgba(244,208,164,0.12)]'
-                                }`}
-                              >
-                                <span className="text-4xl leading-none">
-                                  {isRed ? '🔴' : '⚫'}
-                                </span>
-                                <span className="font-heading text-base sm:text-lg font-extrabold text-[#f8eff6] leading-snug">
-                                  {opt.label}
-                                </span>
-                                <span
-                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                                    isRed
-                                      ? 'bg-[#ff7597]/20 text-[#ff7597]'
-                                      : 'bg-[#f4d0a4]/15 text-[#f4d0a4]'
-                                  }`}
-                                >
-                                  แตะเพื่อเลือกการ์ดนี้
-                                </span>
-                              </button>
-                            );
-                          })}
+                          {currentQuestion.options.slice(0, 2).map((opt, idx) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              disabled={snapshot.isPaused}
+                              onClick={() => handleSelectOption(opt.id)}
+                              className="hero-prism-bg min-h-[150px] rounded-2xl border-2 border-[#f4d0a4]/45 hover:border-[#f4d0a4] p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-all active:scale-95 cursor-pointer disabled:opacity-50 shadow-[0_10px_28px_rgba(244,208,164,0.14)]"
+                            >
+                              <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#f4d0a4]/35 bg-[#5c244c]/70 text-3xl leading-none shadow-inner">
+                                🃏
+                              </span>
+                              <span className="font-heading text-base sm:text-lg font-extrabold text-rose-gold leading-snug">
+                                การ์ดใบที่ {idx + 1}
+                              </span>
+                              <span className="rounded-full border border-[#f4d0a4]/30 bg-[#110711]/70 px-2.5 py-0.5 text-[10px] font-bold text-[#f4d0a4]">
+                                แตะเพื่อเลือกไพ่ใบนี้
+                              </span>
+                            </button>
+                          ))}
                         </div>
                       </div>
                     ) : snapshot.phase === 'POSE_GAME' ? (
@@ -1054,19 +979,40 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               {snapshot.subState === 'REVEAL' && (
                 <div className="flex-1 flex flex-col items-center justify-center">
                   <div className="w-full rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-6 text-center">
-                    <div
-                      className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${
-                        playerState.lastRoundCorrect
-                          ? 'bg-[#06D6A0]/15 text-[#06D6A0]'
-                          : 'bg-[#FF4D6D]/15 text-[#FF4D6D]'
-                      }`}
-                    >
-                      {playerState.lastRoundCorrect ? (
-                        <Zap className="h-8 w-8" />
-                      ) : (
-                        <Flame className="h-8 w-8" />
-                      )}
-                    </div>
+                    {snapshot.phase === 'LUCKY_DRAW' ? (
+                      <>
+                        <div
+                          className={`mx-auto inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-base font-extrabold ${
+                            playerState.lastRoundCorrect
+                              ? 'border-[#ff7597]/60 bg-[#ff7597]/15 text-[#ff7597]'
+                              : 'border-slate-300 dark:border-white/20 bg-slate-100 dark:bg-[#110711] text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          <span className="text-2xl leading-none">
+                            {playerState.lastRoundCorrect ? '🔴' : '⚫'}
+                          </span>
+                          <span>
+                            {playerState.lastRoundCorrect
+                              ? 'ใบแดง (ได้โบนัส x2.5 และเข้ารอบต่อไป!)'
+                              : 'ใบดำ (0 คะแนน · ตกรอบ)'}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div
+                        className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${
+                          playerState.lastRoundCorrect
+                            ? 'bg-[#06D6A0]/15 text-[#06D6A0]'
+                            : 'bg-[#FF4D6D]/15 text-[#FF4D6D]'
+                        }`}
+                      >
+                        {playerState.lastRoundCorrect ? (
+                          <Zap className="h-8 w-8" />
+                        ) : (
+                          <Flame className="h-8 w-8" />
+                        )}
+                      </div>
+                    )}
 
                     <div className="mt-3 font-display text-3xl font-extrabold tabular-nums">
                       {(playerState.lastRoundDelta ?? 0) >= 0 ? '+' : ''}

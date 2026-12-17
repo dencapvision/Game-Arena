@@ -1011,6 +1011,10 @@ export class ArenaRoomManager {
     const q = this.getCurrentQuestion(room);
     if (!q) return;
 
+    if (room.phase === 'LUCKY_DRAW') {
+      q.correctOptionId = Math.random() < 0.5 ? 'a' : 'b';
+    }
+
     room.roundAnswers.clear();
     room.lastRoundResults.clear();
     room.teamShields = { red: false, cyan: false, amber: false, emerald: false, violet: false };
@@ -1031,11 +1035,13 @@ export class ArenaRoomManager {
     }
 
     room.subState = 'ACTIVE';
+    const baseLimit =
+      room.phase === 'CHALLENGE_MODE' ? Math.max(30, q.timeLimitSec || 30) : q.timeLimitSec;
     const limit = MANUAL_PACED_PHASES.has(room.phase)
       ? 0
       : room.isSuddenDeath
-        ? Math.max(8, Math.floor(q.timeLimitSec * 0.65))
-        : q.timeLimitSec;
+        ? Math.max(8, Math.floor(baseLimit * 0.65))
+        : baseLimit;
     room.timerTotalSec = limit;
     room.timerRemainingSec = limit;
     room.questionStartedAt = Date.now();
@@ -1224,6 +1230,11 @@ export class ArenaRoomManager {
     }
 
     if (room.phase === 'LUCKY_DRAW') {
+      if (q.correctOptionId !== 'a' && q.correctOptionId !== 'b') {
+        q.correctOptionId = Math.random() < 0.5 ? 'a' : 'b';
+      }
+      const redCardId = q.correctOptionId;
+
       const contenders =
         room.stageCutoff !== 'ALL'
           ? room.stageContenderIds
@@ -1233,30 +1244,24 @@ export class ArenaRoomManager {
               .sort((a, b) => a.rank - b.rank)
               .slice(0, 10);
 
-      // Fisher-Yates shuffle so ~55% draw Red Card and ~45% draw Black Card
-      const shuffled = [...contenders];
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-      }
-      const redCount = shuffled.length > 0 ? Math.max(1, Math.ceil(shuffled.length * 0.55)) : 0;
-      const redWinners = shuffled.slice(0, redCount);
-      const redWinnerSet = new Set(redWinners.map((p) => p.id));
+      const redWinners: PlayerRecord[] = [];
+      const redWinnerSet = new Set<string>();
 
       for (const p of contenders) {
-        if (redWinnerSet.has(p.id)) {
-          const bonus =
-            p.score > 0
-              ? Math.round(p.score * 1.5)
-              : Math.round((q.pointsBase ?? 800) * 2.5);
+        const ans = room.roundAnswers.get(p.id);
+        const pickedRed = Boolean(ans && ans.optionId === redCardId);
+        if (pickedRed) {
+          const bonus = Math.max(1000, Math.round(p.score * 1.5));
           p.score = Math.max(0, p.score + bonus);
           p.correctCount += 1;
           p.streak += 1;
           p.maxStreak = Math.max(p.maxStreak, p.streak);
+          redWinners.push(p);
+          redWinnerSet.add(p.id);
           room.lastRoundResults.set(p.id, {
             delta: bonus,
             correct: true,
-            note: '🔴 จับได้ใบแดง! รับโบนัส 2.5x ผ่านเข้ารอบ!',
+            note: '🔴 จับได้ใบแดง! รับโบนัส x2.5 ผ่านเข้ารอบ!',
           });
         } else {
           p.streak = 0;
@@ -1380,7 +1385,12 @@ export class ArenaRoomManager {
         }
       } else {
         // SPEED_BATTLE, CHALLENGE_MODE, FINAL_BATTLE
-        isCorrect = ans.optionId === q.correctOptionId;
+        const expectedOptionId = (q.correctOptionId ?? (q.id === 'ch-4' ? 'b' : ''))
+          .trim()
+          .toLowerCase();
+        isCorrect =
+          expectedOptionId.length > 0 &&
+          ans.optionId.trim().toLowerCase() === expectedOptionId;
         if (isCorrect) {
           player.correctCount += 1;
           player.streak += 1;
@@ -1388,7 +1398,8 @@ export class ArenaRoomManager {
           if (player.fastestCorrectMs === null || ans.reactionMs < player.fastestCorrectMs) {
             player.fastestCorrectMs = ans.reactionMs;
           }
-          const speedRatio = Math.max(0, 1 - ans.reactionMs / (q.timeLimitSec * 1000));
+          const safeLimitMs = Math.max(1, q.timeLimitSec || 30) * 1000;
+          const speedRatio = Math.max(0, 1 - ans.reactionMs / safeLimitMs);
           const speedBonus = Math.round(speedRatio * 400);
           const streakBonus = Math.min((player.streak - 1) * 100, 400);
           delta = Math.round((basePoints + speedBonus + streakBonus) * suddenMultiplier);
@@ -2286,11 +2297,13 @@ export class ArenaRoomManager {
           const q = this.getCurrentQuestion(room);
           if (q) {
             room.subState = 'ACTIVE';
+            const baseLimit =
+              room.phase === 'CHALLENGE_MODE' ? Math.max(30, q.timeLimitSec || 30) : q.timeLimitSec;
             const limit = MANUAL_PACED_PHASES.has(room.phase)
               ? 0
               : room.isSuddenDeath
-                ? Math.max(8, Math.floor(q.timeLimitSec * 0.65))
-                : q.timeLimitSec;
+                ? Math.max(8, Math.floor(baseLimit * 0.65))
+                : baseLimit;
             room.timerTotalSec = limit;
             room.timerRemainingSec = limit;
             room.questionStartedAt = Date.now();
@@ -2383,6 +2396,10 @@ export class ArenaRoomManager {
   private scheduleBotRoundAnswers(room: ActiveRoom): void {
     const q = this.getCurrentQuestion(room);
     if (!q) return;
+
+    if (room.phase === 'LUCKY_DRAW') {
+      q.correctOptionId = Math.random() < 0.5 ? 'a' : 'b';
+    }
 
     const bots = Array.from(room.players.values()).filter(
       (p) => p.isBot && !room.roundAnswers.has(p.id) && this.isPlayerOnStage(room, p.id)

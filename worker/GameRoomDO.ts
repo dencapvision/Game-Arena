@@ -5,6 +5,7 @@ import {
   type Contestant,
   type VoteState,
 } from '../src/data/mockContestants.ts';
+import { createDefaultQuestionBank } from '../src/shared/defaultContent.ts';
 import type {
   ArenaQuestion,
   PlayerAIInsight,
@@ -60,6 +61,54 @@ export class GameRoomDO {
     });
   }
 
+  private normalizeCustomQuestions(saved: ArenaQuestion[]): ArenaQuestion[] {
+    const normalized = saved.map((q) => {
+      let next = q;
+      if (q.phase === 'CHALLENGE_MODE' && (typeof q.timeLimitSec !== 'number' || q.timeLimitSec < 30)) {
+        next = { ...next, timeLimitSec: 30 };
+      }
+      if (q.id === 'ch-4' && !q.correctOptionId) {
+        next = { ...next, correctOptionId: 'b' };
+      }
+      if (next.id === 'fb-1' && typeof next.prompt === 'string' && next.prompt.includes('เลือกใช้ Power-up Card ก่อนตอบ! ')) {
+        next = {
+          ...next,
+          prompt: next.prompt.replace('เลือกใช้ Power-up Card ก่อนตอบ! ', ''),
+        };
+      }
+      if (
+        next.id.startsWith('fb-') &&
+        typeof next.subtitle === 'string' &&
+        next.subtitle.includes('รอบชิงแต้มสูง! เปิดการ์ด 2X / Steal / Shield / Risk It ได้เลย')
+      ) {
+        next = {
+          ...next,
+          subtitle: next.subtitle.replace(
+            'รอบชิงแต้มสูง! เปิดการ์ด 2X / Steal / Shield / Risk It ได้เลย',
+            'รอบชิงชนะเลิศ (Top 3) — ตอบถูกสะสมคะแนนลุ้นแชมป์!'
+          ),
+        };
+      }
+      return next;
+    });
+
+    const hasLuckyDraw = normalized.some((q) => q.phase === 'LUCKY_DRAW');
+    const hasPoseGame = normalized.some((q) => q.phase === 'POSE_GAME');
+    if (!hasLuckyDraw || !hasPoseGame) {
+      const existingIds = new Set(normalized.map((q) => q.id));
+      const defaults = createDefaultQuestionBank();
+      for (const dq of defaults) {
+        if (existingIds.has(dq.id)) continue;
+        if ((!hasLuckyDraw && dq.phase === 'LUCKY_DRAW') || (!hasPoseGame && dq.phase === 'POSE_GAME')) {
+          normalized.push(dq);
+          existingIds.add(dq.id);
+        }
+      }
+    }
+
+    return normalized;
+  }
+
   private async ensureCustomQuestionsLoaded(): Promise<void> {
     if (this.customQuestionsLoaded) return;
     this.customQuestionsLoaded = true;
@@ -67,7 +116,7 @@ export class GameRoomDO {
     if (storage && typeof storage.get === 'function') {
       const saved = await storage.get<ArenaQuestion[]>(CUSTOM_QUESTIONS_KEY);
       if (Array.isArray(saved) && saved.length > 0) {
-        this.cachedCustomQuestions = saved;
+        this.cachedCustomQuestions = this.normalizeCustomQuestions(saved);
       }
     }
   }

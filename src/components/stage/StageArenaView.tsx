@@ -909,6 +909,76 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                           </div>
                         )}
                       </div>
+                    ) : snapshot.phase === 'LUCKY_DRAW' ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {currentQuestion.options.slice(0, 2).map((opt, idx) => {
+                          const count = snapshot.questionStats.optionCounts[opt.id] ?? 0;
+                          const totalAns = Math.max(1, snapshot.questionStats.totalResponses);
+                          const pct = Math.round((count / totalAns) * 100);
+                          const isRevealed = snapshot.subState === 'REVEAL';
+                          const isRedCard = isRevealed && currentQuestion.correctOptionId === opt.id;
+                          const cardNum = idx + 1;
+
+                          return (
+                            <div
+                              key={opt.id}
+                              className={`relative overflow-hidden rounded-3xl border p-8 text-center transition-all duration-500 flex flex-col items-center justify-center min-h-[240px] ${
+                                !isRevealed
+                                  ? 'hero-prism-bg border-[#f4d0a4]/35'
+                                  : isRedCard
+                                  ? 'border-[#ff4d6d] bg-gradient-to-br from-[#ff4d6d]/30 via-[#5c244c]/60 to-[#1d101d] shadow-[0_0_40px_rgba(255,77,109,0.35)]'
+                                  : 'border-slate-600/50 bg-[#110711] opacity-75'
+                              }`}
+                            >
+                              {!isRevealed ? (
+                                <>
+                                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-[#f4d0a4]/40 bg-[#5c244c]/60 text-5xl shadow-lg">
+                                    🃏
+                                  </div>
+                                  <div className="mt-4 font-display text-2xl lg:text-3xl font-extrabold text-rose-gold">
+                                    ไพ่ปริศนา · ใบที่ {cardNum}
+                                  </div>
+                                  <div className="mt-1.5 text-sm font-medium text-[#f4d0a4]/80">
+                                    {opt.label} · ลุ้นเปิดไพ่พร้อมกัน!
+                                  </div>
+                                </>
+                              ) : isRedCard ? (
+                                <>
+                                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-[#ff4d6d]/60 bg-[#ff4d6d]/25 text-5xl shadow-lg">
+                                    🔴
+                                  </div>
+                                  <div className="mt-4 font-display text-2xl lg:text-3xl font-extrabold text-white">
+                                    ใบแดง (Red Card)
+                                  </div>
+                                  <div className="mt-1 text-sm font-extrabold text-[#f4d0a4]">
+                                    เข้ารอบต่อไป + โบนัส x2.5!
+                                  </div>
+                                  <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#f4d0a4]/35 bg-[#110711]/70 px-4 py-1 font-mono-num text-sm font-bold text-white">
+                                    <span>{count} คนเลือกใบนี้</span>
+                                    <span className="text-[#f4d0a4]">({pct}%)</span>
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-slate-600/60 bg-slate-900 text-5xl">
+                                    ⚫
+                                  </div>
+                                  <div className="mt-4 font-display text-2xl lg:text-3xl font-extrabold text-slate-200">
+                                    ใบดำ (Black Card)
+                                  </div>
+                                  <div className="mt-1 text-sm font-bold text-slate-400">
+                                    ตกรอบ · 0 คะแนน
+                                  </div>
+                                  <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-950/80 px-4 py-1 font-mono-num text-sm font-bold text-slate-300">
+                                    <span>{count} คนเลือกใบนี้</span>
+                                    <span className="text-slate-400">({pct}%)</span>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {currentQuestion.options.map((opt, idx) => {
