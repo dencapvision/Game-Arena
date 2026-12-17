@@ -37,6 +37,7 @@ import {
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
 import { DiscRadarChart } from '../shared/DiscRadarChart';
+import { GeniMascot, HeroBannerCard } from '../shared/GeniBrand';
 import { AudienceCheerView } from './AudienceCheerView';
 
 interface PlayerArenaViewProps {
@@ -282,14 +283,14 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
   if (errorMessage) {
     return (
-      <div className="player-viewport-lock flex flex-col items-center justify-center bg-slate-50 dark:bg-[#0F172A] px-6 text-center text-slate-900 dark:text-slate-100">
-        <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6">
-          <h2 className="font-display text-xl font-bold text-[#FF4D6D]">ไม่สามารถเข้าห้องได้</h2>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{errorMessage}</p>
+      <div className="player-viewport-lock flex flex-col items-center justify-center bg-slate-50 dark:bg-[#110711] px-6 text-center text-slate-900 dark:text-[#f8eff6]">
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-6">
+          <h2 className="font-display text-xl font-bold text-[#ff7597]">ไม่สามารถเข้าห้องได้</h2>
+          <p className="mt-2 text-sm text-slate-600 dark:text-[#f8eff6]/80">{errorMessage}</p>
           <button
             type="button"
             onClick={onExit}
-            className="mt-5 w-full min-h-[48px] rounded-xl bg-slate-900 dark:bg-[#00E5FF] text-sm font-bold text-white dark:text-[#090D16] cursor-pointer"
+            className="mt-5 w-full min-h-[48px] rounded-xl bg-slate-900 dark:bar-gold-gradient text-sm font-bold text-white dark:text-[#250f22] cursor-pointer"
           >
             กลับหน้าหลัก
           </button>
@@ -300,10 +301,10 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
   if (!snapshot || !playerState) {
     return (
-      <div className="player-viewport-lock flex flex-col items-center justify-center bg-slate-50 dark:bg-[#0F172A] px-6 text-slate-900 dark:text-slate-100">
-        <RefreshCw className="h-8 w-8 animate-spin text-[#00E5FF]" />
+      <div className="player-viewport-lock flex flex-col items-center justify-center bg-slate-50 dark:bg-[#110711] px-6 text-center text-slate-900 dark:text-[#f8eff6]">
+        <RefreshCw className="h-8 w-8 animate-spin text-[#f4d0a4]" />
         <p className="mt-3 font-display text-lg font-bold">กำลังเชื่อมต่อ Game Arena...</p>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Room PIN {roomId}</p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-[#f4d0a4]/70">Room PIN {roomId}</p>
       </div>
     );
   }
@@ -317,25 +318,25 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   const activeDiscQ = discQuestions[Math.min(localDiscIdx, Math.max(0, discQuestions.length - 1))];
 
   return (
-    <div className="player-viewport-lock flex flex-col bg-[#F8FAFC] dark:bg-[#0F172A] text-slate-900 dark:text-slate-50 overflow-hidden">
+    <div className="player-viewport-lock flex flex-col bg-[#F8FAFC] dark:bg-[#110711] text-slate-900 dark:text-[#f8eff6] overflow-hidden">
       {/* Compact Top HUD Bar (<= 56px to respect 15% mobile sticky cap) */}
-      <header className="shrink-0 h-14 px-4 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0F172A]/95 backdrop-blur-md">
+      <header className="shrink-0 h-14 px-4 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white/90 dark:bg-[#110711]/95 backdrop-blur-md">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg font-bold bg-[#00E5FF]/15 border border-[#00E5FF]/50">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg font-bold bg-[#f4d0a4]/15 border border-[#f4d0a4]/40">
             {playerState.avatar}
           </span>
           <div className="min-w-0">
             <div className="truncate font-display text-sm font-bold leading-tight">
               {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              <span className="font-semibold text-[#00E5FF]">Solo Rank</span>
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-[#f8eff6]/70 truncate">
+              <span className="font-semibold text-[#d49b6a] dark:text-[#f4d0a4]">Solo Rank</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-num font-bold">#{playerState.rank}</span>
               {(playerState.employeeId || employeeId) && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono-num rounded bg-slate-200 dark:bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold">
+                  <span className="font-mono-num rounded bg-slate-200 dark:bg-[#5c244c]/60 px-1.5 py-0.5 text-[10px] font-semibold dark:text-[#f4d0a4]">
                     {playerState.employeeId || employeeId}
                   </span>
                 </>
@@ -346,10 +347,10 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
         <div className="flex items-center gap-2 shrink-0">
           <div className="text-right pr-1">
-            <div className="font-display text-base font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
+            <div className="font-display text-base font-extrabold tabular-nums leading-none text-slate-900 dark:text-[#f4d0a4]">
               {playerState.score.toLocaleString()}
             </div>
-            <div className="text-[10px] text-slate-500 dark:text-slate-400">
+            <div className="text-[10px] text-slate-500 dark:text-[#f8eff6]/65">
               {playerState.streak >= 2 ? `Combo x${playerState.streak}` : 'คะแนน'}
             </div>
           </div>
@@ -357,7 +358,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 active:scale-95 transition-transform cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-slate-100 dark:bg-[#1d101d] text-slate-700 dark:text-[#f4d0a4] active:scale-95 transition-transform cursor-pointer"
             aria-label="สลับโหมดมืดหรือสว่าง"
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -366,7 +367,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
           <button
             type="button"
             onClick={onExit}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 active:scale-95 transition-transform cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-slate-100 dark:bg-[#1d101d] text-slate-700 dark:text-[#f8eff6] active:scale-95 transition-transform cursor-pointer"
             aria-label="ออกจากห้อง"
           >
             <LogOut className="h-4 w-4" />
@@ -376,7 +377,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
       {/* Auto-Reconnect Banner when connection drops */}
       {status === 'reconnecting' && (
-        <div className="shrink-0 bg-[#FFB703] px-4 py-1.5 text-center text-xs font-bold text-[#090D16]">
+        <div className="shrink-0 bar-gold-gradient px-4 py-1.5 text-center text-xs font-bold text-[#250f22]">
           กำลังเชื่อมต่อห้องเดิมอัตโนมัติ (คะแนนและทีมเดิมยังอยู่ครบ)...
         </div>
       )}
@@ -397,37 +398,29 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
         {/* ==================== LOBBY ==================== */}
         {snapshot.phase === 'LOBBY' && (
           <div className="flex-1 flex flex-col gap-5 py-2">
-            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6 sm:p-7 text-center space-y-4">
-              <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                Room PIN {snapshot.roomId} · ผู้เล่นในสนาม {snapshot.playerCount} คน
-              </div>
-              <h1 className="font-display text-3xl font-extrabold text-balance leading-tight">
-                พร้อมลงสนามแล้ว!
-              </h1>
-              <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed">
-                เงยหน้ามองจอใหญ่รอสัญญาณจากวิทยากร เมื่อเริ่มเกมปุ่มจะเด้งขึ้นมาบนจอมือถือทันที
-              </p>
-
-              <div className="pt-2 grid grid-cols-1 gap-3 text-left">
-                <div className="rounded-2xl bg-slate-100 dark:bg-[#0F172A] p-4 sm:p-5">
-                  <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                    โหมดการแข่งขัน
-                  </div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-[#00E5FF]">
-                    Solo Battle
-                  </div>
-                  <div className="mt-1 text-base text-slate-600 dark:text-slate-300">
-                    รอบแรก 10 คน → รอบรอง 5 คน → รอบชิง 3 คน
-                  </div>
+            <HeroBannerCard
+              badge={`Room PIN ${snapshot.roomId} · ผู้เล่นในสนาม ${snapshot.playerCount} คน`}
+              title="พร้อมลงสนามแล้ว!"
+              subtitle="เงยหน้ามองจอใหญ่รอสัญญาณจากวิทยากร เมื่อเริ่มเกมปุ่มจะเด้งขึ้นมาบนจอมือถือทันที"
+            >
+              <div className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/75 p-4 sm:p-5">
+                <div className="text-xs font-semibold text-[#f4d0a4]/75">
+                  โหมดการแข่งขัน
+                </div>
+                <div className="mt-1 font-display text-2xl font-extrabold text-rose-gold">
+                  Solo Battle
+                </div>
+                <div className="mt-1 text-sm sm:text-base text-[#f8eff6]/85">
+                  รอบแรก 10 คน → รอบรอง 5 คน → รอบชิง 3 คน
                 </div>
               </div>
-            </div>
+            </HeroBannerCard>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6 sm:p-7 space-y-3">
-              <div className="text-sm font-bold text-slate-500 dark:text-slate-400">
+            <div className="rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-6 sm:p-7 space-y-3">
+              <div className="text-sm font-bold text-slate-500 dark:text-[#f4d0a4]">
                 กติกา 3 ข้อสำหรับผู้เล่น
               </div>
-              <ul className="space-y-3 text-base sm:text-lg text-slate-700 dark:text-slate-200 leading-relaxed">
+              <ul className="space-y-3 text-base sm:text-lg text-slate-700 dark:text-[#f8eff6]/90 leading-relaxed">
                 <li>1. กดตอบให้ไวและแม่นยำ ยิ่งเร็วยิ่งได้โบนัสความเร็ว</li>
                 <li>2. ทุกการตัดสินใจจะถูกวิเคราะห์เป็น DISC Playing Style ของคุณ</li>
                 <li>3. สลับแอปไปตอบแชทได้ กลับมากดเล่นต่อด้วยคะแนนเดิมทันที</li>
@@ -448,15 +441,15 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                       {Math.min(localDiscIdx + 1, discTotal)} / {discTotal}
                     </span>
                   </div>
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#281628]">
                     <div
-                      className="h-full rounded-full bg-[#9B5DE5] transition-all duration-300"
+                      className="h-full rounded-full bar-pink-gradient transition-all duration-300"
                       style={{
                         width: `${Math.min(100, ((localDiscIdx + 1) / discTotal) * 100)}%`,
                       }}
                     />
                   </div>
-                  <div className="mt-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5">
+                  <div className="mt-4 rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-5">
                     <h2 className="font-display text-xl font-bold leading-snug text-balance">
                       {activeDiscQ.prompt}
                     </h2>
@@ -477,8 +470,8 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                         onClick={() => handleSelectDiscOption(activeDiscQ.id, opt.id)}
                         className={`min-h-[58px] w-full rounded-2xl border px-4 py-3 text-left flex items-center gap-3 transition-transform active:scale-[0.98] cursor-pointer ${
                           picked
-                            ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-slate-900 dark:text-white'
-                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] hover:border-slate-300 dark:hover:border-white/25'
+                            ? 'border-[#f4d0a4] bg-[#5c244c]/60 text-slate-900 dark:text-[#f8eff6]'
+                            : 'border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] hover:border-slate-300 dark:hover:border-[#f4d0a4]/35'
                         }`}
                       >
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-white/10 text-lg">
@@ -493,7 +486,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
             ) : (
               /* Instant DISC Playing Style Reveal on Player Smartphone */
               <div className="flex-1 flex flex-col justify-center">
-                <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 text-center">
+                <div className="rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-5 text-center">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Playing Style เบื้องต้นจากแบบทดสอบ
                   </div>
@@ -572,27 +565,27 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               {/* Phase INTRO: Welcome + Rules Recap + Hype */}
               {snapshot.subState === 'INTRO' && (
                 <div className="flex-1 flex flex-col justify-center gap-4 py-2">
-                  <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 sm:p-6 space-y-4">
+                  <div className="hero-prism-bg w-full rounded-3xl p-5 sm:p-6 space-y-4">
                     {/* 1. Welcome Header */}
-                    <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-white/10">
+                    <div className="flex items-center justify-between gap-3 pb-3 border-b border-[rgba(244,208,164,0.14)]">
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#00E5FF]/15 border border-[#00E5FF]/40 text-2xl">
-                          {playerState.avatar}
-                        </span>
+                        <div className="shrink-0 rounded-2xl border border-[#f4d0a4]/20 bg-[#110711]/60 p-1">
+                          <GeniMascot size={40} />
+                        </div>
                         <div className="min-w-0">
-                          <div className="text-[11px] font-bold uppercase tracking-wider text-[#00E5FF]">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-[#f4d0a4]">
                             {phaseMeta.label} · {phaseMeta.duration}
                           </div>
-                          <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
+                          <h2 className="font-display text-lg sm:text-xl font-extrabold text-rose-gold truncate">
                             ยินดีต้อนรับสู่ด่านนี้, {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}!
                           </h2>
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
-                        <div className="font-mono-num text-sm font-extrabold text-[#FFB703]">
-                          #{playerState.rank}
+                        <div className="font-mono-num text-sm font-extrabold text-[#f4d0a4]">
+                          {playerState.avatar} #{playerState.rank}
                         </div>
-                        <div className="font-mono-num text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <div className="font-mono-num text-[11px] font-semibold text-[#f8eff6]/70">
                           {playerState.score.toLocaleString()} pts
                         </div>
                       </div>
@@ -607,18 +600,18 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                         >
                           {phaseMeta.thaiLabel}
                         </span>
-                        <span className="rounded-full bg-[#9B5DE5]/15 px-3 py-1 text-[11px] font-bold text-[#9B5DE5] dark:text-[#C79BFF]">
+                        <span className="rounded-full border border-[#f4d0a4]/25 bg-[#5c244c]/60 px-3 py-1 text-[11px] font-bold text-[#f4d0a4]">
                           Solo: Top 10 → Top 5 → Top 3
                         </span>
                       </div>
 
-                      <ul className="space-y-2 rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed">
+                      <ul className="space-y-2 rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/75 p-4 text-sm sm:text-base text-[#f8eff6]/90 leading-relaxed">
                         {(PHASE_RULES_RECAP[snapshot.phase] ?? [
                           'อ่านคำถามบนจอใหญ่และเลือกคำตอบบนมือถือให้ไวที่สุด',
                           'สะสมคะแนนเพื่อไต่อันดับขึ้นเวที',
                         ]).map((rule, idx) => (
                           <li key={idx} className="flex items-start gap-2">
-                            <span className="font-mono-num font-bold text-[#00E5FF] shrink-0">
+                            <span className="font-mono-num font-bold text-[#f4d0a4] shrink-0">
                               {idx + 1}.
                             </span>
                             <span>{rule}</span>
@@ -628,14 +621,14 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     </div>
 
                     {snapshot.isFrozen && (
-                      <div className="rounded-xl bg-[#00E5FF]/15 px-4 py-2.5 text-xs font-bold text-[#00E5FF]">
+                      <div className="rounded-xl bg-[#f4d0a4]/15 border border-[#f4d0a4]/30 px-4 py-2.5 text-xs font-bold text-[#f4d0a4]">
                         SCORE FREEZE — คะแนนถูกล็อกชั่วคราวเพื่อลุ้นผลรอบตัดสิน!
                       </div>
                     )}
 
                     {/* 3. Hype / Readiness CTA */}
-                    <div className="rounded-2xl bg-gradient-to-r from-[#FFB703]/20 via-[#FF4D6D]/15 to-[#00E5FF]/20 border border-[#FFB703]/40 p-4 text-center space-y-3">
-                      <div className="font-display text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                    <div className="rounded-2xl bg-[#1d101d]/85 border border-[rgba(244,208,164,0.14)] p-4 text-center space-y-3">
+                      <div className="font-display text-base sm:text-lg font-extrabold text-[#f8eff6]">
                         🔥 เตรียมนิ้วให้พร้อม! 3... 2... 1... ลุย!
                       </div>
                       <button
@@ -645,11 +638,11 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                           triggerHaptic(18);
                           playTapSound();
                         }}
-                        className="min-h-[50px] w-full rounded-xl bg-gradient-to-r from-[#FFB703] to-[#FF4D6D] px-5 py-3 font-display text-base font-extrabold text-[#090D16] flex items-center justify-center gap-2 shadow-md active:scale-95 transition-transform cursor-pointer"
+                        className="min-h-[50px] w-full rounded-xl bar-gold-gradient px-5 py-3 font-display text-base font-extrabold text-[#250f22] flex items-center justify-center gap-2 shadow-md active:scale-95 transition-transform cursor-pointer"
                       >
                         <span>กดส่งพลังพร้อมลุย ⚡</span>
                         {hypeTaps > 0 && (
-                          <span className="rounded-full bg-[#090D16]/20 px-2.5 py-0.5 font-mono-num text-sm font-black">
+                          <span className="rounded-full bg-[#250f22]/20 px-2.5 py-0.5 font-mono-num text-sm font-black">
                             {hypeTaps}
                           </span>
                         )}
@@ -662,7 +655,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               {/* Phase LEADERBOARD intermission */}
               {snapshot.subState === 'LEADERBOARD' && (
                 <div className="flex-1 flex flex-col items-center justify-center text-center">
-                  <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6">
+                  <div className="w-full rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-6">
                     <div
                       className="text-xs font-semibold"
                       style={{ color: phaseMeta.accent }}
@@ -726,7 +719,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     </div>
 
                     {/* Timer bar */}
-                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#281628]">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{
@@ -743,7 +736,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                       />
                     </div>
 
-                    <div className="mt-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-4">
+                    <div className="mt-3 rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-4">
                       {snapshot.isSuddenDeath && (
                         <div className="mb-1 text-xs font-bold text-[#FF4D6D]">
                           SUDDEN DEATH · คะแนน x1.5
@@ -795,10 +788,10 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                                 onClick={() => handleTogglePowerUp(pu)}
                                 className={`min-h-[46px] rounded-xl border px-1.5 py-2 text-center transition-transform active:scale-95 cursor-pointer ${
                                   !avail
-                                    ? 'opacity-35 border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 cursor-not-allowed'
+                                    ? 'opacity-35 border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-slate-100 dark:bg-[#110711] cursor-not-allowed'
                                     : selected
-                                    ? 'bg-[#090D16] text-white'
-                                    : 'border-slate-200 dark:border-white/15 bg-white dark:bg-[#1E293B]'
+                                    ? 'bg-[#250f22] text-white'
+                                    : 'border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d]'
                                 }`}
                                 style={
                                   selected
@@ -841,12 +834,12 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                           e.preventDefault();
                           handleSubmitTextAnswer(textInput);
                         }}
-                        className="space-y-3 rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#1E293B] p-4"
+                        className="space-y-3 rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-4"
                       >
                         {currentQuestion.inputMode === 'word_cloud' &&
                           currentQuestion.options.length > 0 && (
                             <div>
-                              <div className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                              <div className="mb-2 text-xs font-semibold text-slate-600 dark:text-[#f4d0a4]/80">
                                 แตะเลือกคำแนะนำไว หรือพิมพ์คำของคุณเอง (1-3 คำ):
                               </div>
                               <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5">
@@ -861,8 +854,8 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                                     }}
                                     className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-left text-xs sm:text-sm font-semibold active:scale-95 transition-transform cursor-pointer ${
                                       textInput.trim() === opt.label
-                                        ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#00E5FF]'
-                                        : 'border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] text-slate-700 dark:text-slate-200'
+                                        ? 'border-[#f4d0a4] bg-[#5c244c]/70 text-[#f4d0a4]'
+                                        : 'border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-slate-50 dark:bg-[#110711] text-slate-700 dark:text-[#f8eff6]/85'
                                     }`}
                                   >
                                     {opt.emoji && <span className="shrink-0">{opt.emoji}</span>}
@@ -899,7 +892,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                                       triggerHaptic(12);
                                       setTextInput((prev) => `${prev}${emo}`.slice(0, 120));
                                     }}
-                                    className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] text-2xl flex items-center justify-center hover:border-[#00E5FF]/60 active:scale-90 transition-transform cursor-pointer disabled:opacity-45"
+                                    className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-slate-50 dark:bg-[#110711] text-2xl flex items-center justify-center hover:border-[#f4d0a4]/60 active:scale-90 transition-transform cursor-pointer disabled:opacity-45"
                                     aria-label={`เลือกอิโมจิ ${emo}`}
                                   >
                                     {emo}
@@ -922,13 +915,13 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                                 : 'เช่น 🔥🚀😎 หรือคำสั้นๆ 1-3 คำ'
                               : 'พิมพ์คำตอบของคุณสั้นๆ...'
                           }
-                          className="w-full min-h-[50px] rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0F172A] px-4 text-base text-slate-900 dark:text-white focus:border-[#00E5FF] focus:outline-none"
+                          className="w-full min-h-[50px] rounded-xl border border-slate-300 dark:border-[rgba(244,208,164,0.14)] bg-slate-50 dark:bg-[#110711] px-4 text-base text-slate-900 dark:text-[#f8eff6] focus:border-[#f4d0a4] focus:outline-none"
                         />
 
                         <button
                           type="submit"
                           disabled={snapshot.isPaused || !textInput.trim()}
-                          className="min-h-[50px] w-full rounded-xl bg-[#00E5FF] px-4 py-3 font-display text-base font-extrabold text-[#090D16] active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-45"
+                          className="min-h-[50px] w-full rounded-xl bar-gold-gradient px-4 py-3 font-display text-base font-extrabold text-[#250f22] active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-45"
                         >
                           ส่งขึ้นจอใหญ่!
                         </button>
@@ -941,7 +934,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                             type="button"
                             disabled={snapshot.isPaused}
                             onClick={() => handleSelectOption(opt.id)}
-                            className="min-h-[58px] w-full rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#1E293B] px-4 py-3 text-left flex items-center gap-3 active:scale-[0.97] transition-transform cursor-pointer disabled:opacity-50"
+                            className="min-h-[58px] w-full rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] px-4 py-3 text-left flex items-center gap-3 active:scale-[0.97] transition-transform cursor-pointer disabled:opacity-50"
                           >
                             <span
                               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-base font-extrabold text-[#090D16]"
@@ -970,7 +963,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               {/* Round Result Feedback */}
               {snapshot.subState === 'REVEAL' && (
                 <div className="flex-1 flex flex-col items-center justify-center">
-                  <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-6 text-center">
+                  <div className="w-full rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-6 text-center">
                     <div
                       className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${
                         playerState.lastRoundCorrect
@@ -1023,9 +1016,9 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
         {/* ==================== CELEBRATE & HYBRID DISC FINAL CARD ==================== */}
         {snapshot.phase === 'CELEBRATE_REVEAL' && (
           <div className="space-y-4 pb-6">
-            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1E293B] p-5 text-center">
+            <div className="rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-5 text-center">
               {/* 1-Card Individual Characteristics Summary ("การ์ดสรุปคุณลักษณะเฉพาะตัว") */}
-              <div className="mb-3 flex items-center justify-between gap-2 text-xs font-bold text-[#00E5FF]">
+              <div className="mb-3 flex items-center justify-between gap-2 text-xs font-bold text-[#d49b6a] dark:text-[#f4d0a4]">
                 <span className="inline-flex items-center gap-1.5">
                   <Sparkles className="h-4 w-4" />
                   <span>การ์ดสรุปคุณลักษณะเฉพาะตัว</span>
@@ -1037,7 +1030,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               </div>
 
               {/* Identity + Exact Style Title */}
-              <div className="rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 border border-slate-200 dark:border-white/10">
+              <div className="rounded-xl bg-slate-50 dark:bg-[#110711] p-4 border border-slate-200 dark:border-[rgba(244,208,164,0.14)]">
                 <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
                   <span>
                     {playerState.avatar}{' '}
@@ -1095,7 +1088,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     return (
                       <div
                         key={k}
-                        className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0F172A] py-2 px-1"
+                        className="rounded-xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-slate-50 dark:bg-[#110711] py-2 px-1"
                       >
                         <div className="text-[11px] font-extrabold" style={{ color }}>
                           {k}
@@ -1111,7 +1104,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
               {/* Strengths, Limitations & Core Focus inside the same 1 Card */}
               <div className="mt-4 space-y-3 text-left">
-                <div className="rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 border border-[#06D6A0]/30">
+                <div className="rounded-xl bg-slate-50 dark:bg-[#110711] p-4 border border-[#06D6A0]/30">
                   <div className="flex items-center gap-2 text-sm font-bold text-[#06D6A0]">
                     <Shield className="h-4 w-4 shrink-0" />
                     <span>จุดเด่น (Strengths)</span>
@@ -1124,7 +1117,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                 </div>
 
                 {playerState.profile.limitations?.length > 0 && (
-                  <div className="rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 border border-[#FFB703]/30">
+                  <div className="rounded-xl bg-slate-50 dark:bg-[#110711] p-4 border border-[#FFB703]/30">
                     <div className="flex items-center gap-2 text-sm font-bold text-[#FFB703]">
                       <AlertTriangle className="h-4 w-4 shrink-0" />
                       <span>ข้อจำกัด / จุดควรระวัง</span>
@@ -1137,7 +1130,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                   </div>
                 )}
 
-                <div className="rounded-xl bg-slate-50 dark:bg-[#0F172A] p-4 border border-[#00E5FF]/30 space-y-2">
+                <div className="rounded-xl bg-slate-50 dark:bg-[#110711] p-4 border border-[#f4d0a4]/30 space-y-2">
                   <div className="flex items-center gap-2 text-sm font-bold text-[#00E5FF]">
                     <MessageCircle className="h-4 w-4 shrink-0" />
                     <span>สิ่งที่ให้ความสำคัญ &amp; แนวทางพัฒนา</span>
@@ -1157,8 +1150,8 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               </div>
 
               {/* Behavioral Telemetry Breakdown */}
-              <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-200 dark:border-white/10 pt-4 text-left">
-                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3">
+              <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-200 dark:border-[rgba(244,208,164,0.14)] pt-4 text-left">
+                <div className="rounded-xl bg-slate-100 dark:bg-[#110711] p-3">
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">ความเร็วตัดสินใจ</div>
                   <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#00E5FF]">
                     {playerState.telemetry.avgReactionMs > 0
@@ -1170,7 +1163,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3">
+                <div className="rounded-xl bg-slate-100 dark:bg-[#110711] p-3">
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">ความแม่นยำ</div>
                   <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#06D6A0]">
                     {Math.round(playerState.telemetry.accuracyRate * 100)}%
@@ -1180,7 +1173,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3">
+                <div className="rounded-xl bg-slate-100 dark:bg-[#110711] p-3">
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">กล้าเสี่ยง vs ป้องกัน</div>
                   <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#FF4D6D]">
                     Risk {Math.round(playerState.telemetry.riskAppetite ?? 0)}%
@@ -1190,7 +1183,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-slate-100 dark:bg-[#0F172A] p-3">
+                <div className="rounded-xl bg-slate-100 dark:bg-[#110711] p-3">
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">จุดยืนการเลือก</div>
                   <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#FFB703]">
                     {playerState.telemetry.independentChoices} อิสระ
@@ -1207,7 +1200,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                   <button
                     type="button"
                     onClick={() => downloadShareableDiscCard(playerState, snapshot.roomName)}
-                    className="min-h-[48px] w-full rounded-xl bg-[#00E5FF] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer"
+                    className="min-h-[48px] w-full rounded-xl bar-gold-gradient px-4 py-3 text-sm font-bold text-[#250f22] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer"
                   >
                     <Download className="h-4 w-4 shrink-0" />
                     <span>บันทึกรูปการ์ดสรุปตัวตน (PNG)</span>
@@ -1217,7 +1210,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                     type="button"
                     disabled={cardUploadLoading}
                     onClick={handleShareCardToR2}
-                    className="min-h-[48px] w-full rounded-xl border border-[#00E5FF]/40 bg-[#00E5FF]/10 px-4 py-3 text-sm font-bold text-[#00E5FF] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-60"
+                    className="min-h-[48px] w-full rounded-xl border border-[#f4d0a4]/40 bg-[#5c244c]/50 px-4 py-3 text-sm font-bold text-[#f4d0a4] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-60"
                   >
                     {sharedCardCopied ? (
                       <Check className="h-4 w-4 shrink-0 text-[#06D6A0]" />
@@ -1272,7 +1265,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
             {/* Personalized AI Insight Card */}
             {aiInsight && (
-              <div className="rounded-2xl border border-[#00E5FF]/30 bg-white dark:bg-[#1E293B] p-5 space-y-2.5">
+              <div className="rounded-2xl border border-[#f4d0a4]/30 bg-white dark:bg-[#1d101d] p-5 space-y-2.5">
                 <div className="text-xs font-semibold text-[#00E5FF]">
                   AI Behavioral Insight
                 </div>

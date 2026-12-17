@@ -17,6 +17,15 @@
   --team-amber: #FFB703;
   --team-emerald: #06D6A0;
   --team-violet: #9B5DE5;
+  --bg-obsidian: #110711;
+  --bg-card: #1d101d;
+  --bg-card-hover: #281628;
+  --gold-light: #f4d0a4;
+  --gold-mid: #d49b6a;
+  --plum-bright: #5c244c;
+  --plum-dark: #250f22;
+  --blush-accent: #ff7597;
+  --border-subtle: rgba(244, 208, 164, 0.14);
 }
 
 .dark {
@@ -48,6 +57,35 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.font-heading {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.hero-prism-bg {
+  background:
+    radial-gradient(circle at 16% 18%, rgba(92, 36, 76, 0.72), transparent 55%),
+    radial-gradient(circle at 86% 18%, rgba(212, 155, 106, 0.24), transparent 48%),
+    linear-gradient(145deg, #250f22 0%, #1d101d 55%, #110711 100%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 20px 50px -24px rgba(17, 7, 17, 0.85), inset 0 1px 0 rgba(244, 208, 164, 0.12);
+}
+
+.text-rose-gold {
+  background: linear-gradient(135deg, #fff3e4 0%, #f4d0a4 42%, #d49b6a 76%, #ff7597 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bar-gold-gradient {
+  background: linear-gradient(90deg, #d49b6a 0%, #f4d0a4 55%, #ffe6c4 100%);
+}
+
+.bar-pink-gradient {
+  background: linear-gradient(90deg, #5c244c 0%, #d44d7a 55%, #ff7597 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {

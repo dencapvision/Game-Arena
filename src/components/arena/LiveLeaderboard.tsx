@@ -58,23 +58,23 @@ const PODIUM_STYLES: Record<
   { border: string; glow: string; badge: string; label: string; heightClass: string }
 > = {
   1: {
-    border: 'border-amber-400/60 bg-gradient-to-b from-amber-500/20 to-slate-900/95',
-    glow: 'shadow-lg shadow-amber-500/15',
-    badge: 'bg-amber-400 text-slate-950',
+    border: 'border-[#f4d0a4]/60 bg-gradient-to-b from-[#5c244c]/50 to-[#110711]',
+    glow: 'shadow-lg shadow-[#f4d0a4]/15',
+    badge: 'bar-gold-gradient text-[#110711]',
     label: '1st',
     heightClass: 'sm:order-2 sm:-translate-y-2',
   },
   2: {
-    border: 'border-slate-400/50 bg-gradient-to-b from-slate-400/15 to-slate-900/95',
-    glow: 'shadow-md shadow-slate-400/10',
-    badge: 'bg-slate-300 text-slate-950',
+    border: 'border-[rgba(244,208,164,0.3)] bg-gradient-to-b from-[#5c244c]/30 to-[#110711]',
+    glow: 'shadow-md shadow-[#5c244c]/20',
+    badge: 'bar-gold-gradient text-[#110711]',
     label: '2nd',
     heightClass: 'sm:order-1',
   },
   3: {
-    border: 'border-orange-500/50 bg-gradient-to-b from-orange-600/15 to-slate-900/95',
-    glow: 'shadow-md shadow-orange-500/10',
-    badge: 'bg-orange-400 text-slate-950',
+    border: 'border-[rgba(244,208,164,0.22)] bg-gradient-to-b from-[#250f22] to-[#110711]',
+    glow: 'shadow-md shadow-[#5c244c]/15',
+    badge: 'bar-gold-gradient text-[#110711]',
     label: '3rd',
     heightClass: 'sm:order-3',
   },
@@ -156,20 +156,25 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
     return filteredEntries.some((e) => e.playerId === currentPlayerEntry.playerId);
   }, [filteredEntries, currentPlayerEntry]);
 
+  const topScore = useMemo(
+    () => Math.max(100, ...leaderboard.map((e) => e.score)),
+    [leaderboard]
+  );
+
   return (
-    <section className="space-y-5 text-slate-100">
+    <section className="space-y-5 text-[#f8eff6]">
       {/* Header + Controls */}
-      <div className="rounded-3xl border border-slate-800 bg-slate-900/95 p-5 sm:p-6 shadow-2xl">
+      <div className="rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-5 sm:p-6 shadow-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#5c244c]/60 border border-[#f4d0a4]/30 text-[#f4d0a4]">
               <Trophy className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-rose-gold">
                 {title}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#f8eff6]/65">
                 {leaderboard.length} ranked {leaderboard.length === 1 ? 'player' : 'players'}
                 {roomStatus ? ` · ${roomStatus.toUpperCase()}` : ''}
               </p>
@@ -178,7 +183,7 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
 
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Top N Toggle */}
-            <div className="inline-flex rounded-xl border border-slate-700 bg-slate-950/80 p-1">
+            <div className="inline-flex rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711] p-1">
               {([10, 25, 50] as const).map((n) => (
                 <button
                   key={n}
@@ -186,8 +191,8 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
                   onClick={() => setLimit(n)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                     limit === n
-                      ? 'bg-cyan-500 text-slate-950'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bar-gold-gradient text-[#110711] font-extrabold'
+                      : 'text-[#f8eff6]/65 hover:text-white'
                   }`}
                 >
                   Top {n}
@@ -197,13 +202,13 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
 
             {/* Search */}
             <div className="relative flex-1 sm:w-52">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#f4d0a4]/65" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Find player..."
-                className="w-full min-h-9 rounded-xl border border-slate-700 bg-slate-950/80 pl-9 pr-3 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                className="w-full min-h-9 rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711] pl-9 pr-3 text-sm text-[#f8eff6] placeholder:text-[#f8eff6]/40 focus:border-[#f4d0a4] focus:outline-none"
               />
             </div>
           </div>
@@ -241,7 +246,7 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
                     <RankDeltaBadge delta={entry.delta} previousRank={entry.previousRank} />
                   </div>
 
-                  <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-950/70 text-3xl border border-slate-800">
+                  <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#110711] text-3xl border border-[rgba(244,208,164,0.18)]">
                     {entry.avatar}
                   </div>
 
@@ -296,7 +301,7 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
         {/* Ranked Rows */}
         <div className="mt-6 space-y-2">
           {filteredEntries.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 py-10 text-center text-sm text-slate-400">
+            <div className="rounded-2xl border border-dashed border-[rgba(244,208,164,0.2)] bg-[#110711]/40 py-10 text-center text-sm text-[#f8eff6]/60">
               {leaderboard.length === 0
                 ? 'No players on the leaderboard yet.'
                 : 'No players match your search.'}
@@ -307,22 +312,25 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
               const isSaved = savedByAudiencePlayerIds?.includes(entry.playerId);
               const isOnStage =
                 stageLabel && stageContenderIds?.includes(entry.playerId);
+              const isTop3 = entry.rank <= 3;
+              const barPct = Math.max(6, Math.round((entry.score / topScore) * 100));
 
               return (
                 <div
                   key={entry.playerId}
-                  className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 transition-all duration-200 ${
+                  className={`rounded-2xl border px-3.5 py-2.5 transition-all duration-200 space-y-2 ${
                     isMe
-                      ? 'border-cyan-400/70 bg-cyan-500/10'
-                      : 'border-slate-800/90 bg-slate-950/60 hover:border-slate-700'
+                      ? 'border-[#f4d0a4]/70 bg-[#5c244c]/35'
+                      : 'border-[rgba(244,208,164,0.14)] bg-[#110711]/80 hover:border-[#f4d0a4]/35'
                   }`}
                 >
+                  <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex w-10 shrink-0 items-center justify-center font-mono-num text-sm font-bold text-slate-300">
+                    <div className={`flex w-10 shrink-0 items-center justify-center font-mono-num text-sm font-bold ${isTop3 ? 'text-[#f4d0a4]' : 'text-[#f8eff6]/70'}`}>
                       #{entry.rank}
                     </div>
 
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 border border-slate-800 text-xl">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1d101d] border border-[rgba(244,208,164,0.14)] text-xl">
                       {entry.avatar}
                     </div>
 
@@ -383,6 +391,15 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
                       {entry.score.toLocaleString()}
                     </div>
                   </div>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/5">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        isTop3 ? 'bar-gold-gradient' : 'bar-pink-gradient'
+                      }`}
+                      style={{ width: `${barPct}%` }}
+                    />
+                  </div>
                 </div>
               );
             })
@@ -391,17 +408,17 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
 
         {/* Pinned Current Player Card when outside Top N / filtered list */}
         {currentPlayerEntry && !isCurrentPlayerVisible && (
-          <div className="mt-4 sticky bottom-3 rounded-2xl border border-cyan-400/70 bg-slate-900/95 p-3.5 shadow-xl backdrop-blur">
+          <div className="mt-4 sticky bottom-3 rounded-2xl border border-[#f4d0a4]/60 bg-[#1d101d]/95 p-3.5 shadow-xl backdrop-blur">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="rounded-xl bg-cyan-500/20 px-2.5 py-1 font-mono-num text-sm font-extrabold text-cyan-300">
+                <span className="rounded-xl bar-gold-gradient px-2.5 py-1 font-mono-num text-sm font-extrabold text-[#110711]">
                   #{currentPlayerEntry.rank}
                 </span>
                 <span className="text-2xl">{currentPlayerEntry.avatar}</span>
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-white">
                     {currentPlayerEntry.nickname}{' '}
-                    <span className="text-xs font-normal text-cyan-300">(Your Rank)</span>
+                    <span className="text-xs font-normal text-[#f4d0a4]">(Your Rank)</span>
                   </p>
                   <RankDeltaBadge
                     delta={currentPlayerEntry.delta}
@@ -409,7 +426,7 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
                   />
                 </div>
               </div>
-              <div className="font-mono-num text-xl font-extrabold text-cyan-300">
+              <div className="font-mono-num text-xl font-extrabold text-[#f4d0a4]">
                 {currentPlayerEntry.score.toLocaleString()} pts
               </div>
             </div>

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ArrowRight, BadgeCheck, CheckCircle2, Hash, ShieldCheck, Sparkles, User } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CheckCircle2, Hash, ShieldCheck, User } from 'lucide-react';
 import { getSavedPlayerToken } from '../../hooks/useArenaSocket';
 import { AVATAR_OPTIONS, type TeamId } from '../../shared/types';
+import { GeniLogo, HeroBannerCard } from '../shared/GeniBrand';
 import { PWAInstallButton } from '../shared/PWAControls';
 
 interface ArenaEntryPortalProps {
@@ -65,29 +66,14 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
   };
 
   return (
-    <div
-      className="min-h-dvh bg-[#eae6df] text-[#252622] flex justify-center"
-      style={{ fontFamily: "'Noto Sans Thai', 'Leelawadee UI', Tahoma, system-ui, sans-serif" }}
-    >
-      {/* Centered Mobile App Shell (Soft Focus Light Theme) */}
-      <div className="w-full max-w-md min-h-dvh flex flex-col bg-[#f3f0eb] sm:border-x sm:border-[#d6d3cc] shadow-xl">
+    <div className="min-h-dvh bg-[#110711] text-[#f8eff6] flex justify-center">
+      {/* Centered Mobile App Shell (Plum Luxury Theme) */}
+      <div className="w-full max-w-md min-h-dvh flex flex-col bg-[#110711] sm:border-x sm:border-[rgba(244,208,164,0.14)] shadow-2xl">
         {/* Mobile App Header */}
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[#d6d3cc] bg-[#f3f0eb]/95 backdrop-blur-md px-5 py-3.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#ffd05a] text-[#30280e] shadow-sm">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-base font-extrabold tracking-tight text-[#252622] leading-tight truncate">
-                Game Arena
-              </div>
-              <div className="text-[11px] font-medium text-[#62635d] leading-tight">
-                ห้องเล่นเกมบนมือถือ
-              </div>
-            </div>
-          </div>
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[rgba(244,208,164,0.14)] bg-[#110711]/95 backdrop-blur-md px-5 py-3.5">
+          <GeniLogo size="md" />
 
-          <span className="inline-flex items-center rounded-full bg-[#deebda] px-3 py-1 text-[11px] font-semibold text-[#28633c] shrink-0">
+          <span className="inline-flex items-center rounded-full border border-[#f4d0a4]/25 bg-[#5c244c]/60 px-3 py-1 text-[11px] font-semibold text-[#f4d0a4] shrink-0">
             พร้อมลงสนาม
           </span>
         </header>
@@ -95,44 +81,34 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
         {/* Main Mobile Content */}
         <main className="flex-1 flex flex-col px-4 pt-5 pb-6 gap-4">
           {/* Hero Intro Card */}
-          <div className="rounded-[1.75rem] bg-[#ffffff] border border-[#d6d3cc]/70 p-5 shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="inline-flex items-center rounded-full bg-[#e5dcf5] px-2.5 py-0.5 text-[11px] font-semibold text-[#252622]">
-                  เข้าเล่นทันที
-                </span>
-                <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#252622]">
-                  เริ่มเข้าสู่เกมส์
-                </h1>
-                <p className="mt-1 text-xs leading-relaxed text-[#62635d]">
-                  แข่งเดี่ยว Solo Mode · กรอกรหัสห้อง 6 หลัก ชื่อเล่น ชื่อจริง และอวาตาร์
-                </p>
-              </div>
-            </div>
-
+          <HeroBannerCard
+            badge="เข้าเล่นทันที"
+            title="เริ่มเข้าสู่เกมส์"
+            subtitle="แข่งเดี่ยว Solo Mode · กรอกรหัสห้อง 6 หลัก ชื่อเล่น ชื่อจริง รหัสพนักงาน 7 หลัก และอวาตาร์"
+          >
             {/* Always-Visible Install App CTA */}
-            <div className="mt-4 pt-3.5 border-t border-[#eae6df] flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#62635d]">
+            <div className="pt-3.5 border-t border-[rgba(244,208,164,0.14)] flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#f8eff6]/70">
                 เล่นสะดวกแบบแอปเต็มจอ
               </span>
               <PWAInstallButton
                 label="ติดตั้งแอปไว้หน้าจอมือถือ"
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#d6d3cc] bg-[#dcecf2] px-3.5 py-2 text-xs font-bold text-[#252622] hover:bg-[#cfe5ee] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#f4d0a4]/30 bg-[#5c244c]/70 px-3.5 py-2 text-xs font-bold text-[#f4d0a4] hover:bg-[#5c244c] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               />
             </div>
-          </div>
+          </HeroBannerCard>
 
           {/* Player Join Form */}
           <form onSubmit={handlePlayerSubmit} className="flex-1 flex flex-col justify-between gap-4">
             <div className="space-y-4">
               {/* Room PIN & Nickname Card */}
-              <div className="rounded-[1.75rem] bg-[#ffffff] border border-[#d6d3cc]/70 p-5 space-y-4 shadow-sm">
+              <div className="rounded-[1.75rem] bg-[#1d101d] border border-[rgba(244,208,164,0.14)] p-5 space-y-4 shadow-sm">
                 <div>
                   <label
                     htmlFor="room-pin-input"
-                    className="flex items-center gap-1.5 text-sm font-bold text-[#252622] mb-2"
+                    className="flex items-center gap-1.5 text-sm font-bold text-[#f4d0a4] mb-2"
                   >
-                    <Hash className="h-4 w-4 text-[#62635d]" />
+                    <Hash className="h-4 w-4 text-[#d49b6a]" />
                     รหัสห้อง (Room PIN 6 หลัก)
                   </label>
                   <input
@@ -143,7 +119,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                     value={roomPin}
                     onChange={(e) => setRoomPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="888888"
-                    className="w-full min-h-[52px] rounded-[1rem] border border-[#d6d3cc] bg-[#f3f0eb] px-4 text-center font-mono-num text-2xl font-extrabold tracking-[0.28em] text-[#252622] focus:border-[#285542] focus:bg-[#ffffff] focus:outline-none"
+                    className="w-full min-h-[52px] rounded-[1rem] border border-[rgba(244,208,164,0.14)] bg-[#110711] px-4 text-center font-mono-num text-2xl font-extrabold tracking-[0.28em] text-[#f8eff6] focus:border-[#f4d0a4] focus:bg-[#281628] focus:outline-none"
                   />
                 </div>
 
@@ -151,9 +127,9 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                   <div>
                     <label
                       htmlFor="nickname-input"
-                      className="flex items-center gap-1.5 text-sm font-bold text-[#252622] mb-2"
+                      className="flex items-center gap-1.5 text-sm font-bold text-[#f4d0a4] mb-2"
                     >
-                      <User className="h-4 w-4 text-[#62635d]" />
+                      <User className="h-4 w-4 text-[#d49b6a]" />
                       ชื่อเล่น
                     </label>
                     <input
@@ -163,16 +139,16 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                       value={nickname}
                       onChange={(e) => setNickname(e.target.value)}
                       placeholder="เช่น เด่น, นนท์, เพลง"
-                      className="w-full min-h-[48px] rounded-[1rem] border border-[#d6d3cc] bg-[#ffffff] px-4 text-base text-[#252622] placeholder:text-[#62635d]/60 focus:border-[#285542] focus:outline-none"
+                      className="w-full min-h-[48px] rounded-[1rem] border border-[rgba(244,208,164,0.14)] bg-[#110711] px-4 text-base text-[#f8eff6] placeholder:text-[#f8eff6]/40 focus:border-[#f4d0a4] focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="fullname-input"
-                      className="flex items-center gap-1.5 text-sm font-bold text-[#252622] mb-2"
+                      className="flex items-center gap-1.5 text-sm font-bold text-[#f4d0a4] mb-2"
                     >
-                      <User className="h-4 w-4 text-[#62635d]" />
+                      <User className="h-4 w-4 text-[#d49b6a]" />
                       ชื่อจริง
                     </label>
                     <input
@@ -182,7 +158,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="เช่น อนุสรณ์ หรือ เพลง รัตนาภรณ์"
-                      className="w-full min-h-[48px] rounded-[1rem] border border-[#d6d3cc] bg-[#ffffff] px-4 text-base text-[#252622] placeholder:text-[#62635d]/60 focus:border-[#285542] focus:outline-none"
+                      className="w-full min-h-[48px] rounded-[1rem] border border-[rgba(244,208,164,0.14)] bg-[#110711] px-4 text-base text-[#f8eff6] placeholder:text-[#f8eff6]/40 focus:border-[#f4d0a4] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -190,13 +166,13 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                 <div>
                   <label
                     htmlFor="employee-id-input"
-                    className="flex items-center justify-between gap-2 text-sm font-bold text-[#252622] mb-2"
+                    className="flex items-center justify-between gap-2 text-sm font-bold text-[#f4d0a4] mb-2"
                   >
                     <span className="flex items-center gap-1.5">
-                      <BadgeCheck className="h-4 w-4 text-[#62635d]" />
+                      <BadgeCheck className="h-4 w-4 text-[#d49b6a]" />
                       รหัสพนักงาน (7 หลัก)
                     </span>
-                    <span className="text-[11px] font-mono-num font-semibold text-[#62635d]">
+                    <span className="text-[11px] font-mono-num font-semibold text-[#f4d0a4]/70">
                       {employeeId.length}/7
                     </span>
                   </label>
@@ -208,16 +184,16 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                     value={employeeId}
                     onChange={(e) => setEmployeeId(e.target.value.replace(/\D/g, '').slice(0, 7))}
                     placeholder="เช่น 1234567"
-                    className="w-full min-h-[48px] rounded-[1rem] border border-[#d6d3cc] bg-[#ffffff] px-4 font-mono-num text-lg font-bold tracking-[0.2em] text-[#252622] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-[#62635d]/60 focus:border-[#285542] focus:outline-none"
+                    className="w-full min-h-[48px] rounded-[1rem] border border-[rgba(244,208,164,0.14)] bg-[#110711] px-4 font-mono-num text-lg font-bold tracking-[0.2em] text-[#f8eff6] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-[#f8eff6]/40 focus:border-[#f4d0a4] focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Avatar Picker Card */}
-              <div className="rounded-[1.75rem] bg-[#ffffff] border border-[#d6d3cc]/70 p-5 space-y-3 shadow-sm">
+              <div className="rounded-[1.75rem] bg-[#1d101d] border border-[rgba(244,208,164,0.14)] p-5 space-y-3 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-[#252622]">เลือกไอคอนประจำตัว</span>
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#eae6df] text-lg">
+                  <span className="text-sm font-bold text-[#f4d0a4]">เลือกไอคอนประจำตัว</span>
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#f4d0a4]/25 bg-[#5c244c]/60 text-lg">
                     {selectedAvatar}
                   </span>
                 </div>
@@ -232,8 +208,8 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
                         aria-label={`เลือกอวาตาร์ ${av}`}
                         className={`h-11 rounded-[1rem] border text-xl flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
                           isSelected
-                            ? 'border-[#30280e] bg-[#ffd05a] scale-105 shadow-sm'
-                            : 'border-[#d6d3cc] bg-[#f3f0eb] hover:bg-[#eae6df]'
+                            ? 'border-[#f4d0a4] bg-[#5c244c] scale-105 shadow-sm'
+                            : 'border-[rgba(244,208,164,0.14)] bg-[#110711] hover:bg-[#281628]'
                         }`}
                       >
                         {av}
@@ -244,7 +220,7 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
               </div>
 
               {joinError && (
-                <div className="rounded-[1rem] border border-[#a63030]/30 bg-[#f4dfdc] px-4 py-3 text-xs font-bold text-[#a63030]">
+                <div className="rounded-[1rem] border border-[#ff7597]/40 bg-[#5c244c]/50 px-4 py-3 text-xs font-bold text-[#ff7597]">
                   {joinError}
                 </div>
               )}
@@ -254,27 +230,27 @@ export const ArenaEntryPortal: React.FC<ArenaEntryPortalProps> = ({
             <div className="pt-1 space-y-3">
               <button
                 type="submit"
-                className="min-h-[56px] w-full rounded-full bg-[#ffd05a] px-6 py-3.5 text-lg font-extrabold text-[#30280e] flex items-center justify-center gap-2 shadow-md hover:shadow-[inset_0_0_0_2px_#30280e] active:scale-[0.98] transition-all cursor-pointer"
+                className="min-h-[56px] w-full rounded-full bar-gold-gradient px-6 py-3.5 text-lg font-extrabold text-[#250f22] flex items-center justify-center gap-2 shadow-lg hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
               >
                 <span>เริ่มเข้าสู่เกมส์</span>
                 <ArrowRight className="h-5 w-5" />
               </button>
 
               {existingToken && (
-                <div className="flex items-center justify-center gap-1.5 rounded-full bg-[#deebda] px-3.5 py-2 text-center text-xs font-semibold text-[#28633c]">
+                <div className="flex items-center justify-center gap-1.5 rounded-full border border-[#f4d0a4]/25 bg-[#5c244c]/50 px-3.5 py-2 text-center text-xs font-semibold text-[#f4d0a4]">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>พบเซสชันเดิมในห้อง {roomPin} — กดเริ่มเข้าสู่เกมส์เพื่อต่อคะแนนเดิมได้ทันที</span>
                 </div>
               )}
 
               {/* Accessible Game Master Entry */}
-              <div className="pt-2 border-t border-[#d6d3cc]">
+              <div className="pt-2 border-t border-[rgba(244,208,164,0.14)]">
                 <button
                   type="button"
                   onClick={onOpenHostLogin}
-                  className="min-h-[44px] w-full rounded-full border border-[#d6d3cc] bg-[#ffffff] px-4 py-2.5 text-xs font-bold text-[#252622] flex items-center justify-center gap-2 hover:bg-[#eae6df] transition-colors cursor-pointer"
+                  className="min-h-[44px] w-full rounded-full border border-[rgba(244,208,164,0.14)] bg-[#1d101d] px-4 py-2.5 text-xs font-bold text-[#f8eff6] flex items-center justify-center gap-2 hover:bg-[#281628] transition-colors cursor-pointer"
                 >
-                  <ShieldCheck className="h-4 w-4 text-[#285542] shrink-0" />
+                  <ShieldCheck className="h-4 w-4 text-[#f4d0a4] shrink-0" />
                   <span>Game Master · ควบคุมเกม (Host Console)</span>
                 </button>
               </div>

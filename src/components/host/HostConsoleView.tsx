@@ -52,6 +52,7 @@ import {
 import { ExecutiveDashboardModal } from './ExecutiveDashboardModal';
 import { QuestionBankEditor } from './QuestionBankEditor';
 import { StaffManagementModal } from './StaffManagementModal';
+import { GeniLogo, GeniMascot } from '../shared/GeniBrand';
 import {
   ROLE_META,
   hasControllerPermission,
@@ -177,7 +178,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
     QRCode.toDataURL(joinUrl, {
       width: 420,
       margin: 2,
-      color: { dark: '#090D16', light: '#FFFFFF' },
+      color: { dark: '#110711', light: '#FFFFFF' },
     })
       .then(setQrDataUrl)
       .catch(() => {});
@@ -308,12 +309,12 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
 
   if (errorMessage) {
     return (
-      <div className="min-h-screen bg-[#090D16] text-slate-100 flex flex-col items-center justify-center p-8 text-center">
-        <h2 className="font-display text-2xl font-bold text-[#FF4D6D]">{errorMessage}</h2>
+      <div className="min-h-screen bg-[#110711] text-[#f8eff6] flex flex-col items-center justify-center p-8 text-center">
+        <h2 className="font-display text-2xl font-bold text-[#ff7597]">{errorMessage}</h2>
         <button
           type="button"
           onClick={onExit}
-          className="mt-5 rounded-xl bg-[#00E5FF] px-6 py-2.5 text-sm font-bold text-[#090D16] cursor-pointer"
+          className="mt-5 rounded-xl bar-gold-gradient px-6 py-2.5 text-sm font-bold text-[#110711] cursor-pointer"
         >
           กลับหน้าหลัก
         </button>
@@ -323,12 +324,13 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
 
   if (!snapshot) {
     return (
-      <div className="min-h-screen bg-[#090D16] text-slate-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="font-display text-xl font-bold text-[#00E5FF]">
+      <div className="min-h-screen bg-[#110711] text-[#f8eff6] flex items-center justify-center">
+        <div className="text-center flex flex-col items-center gap-3">
+          <GeniMascot size={56} />
+          <div className="font-display text-xl font-bold text-rose-gold">
             กำลังเชื่อมต่อ Host Console...
           </div>
-          <div className="mt-1 text-xs text-slate-400">Room PIN {roomId}</div>
+          <div className="text-xs text-[#f4d0a4]/70">Room PIN {roomId}</div>
         </div>
       </div>
     );
@@ -377,24 +379,25 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
       : 'รอผู้เล่นเข้าห้องหรือตอบคำถามเพื่อเริ่มจับสัญญาณพฤติกรรม 4 ทิศแบบเรียลไทม์');
 
   return (
-    <div className="min-h-screen bg-[#090D16] text-slate-50 flex flex-col">
+    <div className="min-h-screen bg-[#110711] text-[#f8eff6] flex flex-col">
       {/* Host Top Bar */}
-      <header className="border-b border-white/10 bg-[#090D16]/95 px-5 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4 print:hidden">
+      <header className="border-b border-[rgba(244,208,164,0.14)] bg-[#110711]/95 px-5 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onExit}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer shrink-0"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] text-[#f4d0a4] hover:bg-[#281628] cursor-pointer shrink-0"
             aria-label="กลับหน้าหลัก"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
+          <GeniLogo size="sm" className="hidden sm:inline-flex shrink-0" />
           <div className="min-w-0">
-            <div className="font-display text-lg font-extrabold truncate">
+            <div className="font-display text-lg font-extrabold truncate text-[#f8eff6]">
               Host Console · {snapshot.roomName}
             </div>
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <span className="font-mono-num font-bold text-[#00E5FF]">PIN {snapshot.roomId}</span>
+            <div className="flex items-center gap-2 text-xs text-[#f8eff6]/65">
+              <span className="font-mono-num font-bold text-[#f4d0a4]">PIN {snapshot.roomId}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-num">{snapshot.playerCount} ผู้เล่น</span>
               <span aria-hidden="true">·</span>
@@ -404,14 +407,14 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
         </div>
 
         {/* Workspace View Tabs */}
-        <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-[#121A2B] p-1">
+        <div className="flex items-center gap-1 rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-1">
           <button
             type="button"
             onClick={() => setActiveTab('control')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'control'
-                ? 'bg-[#00E5FF] text-[#090D16]'
-                : 'text-slate-300 hover:text-white'
+                ? 'bar-gold-gradient text-[#110711] font-extrabold'
+                : 'text-[#f8eff6]/75 hover:text-white'
             }`}
           >
             <Zap className="h-3.5 w-3.5" />
@@ -423,8 +426,8 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
               onClick={() => setActiveTab('questions')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'questions'
-                  ? 'bg-[#00E5FF] text-[#090D16]'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bar-gold-gradient text-[#110711] font-extrabold'
+                  : 'text-[#f8eff6]/75 hover:text-white'
               }`}
             >
               <Edit3 className="h-3.5 w-3.5" />
@@ -437,8 +440,8 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
               onClick={() => setActiveTab('report')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'report'
-                  ? 'bg-[#00E5FF] text-[#090D16]'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bar-gold-gradient text-[#110711] font-extrabold'
+                  : 'text-[#f8eff6]/75 hover:text-white'
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
@@ -541,7 +544,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
         {activeTab === 'control' && (
           <div className="space-y-6">
             {/* Phase Stepper Rail */}
-            <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-4">
+            <section className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-4">
               <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
                 <span>ลำดับกิจกรรม 90 นาที (กดข้ามหรือสลับเฟสได้ทันที)</span>
                 <span style={{ color: phaseMeta.accent }} className="font-semibold">
@@ -559,8 +562,8 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       onClick={() => sendHostCommand('SET_PHASE', { phase })}
                       className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#090D16] text-white'
-                          : 'border-white/10 bg-white/[0.02] text-slate-400 hover:bg-white/5 hover:text-slate-200'
+                          ? 'bg-[#110711] text-white'
+                          : 'border-[rgba(244,208,164,0.1)] bg-[#110711]/40 text-[#f8eff6]/65 hover:bg-[#281628] hover:text-white'
                       }`}
                       style={active ? { borderColor: meta.accent } : undefined}
                     >
@@ -581,7 +584,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left 7 cols: Active Pacing Deck + Current Question Preview */}
               <div className="lg:col-span-7 space-y-6">
-                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-5">
+                <section className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-5">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <div className="text-xs font-semibold" style={{ color: phaseMeta.accent }}>
@@ -710,7 +713,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                 </section>
 
                 {/* Bot Swarm Simulator for 500-User Load & Solo Demo Testing */}
-                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                <section className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Bot className="h-5 w-5 text-[#00E5FF]" />
@@ -733,7 +736,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                         type="button"
                         disabled={botBusy}
                         onClick={() => handleSpawnBots(qty)}
-                        className="rounded-xl border border-white/15 bg-[#090D16] px-4 py-2 text-xs font-bold text-white hover:border-[#00E5FF] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                        className="rounded-xl border border-[rgba(244,208,164,0.18)] bg-[#110711] px-4 py-2 text-xs font-bold text-white hover:border-[#f4d0a4] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                       >
                         +{qty} บอท
                       </button>
@@ -761,11 +764,11 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
 
               {/* Right 5 cols: Room Energy, Live Response Rate & Team Standings */}
               <div className="lg:col-span-5 space-y-6">
-                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-5">
+                <section className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-5">
                   <h3 className="font-display text-lg font-bold">Room Energy &amp; Response Rate</h3>
 
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="rounded-xl bg-[#090D16] p-4">
+                    <div className="rounded-xl border border-[rgba(244,208,164,0.1)] bg-[#110711] p-4">
                       <div className="text-xs text-slate-400">อัตราการตอบสด</div>
                       <div className="mt-1 font-display text-3xl font-extrabold tabular-nums text-white">
                         {snapshot.questionStats.totalResponses}
@@ -779,7 +782,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="rounded-xl bg-[#090D16] p-4">
+                    <div className="rounded-xl border border-[rgba(244,208,164,0.1)] bg-[#110711] p-4">
                       <div className="text-xs text-slate-400">Room Energy</div>
                       <div className="mt-1 font-display text-3xl font-extrabold tabular-nums text-[#FFB703]">
                         {snapshot.roomEnergy}%
@@ -828,7 +831,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       ).map((contender) => (
                         <div
                           key={contender.id}
-                          className="flex items-center justify-between rounded-xl bg-[#090D16] px-3.5 py-2.5 text-sm"
+                          className="flex items-center justify-between rounded-xl border border-[rgba(244,208,164,0.1)] bg-[#110711] px-3.5 py-2.5 text-sm"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span className="font-mono-num text-xs font-bold text-[#FFB703]">
@@ -862,7 +865,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                         </div>
                       ))}
                       {snapshot.topPlayers.length === 0 && (
-                        <div className="rounded-xl bg-[#090D16]/60 px-3.5 py-4 text-center text-xs text-slate-500">
+                        <div className="rounded-xl bg-[#110711]/60 px-3.5 py-4 text-center text-xs text-slate-500">
                           ยังไม่มีผู้เล่นในห้อง
                         </div>
                       )}
@@ -871,7 +874,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                 </section>
 
                 {/* Stage Knockout (คัดตัวขึ้นเวที) */}
-                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                <section className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Swords className="h-4 w-4 text-[#FFB703]" />
@@ -907,8 +910,8 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                           }
                           className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors cursor-pointer ${
                             active
-                              ? 'border-[#FFB703] bg-[#FFB703] text-[#090D16]'
-                              : 'border-white/10 bg-[#090D16] text-slate-200 hover:border-[#FFB703]/50 hover:bg-white/5'
+                              ? 'border-[#f4d0a4] bar-gold-gradient text-[#110711]'
+                              : 'border-[rgba(244,208,164,0.14)] bg-[#110711] text-[#f8eff6] hover:border-[#f4d0a4]/50 hover:bg-[#281628]'
                           }`}
                         >
                           {item.label}
@@ -919,7 +922,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                 </section>
 
                 {/* Off-App Stage Score Adjustment */}
-                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                <section className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Award className="h-4 w-4 text-[#06D6A0]" />
@@ -952,7 +955,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                           value={targetId}
                           onChange={(e) => setSelectedScorePlayerId(e.target.value)}
                           disabled={scoreCandidates.length === 0}
-                          className="w-full rounded-xl border border-white/10 bg-[#090D16] px-3.5 py-2.5 text-xs text-white focus:border-[#06D6A0] focus:outline-none"
+                          className="w-full rounded-xl border border-[rgba(244,208,164,0.18)] bg-[#110711] px-3.5 py-2.5 text-xs text-white focus:border-[#f4d0a4] focus:outline-none"
                         >
                           {scoreCandidates.length === 0 ? (
                             <option value="">— ยังไม่มีผู้เล่นในห้อง —</option>
@@ -992,7 +995,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                             value={customScoreDelta}
                             onChange={(e) => setCustomScoreDelta(e.target.value)}
                             placeholder="ระบุคะแนนเอง เช่น 250 หรือ -50"
-                            className="flex-1 rounded-xl border border-white/10 bg-[#090D16] px-3 py-2 text-xs font-mono-num text-white placeholder:text-slate-500 focus:border-[#06D6A0] focus:outline-none"
+                            className="flex-1 rounded-xl border border-[rgba(244,208,164,0.18)] bg-[#110711] px-3 py-2 text-xs font-mono-num text-white placeholder:text-slate-500 focus:border-[#f4d0a4] focus:outline-none"
                           />
                           <button
                             type="button"
@@ -1021,7 +1024,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                 </section>
 
                 {/* Audience Engagement (กองเชียร์ด้านล่างเวที) */}
-                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                <section className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Heart className="h-4 w-4 text-[#FF4D6D]" />
@@ -1056,7 +1059,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                   </div>
 
                   {snapshot.audienceVote && (
-                    <div className="rounded-xl border border-white/10 bg-[#090D16] p-4 space-y-3">
+                    <div className="rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711] p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-xs font-bold text-white">
                           {snapshot.audienceVote.title}
@@ -1132,7 +1135,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                         {snapshot.topSupporters.slice(0, 5).map((sup) => (
                           <div
                             key={sup.id}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#090D16] px-3 py-1 text-xs"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(244,208,164,0.14)] bg-[#110711] px-3 py-1 text-xs"
                           >
                             <span>{sup.avatar}</span>
                             <span className="font-semibold text-white">{sup.nickname}</span>
@@ -1150,7 +1153,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                 </section>
 
                 {/* 4-Direction Behavioral Telemetry Panel */}
-                <section className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 space-y-4">
+                <section className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
@@ -1183,7 +1186,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       return (
                         <div
                           key={item.dim}
-                          className="rounded-xl border border-white/5 bg-[#090D16] px-3.5 py-2.5"
+                          className="rounded-xl border border-[rgba(244,208,164,0.1)] bg-[#110711] px-3.5 py-2.5"
                         >
                           <div className="flex items-center justify-between text-xs">
                             <div className="flex items-center gap-2 min-w-0">
@@ -1231,7 +1234,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
 
                   {/* Behavioral Signals: Speed, Power-Ups (Risk/Shield), Switches */}
                   <div className="grid grid-cols-3 gap-2.5">
-                    <div className="rounded-xl bg-[#090D16] p-3">
+                    <div className="rounded-xl bg-[#110711] p-3">
                       <div className="text-[10px] text-slate-400">ความเร็วเฉลี่ย</div>
                       <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#00E5FF]">
                         {pulseAvgMs > 0 ? `${(pulseAvgMs / 1000).toFixed(2)}s` : '—'}
@@ -1241,7 +1244,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="rounded-xl bg-[#090D16] p-3">
+                    <div className="rounded-xl bg-[#110711] p-3">
                       <div className="text-[10px] text-slate-400">การตอบ / บนเวที</div>
                       <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#06D6A0]">
                         {responseRatePct}%
@@ -1251,7 +1254,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="rounded-xl bg-[#090D16] p-3">
+                    <div className="rounded-xl bg-[#110711] p-3">
                       <div className="text-[10px] text-slate-400">เปลี่ยนคำตอบ</div>
                       <div className="mt-0.5 font-mono-num text-base font-extrabold text-[#FFB703]">
                         {totalSwitches}
@@ -1293,7 +1296,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
         {activeTab === 'report' && (
           <div className="space-y-6">
             {/* HR Individual DISC Export Card */}
-            <div className="rounded-2xl border border-[#00E5FF]/25 bg-[#121A2B] p-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
+            <div className="rounded-2xl border border-[rgba(244,208,164,0.2)] bg-[#1d101d] p-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-[#00E5FF]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#00E5FF] mb-1.5">
                   HR ANALYTICS EXPORT
@@ -1350,7 +1353,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
               </div>
             )}
 
-            <div className="rounded-2xl border border-white/10 bg-[#121A2B] p-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
+            <div className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
               <div>
                 <h2 className="font-display text-2xl font-bold">
                   AI Team Dynamics &amp; Facilitator Debrief Kit
@@ -1389,7 +1392,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
             )}
 
             {report ? (
-              <article className="rounded-3xl border border-white/10 bg-[#121A2B] p-8 space-y-6 print:border-slate-300 print:bg-white print:text-slate-900">
+              <article className="rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-8 space-y-6 print:border-slate-300 print:bg-white print:text-slate-900">
                 <div className="border-b border-white/10 pb-5 print:border-slate-200">
                   <div className="text-xs font-semibold text-[#00E5FF] print:text-slate-600">
                     GAME ARENA EXECUTIVE REPORT · {snapshot.roomName} · {snapshot.playerCount} PLAYERS
@@ -1408,7 +1411,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                   {report.teamHighlights.map((th, idx) => (
                     <div
                       key={idx}
-                      className="rounded-2xl border border-white/10 bg-[#090D16] p-5 space-y-2 print:border-slate-200 print:bg-slate-50"
+                      className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711] p-5 space-y-2 print:border-slate-200 print:bg-slate-50"
                     >
                       <div className="font-display text-lg font-bold text-[#00E5FF] print:text-slate-900">
                         {th.teamName}
@@ -1423,7 +1426,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                   ))}
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-[#090D16] p-5 print:border-slate-200 print:bg-slate-50">
+                <div className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711] p-5 print:border-slate-200 print:bg-slate-50">
                   <h3 className="font-display text-lg font-bold">
                     แนวทาง Debrief สำหรับวิทยากรและผู้นำทีม
                   </h3>
@@ -1439,7 +1442,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                 </blockquote>
               </article>
             ) : (
-              <div className="rounded-2xl border border-white/10 bg-[#121A2B] p-12 text-center text-slate-400">
+              <div className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-12 text-center text-[#f8eff6]/65">
                 กดปุ่ม “สร้างรายงานสรุปองค์กร AI” ด้านบนหลังจากมีผู้เล่นหรือบอทแข่งขันในห้องแล้ว เพื่อสร้างบทวิเคราะห์พร้อมสั่งพิมพ์เป็น PDF
               </div>
             )}
@@ -1469,7 +1472,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
             if (e.target === e.currentTarget) setQrModalOpen(false);
           }}
         >
-          <div className="relative w-full max-w-md rounded-3xl border border-white/15 bg-[#0D1424] p-6 sm:p-8 text-center shadow-2xl space-y-5">
+          <div className="relative w-full max-w-md rounded-3xl border border-[rgba(244,208,164,0.2)] bg-[#1d101d] p-6 sm:p-8 text-center shadow-2xl space-y-5">
             <button
               type="button"
               onClick={() => setQrModalOpen(false)}
