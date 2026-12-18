@@ -62,6 +62,16 @@ export class GameRoomDO {
   }
 
   private normalizeCustomQuestions(saved: ArenaQuestion[]): ArenaQuestion[] {
+    const defaults = createDefaultQuestionBank();
+    const defaultFinalById = new Map(
+      defaults.filter((dq) => dq.phase === 'FINAL_BATTLE').map((dq) => [dq.id, dq]),
+    );
+    const legacyFinalPrompts = [
+      'ข้อใดคือหัวใจสำคัญที่สุดของทีมที่ทำผลงานยอดเยี่ยม',
+      'คำถามชี้ชะตา! ถ้าทีมมีสาย',
+      'คำถามตัดสินแชมป์! ในหลัก CAP',
+    ];
+
     const normalized = saved.map((q) => {
       let next = q;
       if (q.phase === 'CHALLENGE_MODE' && (typeof q.timeLimitSec !== 'number' || q.timeLimitSec < 30)) {
@@ -71,6 +81,14 @@ export class GameRoomDO {
         next = { ...next, correctOptionId: 'b' };
       }
       if (next.phase === 'FINAL_BATTLE' || next.id.startsWith('fb-')) {
+        const replacement = defaultFinalById.get(next.id);
+        if (
+          replacement &&
+          typeof next.prompt === 'string' &&
+          legacyFinalPrompts.some((prefix) => next.prompt.includes(prefix))
+        ) {
+          return replacement;
+        }
         if (typeof next.prompt === 'string') {
           const cleanedPrompt = next.prompt
             .replace(/เลือกใช้\s*Power-up\s*Card\s*ก่อนตอบ!\s*/gi, '')
@@ -96,7 +114,6 @@ export class GameRoomDO {
     const hasPoseGame = normalized.some((q) => q.phase === 'POSE_GAME');
     if (!hasLuckyDraw || !hasPoseGame) {
       const existingIds = new Set(normalized.map((q) => q.id));
-      const defaults = createDefaultQuestionBank();
       for (const dq of defaults) {
         if (existingIds.has(dq.id)) continue;
         if ((!hasLuckyDraw && dq.phase === 'LUCKY_DRAW') || (!hasPoseGame && dq.phase === 'POSE_GAME')) {

@@ -740,6 +740,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     (snapshot.phase === 'CHALLENGE_MODE' ||
                       Boolean(currentQuestion.visualSceneId) ||
                       Boolean(currentQuestion.imageUrl) ||
+                      Boolean(currentQuestion.revealImageUrl) ||
                       Boolean(currentQuestion.videoUrl)) && (
                     <div className="py-2">
                       <ChallengeVisuals question={currentQuestion} subState={snapshot.subState} />
@@ -1038,7 +1039,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                   <img
                                     src={opt.imageUrl}
                                     alt={opt.label}
-                                    className="h-20 w-28 shrink-0 rounded-xl bg-white p-1.5 object-contain"
+                                    className="h-20 w-36 shrink-0 rounded-xl bg-white p-1.5 object-contain"
                                   />
                                 )}
                                 <div className="min-w-0">

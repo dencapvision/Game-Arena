@@ -269,6 +269,7 @@ export interface ArenaQuestion {
   timeLimitSec: number;
   inputMode?: 'choice' | 'word_cloud' | 'text';
   imageUrl?: string;
+  revealImageUrl?: string;
   videoUrl?: string;
   options: QuestionOption[];
   correctOptionId?: string;

@@ -120,6 +120,24 @@ export const ChallengeVisuals: React.FC<ChallengeVisualProps> = ({
     );
   }
 
+  // Reveal image shown when the host reveals the answer (e.g. full motorcycle or mascot)
+  if (subState === 'REVEAL' && question.revealImageUrl) {
+    return (
+      <div className="mx-auto w-full max-w-[540px] overflow-hidden rounded-2xl border border-[#06D6A0]/40 bg-[#121A2B] p-3 text-center shadow-lg">
+        <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#06D6A0]/15 px-3 py-0.5 text-xs font-bold text-[#06D6A0]">
+          ภาพเฉลยคำตอบ
+        </div>
+        <img
+          src={question.revealImageUrl}
+          alt={`${question.prompt} - เฉลย`}
+          className={`mx-auto w-full rounded-xl object-contain ${
+            compact ? 'max-h-[190px]' : 'max-h-[320px]'
+          }`}
+        />
+      </div>
+    );
+  }
+
   // Custom uploaded/bundled image for non-memory questions
   if (question.imageUrl) {
     return (

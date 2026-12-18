@@ -1023,6 +1023,16 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                       {playerState.lastRoundNote ?? 'รอข้อถัดไปจากวิทยากร'}
                     </p>
 
+                    {currentQuestion?.revealImageUrl && (
+                      <div className="mt-4 overflow-hidden rounded-xl border border-[#06D6A0]/35 bg-[#110711] p-2">
+                        <img
+                          src={currentQuestion.revealImageUrl}
+                          alt={`${currentQuestion.prompt} - เฉลย`}
+                          className="mx-auto max-h-[180px] w-full rounded-lg object-contain"
+                        />
+                      </div>
+                    )}
+
                     <div className="mt-5 grid grid-cols-3 gap-2 border-t border-slate-200 dark:border-white/10 pt-4 text-center">
                       <div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">อันดับ</div>
