@@ -387,9 +387,13 @@ export class GameRoomDO {
       server.accept();
 
       server.addEventListener('message', (event: MessageEvent) => {
-        const raw = typeof event.data === 'string' ? event.data : String(event.data ?? '');
-        const normalized = this.normalizeIncomingSocketMessage(raw, pin);
-        this.roomManager.handleSocketMessage(server, normalized);
+        try {
+          const raw = typeof event.data === 'string' ? event.data : String(event.data ?? '');
+          const normalized = this.normalizeIncomingSocketMessage(raw, pin);
+          this.roomManager.handleSocketMessage(server, normalized);
+        } catch {
+          // Guard DO WebSocket message handler against malformed frames or unexpected runtime errors
+        }
       });
 
       server.addEventListener('close', () => {
@@ -611,7 +615,7 @@ export class GameRoomDO {
       .map(
         (p, idx) =>
           `- #${p.rank ?? idx + 1} ${p.nickname}${p.fullName ? ` (${p.fullName})` : ''}: ${p.score} แต้ม${
-            'discType' in p && p.discType ? ` · DISC ${p.discType}` : ''
+            'primaryStyle' in p && p.primaryStyle ? ` · DISC ${p.primaryStyle}` : ''
           }`
       )
       .join('\n');

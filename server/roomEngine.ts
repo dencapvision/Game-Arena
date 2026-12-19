@@ -84,6 +84,7 @@ interface ActiveRoom {
   stageCutoff: StageCutoff;
   stageContenderIds: string[];
   savedByAudienceIds: Set<string>;
+  championBonusAwarded: boolean;
   playerShields: Set<string>;
   playerBackedId: Map<string, string>;
   playerSupporterScore: Map<string, number>;
@@ -210,6 +211,7 @@ export class ArenaRoomManager {
       stageCutoff: 'ALL',
       stageContenderIds: [],
       savedByAudienceIds: new Set(),
+      championBonusAwarded: false,
       playerShields: new Set(),
       playerBackedId: new Map(),
       playerSupporterScore: new Map(),
@@ -307,6 +309,7 @@ export class ArenaRoomManager {
     room.stageCutoff = 'ALL';
     room.stageContenderIds = [];
     room.savedByAudienceIds.clear();
+    room.championBonusAwarded = false;
     room.playerShields.clear();
     room.playerBackedId.clear();
     room.playerSupporterScore.clear();
@@ -848,6 +851,7 @@ export class ArenaRoomManager {
         room.stageCutoff = 'ALL';
         room.stageContenderIds = [];
         room.savedByAudienceIds.clear();
+        room.championBonusAwarded = false;
         room.playerShields.clear();
         room.playerBackedId.clear();
         room.playerSupporterScore.clear();
@@ -952,8 +956,35 @@ export class ArenaRoomManager {
     room.lastRoundResults.clear();
     room.teamShields = { red: false, cyan: false, amber: false, emerald: false, violet: false };
 
-    if (nextPhase === 'LUCKY_DRAW') {
+    const PRE_FINALS_PHASES: ReadonlySet<ArenaPhase> = new Set([
+      'LOBBY',
+      'WARMUP',
+      'DISC_TEST',
+      'SPEED_BATTLE',
+      'CRAZY_CHOICE',
+      'CHALLENGE_MODE',
+    ]);
+
+    if (PRE_FINALS_PHASES.has(nextPhase)) {
+      if (room.stageCutoff !== 'ALL' || room.stageContenderIds.length > 0) {
+        room.stageCutoff = 'ALL';
+        room.stageContenderIds = [];
+        room.savedByAudienceIds.clear();
+      }
+      room.championBonusAwarded = false;
+    } else if (nextPhase === 'LUCKY_DRAW') {
+      room.championBonusAwarded = false;
       this.applyStageCutoff(room, 'TOP_10');
+    } else if (nextPhase === 'POSE_GAME') {
+      room.championBonusAwarded = false;
+      if (room.stageCutoff !== 'TOP_5' || room.stageContenderIds.length === 0) {
+        this.applyStageCutoff(room, 'TOP_5');
+      }
+    } else if (nextPhase === 'FINAL_BATTLE') {
+      room.championBonusAwarded = false;
+      if (room.stageCutoff !== 'TOP_3' || room.stageContenderIds.length === 0) {
+        this.applyStageCutoff(room, 'TOP_3');
+      }
     }
 
     if (nextPhase === 'LOBBY') {
@@ -980,6 +1011,22 @@ export class ArenaRoomManager {
       room.timerRemainingSec = 0;
       room.timerTotalSec = 0;
       this.recalculateRanks(room);
+
+      if (!room.championBonusAwarded) {
+        const champion = this.getChampionPlayer(room);
+        if (champion) {
+          const stageSet = new Set(room.stageContenderIds);
+          this.awardAudienceBackerBonuses(
+            room,
+            new Set([champion.id]),
+            stageSet,
+            500,
+            `🏆 ทายแชมป์ ${champion.nickname} ถูกต้อง! รับโบนัสสะสม +500 คะแนนทายแชมป์!`
+          );
+          room.championBonusAwarded = true;
+        }
+      }
+
       for (const p of room.players.values()) {
         p.profile = computeHybridProfile(p.discTestScores, p.telemetry);
         room.dirtyPlayers.add(p.id);
@@ -1011,7 +1058,7 @@ export class ArenaRoomManager {
     const q = this.getCurrentQuestion(room);
     if (!q) return;
 
-    if (room.phase === 'LUCKY_DRAW') {
+    if (room.phase === 'LUCKY_DRAW' && q.correctOptionId !== 'a' && q.correctOptionId !== 'b') {
       q.correctOptionId = Math.random() < 0.5 ? 'a' : 'b';
     }
 
@@ -1236,7 +1283,7 @@ export class ArenaRoomManager {
       const redCardId = q.correctOptionId;
 
       const contenders =
-        room.stageCutoff !== 'ALL'
+        room.stageCutoff !== 'ALL' && room.stageContenderIds.length > 0
           ? room.stageContenderIds
               .map((id) => room.players.get(id))
               .filter((p): p is PlayerRecord => Boolean(p))
@@ -1244,6 +1291,7 @@ export class ArenaRoomManager {
               .sort((a, b) => a.rank - b.rank)
               .slice(0, 10);
 
+      const contenderIdSet = new Set(contenders.map((p) => p.id));
       const redWinners: PlayerRecord[] = [];
       const redWinnerSet = new Set<string>();
 
@@ -1274,27 +1322,41 @@ export class ArenaRoomManager {
         room.dirtyPlayers.add(p.id);
       }
 
-      // Eliminate Black Card holders from stageContenderIds
-      room.stageContenderIds = redWinners.map((p) => p.id);
+      // Accurate audience backers earn cumulative supporterScore bonus (without inflating main score)
+      this.awardAudienceBackerBonuses(
+        room,
+        redWinnerSet,
+        contenderIdSet,
+        200,
+        '🎯 ทายใบแดงแม่นยำ! รับโบนัสสะสม +200 คะแนนทายแชมป์!'
+      );
 
-      // Accurate audience backers get 2x bonus added to their score
-      for (const [backerId, targetId] of room.playerBackedId.entries()) {
-        if (redWinnerSet.has(targetId) && !redWinnerSet.has(backerId)) {
-          const backer = room.players.get(backerId);
-          if (backer) {
-            const backerBonus = backer.score > 0 ? backer.score : 500;
-            backer.score += backerBonus;
-            room.lastRoundResults.set(backerId, {
-              delta: backerBonus,
-              correct: true,
-              note: '🎯 ทายใบแดงแม่นยำ! รับโบนัส 2x!',
-            });
-            room.dirtyPlayers.add(backerId);
-          }
+      this.recalculateRanks(room);
+
+      // Cut from Top 10 -> Top 5 (prioritizing Red Card winners, then highest-ranked contenders)
+      this.applyStageCutoff(room, 'TOP_5', redWinnerSet);
+
+      // Update elimination notes for anyone who picked Red Card but missed Top 5 cutoff, or survived by rank
+      const top5Set = new Set(room.stageContenderIds);
+      for (const p of contenders) {
+        if (top5Set.has(p.id) && !redWinnerSet.has(p.id)) {
+          room.lastRoundResults.set(p.id, {
+            delta: 0,
+            correct: false,
+            note: '⚫ จับได้ใบดำ แต่คะแนนรวมติด Top 5 เข้ารอบต่อไป!',
+          });
+          room.dirtyPlayers.add(p.id);
+        } else if (!top5Set.has(p.id) && redWinnerSet.has(p.id)) {
+          const prevRes = room.lastRoundResults.get(p.id);
+          room.lastRoundResults.set(p.id, {
+            delta: prevRes?.delta ?? 0,
+            correct: true,
+            note: '🔴 จับได้ใบแดงรับโบนัส! แต่คะแนนรวมไม่ติด Top 5',
+          });
+          room.dirtyPlayers.add(p.id);
         }
       }
 
-      this.recalculateRanks(room);
       room.subState = 'REVEAL';
       room.timerRemainingSec = 0;
       room.dirty = true;
@@ -1430,7 +1492,13 @@ export class ArenaRoomManager {
           } else if (ans.powerUp === 'steal') {
             if (room.soloMode) {
               const candidatesAbove = Array.from(room.players.values())
-                .filter((p) => p.id !== player.id && p.rank < player.rank && p.score > 0)
+                .filter(
+                  (p) =>
+                    p.id !== player.id &&
+                    this.isPlayerOnStage(room, p.id) &&
+                    p.rank < player.rank &&
+                    p.score > 0
+                )
                 .sort((a, b) => a.rank - b.rank);
               const unshieldedTarget = candidatesAbove.find((p) => !room.playerShields.has(p.id));
               if (unshieldedTarget) {
@@ -1487,33 +1555,85 @@ export class ArenaRoomManager {
 
     this.recalculateRanks(room);
     if (room.phase === 'POSE_GAME') {
+      const currentContenderSet = new Set(room.stageContenderIds);
       const correctContenders = new Set<string>();
       for (const [pid, ans] of room.roundAnswers.entries()) {
         if (ans.optionId === q.correctOptionId) {
           correctContenders.add(pid);
         }
       }
-      for (const [backerId, targetId] of room.playerBackedId.entries()) {
-        if (correctContenders.has(targetId) && !correctContenders.has(backerId)) {
-          const backer = room.players.get(backerId);
-          if (backer) {
-            const backerBonus = backer.score > 0 ? backer.score : 500;
-            backer.score += backerBonus;
-            room.lastRoundResults.set(backerId, {
-              delta: backerBonus,
-              correct: true,
-              note: '🎯 ทายท่าไหนใช่เลยแม่นยำ! รับโบนัส 2x!',
-            });
-            room.dirtyPlayers.add(backerId);
-          }
+      this.awardAudienceBackerBonuses(
+        room,
+        correctContenders,
+        currentContenderSet,
+        250,
+        '🎯 ทายท่าไหนใช่เลยแม่นยำ! รับโบนัสสะสม +250 คะแนนทายแชมป์!'
+      );
+      this.applyStageCutoff(room, 'TOP_3', correctContenders);
+    } else if (room.phase === 'FINAL_BATTLE') {
+      const currentContenderSet = new Set(room.stageContenderIds);
+      const expectedOptionId = (q.correctOptionId ?? '').trim().toLowerCase();
+      const correctContenders = new Set<string>();
+      for (const [pid, ans] of room.roundAnswers.entries()) {
+        if (
+          expectedOptionId.length > 0 &&
+          ans.optionId.trim().toLowerCase() === expectedOptionId
+        ) {
+          correctContenders.add(pid);
         }
       }
-      this.recalculateRanks(room);
-      this.applyStageCutoff(room, 'TOP_3');
+      this.awardAudienceBackerBonuses(
+        room,
+        correctContenders,
+        currentContenderSet,
+        300,
+        '🎯 ผู้เล่นที่คุณเชียร์ตอบถูกในรอบชิง! รับโบนัสสะสม +300 คะแนนทายแชมป์!'
+      );
     }
     room.subState = 'REVEAL';
     room.timerRemainingSec = 0;
     room.dirty = true;
+  }
+
+  private awardAudienceBackerBonuses(
+    room: ActiveRoom,
+    winningContenderIds: ReadonlySet<string>,
+    activeContenderIds: ReadonlySet<string>,
+    bonusPoints: number,
+    note: string
+  ): void {
+    if (winningContenderIds.size === 0 || bonusPoints <= 0) return;
+
+    for (const [backerId, targetId] of room.playerBackedId.entries()) {
+      if (!winningContenderIds.has(targetId)) continue;
+      // Only non-finalist audience members earn audience prediction bonuses
+      if (room.stageCutoff !== 'ALL' && activeContenderIds.has(backerId)) continue;
+      if (backerId === targetId) continue;
+
+      const backer = room.players.get(backerId);
+      if (!backer) continue;
+
+      const prevSupporter = room.playerSupporterScore.get(backerId) ?? 0;
+      room.playerSupporterScore.set(backerId, prevSupporter + bonusPoints);
+      room.lastRoundResults.set(backerId, {
+        delta: bonusPoints,
+        correct: true,
+        note,
+      });
+      room.dirtyPlayers.add(backerId);
+    }
+  }
+
+  private getChampionPlayer(room: ActiveRoom): PlayerRecord | null {
+    if (room.stageContenderIds.length > 0) {
+      const finalists = room.stageContenderIds
+        .map((id) => room.players.get(id))
+        .filter((p): p is PlayerRecord => Boolean(p))
+        .sort((a, b) => a.rank - b.rank);
+      if (finalists.length > 0) return finalists[0];
+    }
+    const all = Array.from(room.players.values()).sort((a, b) => a.rank - b.rank);
+    return all[0] ?? null;
   }
 
   private isPlayerOnStage(room: ActiveRoom, playerId: string): boolean {
@@ -1521,8 +1641,17 @@ export class ArenaRoomManager {
     return room.stageContenderIds.includes(playerId);
   }
 
-  private applyStageCutoff(room: ActiveRoom, cutoff: StageCutoff): void {
+  private applyStageCutoff(
+    room: ActiveRoom,
+    cutoff: StageCutoff,
+    prioritizedIds?: ReadonlySet<string>
+  ): void {
     this.recalculateRanks(room);
+    const prevCutoff = room.stageCutoff;
+    const prevContenders = room.stageContenderIds
+      .map((id) => room.players.get(id))
+      .filter((p): p is PlayerRecord => Boolean(p));
+
     room.stageCutoff = cutoff;
 
     if (cutoff === 'ALL') {
@@ -1530,16 +1659,30 @@ export class ArenaRoomManager {
       room.savedByAudienceIds.clear();
     } else {
       const limit = cutoff === 'TOP_10' ? 10 : cutoff === 'TOP_5' ? 5 : 3;
-      const top = Array.from(room.players.values())
-        .sort((a, b) => a.rank - b.rank)
+      const shouldNarrowExisting =
+        prevCutoff !== 'ALL' && prevContenders.length >= limit;
+      const pool = shouldNarrowExisting
+        ? prevContenders
+        : Array.from(room.players.values());
+
+      const top = [...pool]
+        .sort((a, b) => {
+          if (prioritizedIds && prioritizedIds.size > 0) {
+            const aPri = prioritizedIds.has(a.id) ? 1 : 0;
+            const bPri = prioritizedIds.has(b.id) ? 1 : 0;
+            if (bPri !== aPri) return bPri - aPri;
+          }
+          return a.rank - b.rank;
+        })
         .slice(0, limit);
+
       room.stageContenderIds = top.map((p) => p.id);
       room.savedByAudienceIds.clear();
 
-      // Award +100 supporterScore to audience members whose backed player made the cut
+      // Award +100 supporterScore to non-finalist audience members whose backed player made the cut
       const contenderSet = new Set(room.stageContenderIds);
       for (const [supporterId, backedId] of room.playerBackedId.entries()) {
-        if (contenderSet.has(backedId)) {
+        if (contenderSet.has(backedId) && !contenderSet.has(supporterId)) {
           const prev = room.playerSupporterScore.get(supporterId) ?? 0;
           room.playerSupporterScore.set(supporterId, prev + 100);
         }
@@ -1562,7 +1705,16 @@ export class ArenaRoomManager {
   public audienceBackPlayer(roomId: string, playerId: string, targetPlayerId: string): boolean {
     const room = this.rooms.get(roomId);
     if (!room) return false;
+    if (!targetPlayerId || playerId === targetPlayerId) return false;
     if (!room.players.has(playerId) || !room.players.has(targetPlayerId)) return false;
+    // During finals cutoffs, audience must pick one of the active finalists
+    if (
+      room.stageCutoff !== 'ALL' &&
+      room.stageContenderIds.length > 0 &&
+      !this.isPlayerOnStage(room, targetPlayerId)
+    ) {
+      return false;
+    }
     room.playerBackedId.set(playerId, targetPlayerId);
     room.dirtyPlayers.add(playerId);
     room.dirty = true;
@@ -1795,7 +1947,7 @@ export class ArenaRoomManager {
     const sender = room.players.get(senderId);
     const target = room.players.get(targetPlayerId);
     const meta = GIFT_META[giftType];
-    if (!sender || !target || !meta) return false;
+    if (!sender || !target || !meta || senderId === targetPlayerId) return false;
 
     room.playerGiftScoreSent.set(
       senderId,
@@ -1834,7 +1986,12 @@ export class ArenaRoomManager {
   private recalculateRanks(room: ActiveRoom): void {
     const sorted = Array.from(room.players.values()).sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
-      return (a.fastestCorrectMs ?? 99999) - (b.fastestCorrectMs ?? 99999);
+      if (b.correctCount !== a.correctCount) return b.correctCount - a.correctCount;
+      const fastA = a.fastestCorrectMs ?? Number.MAX_SAFE_INTEGER;
+      const fastB = b.fastestCorrectMs ?? Number.MAX_SAFE_INTEGER;
+      if (fastA !== fastB) return fastA - fastB;
+      if (b.maxStreak !== a.maxStreak) return b.maxStreak - a.maxStreak;
+      return a.id.localeCompare(b.id);
     });
     sorted.forEach((p, idx) => {
       const nextRank = idx + 1;
@@ -2009,7 +2166,11 @@ export class ArenaRoomManager {
         focusAxis: p.profile.focusAxis,
       }));
 
-    const responseRatio = players.length > 0 ? totalResponses / players.length : 0;
+    const activePoolCount =
+      room.stageCutoff !== 'ALL' && room.stageContenderIds.length > 0
+        ? room.stageContenderIds.length
+        : players.length;
+    const responseRatio = activePoolCount > 0 ? Math.min(1, totalResponses / activePoolCount) : 0;
     const avgStreak =
       players.length > 0
         ? players.reduce((acc, p) => acc + Math.min(p.streak, 4), 0) / players.length
@@ -2136,11 +2297,12 @@ export class ArenaRoomManager {
         primaryStyle: p.profile.primaryStyle,
       }));
 
-    const rank1Id = top10Winners[0]?.id;
+    const championPlayer = this.getChampionPlayer(room);
+    const rank1Id = championPlayer?.id ?? top10Winners[0]?.id;
     let bestPredictorWinner: SupporterSummary | null = null;
     if (rank1Id) {
       const rank1Backers = Array.from(room.playerBackedId.entries())
-        .filter(([, targetId]) => targetId === rank1Id)
+        .filter(([pid, targetId]) => targetId === rank1Id && pid !== rank1Id)
         .map(([pid]) => ({
           pid,
           supporterScore: room.playerSupporterScore.get(pid) ?? 0,
@@ -2161,6 +2323,9 @@ export class ArenaRoomManager {
           supporterScore: best.supporterScore,
         };
       }
+    }
+    if (!bestPredictorWinner && topSupporters.length > 0) {
+      bestPredictorWinner = topSupporters[0];
     }
 
     const mvpGifterWinner: GifterSummary | null = topGifters[0] ?? null;
@@ -2410,7 +2575,7 @@ export class ArenaRoomManager {
     const q = this.getCurrentQuestion(room);
     if (!q) return;
 
-    if (room.phase === 'LUCKY_DRAW') {
+    if (room.phase === 'LUCKY_DRAW' && q.correctOptionId !== 'a' && q.correctOptionId !== 'b') {
       q.correctOptionId = Math.random() < 0.5 ? 'a' : 'b';
     }
 

@@ -597,7 +597,7 @@ export const PHASE_META: Record<
   FINAL_BATTLE: {
     step: '06',
     label: 'Final Battle',
-    thaiLabel: 'รอบชิงสุดเดือดบนเวที (Top 5)',
+    thaiLabel: 'รอบชิงสุดเดือดบนเวที (Top 3)',
     duration: '01:18–01:26',
     accent: '#FF4D6D',
   },
