@@ -34,7 +34,7 @@ import {
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
 import { DiscRadarChart } from '../shared/DiscRadarChart';
-import { GeniMascot, HeroBannerCard } from '../shared/GeniBrand';
+import { GeniMascot } from '../shared/GeniBrand';
 import { AudienceCheerView } from './AudienceCheerView';
 
 interface PlayerArenaViewProps {
@@ -299,8 +299,8 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     return (
       <div className="player-viewport-lock flex flex-col items-center justify-center bg-slate-50 dark:bg-[#110711] px-6 text-center text-slate-900 dark:text-[#f8eff6]">
         <RefreshCw className="h-8 w-8 animate-spin text-[#f4d0a4]" />
-        <p className="mt-3 font-display text-lg font-bold">กำลังเชื่อมต่อ Game Arena...</p>
-        <p className="mt-1 text-xs text-slate-500 dark:text-[#f4d0a4]/70">Room PIN {roomId}</p>
+        <p className="mt-3 font-display text-xl font-extrabold text-slate-900 dark:text-white">กำลังเชื่อมต่อ Game Arena...</p>
+        <p className="mt-1.5 font-mono-num text-base font-bold text-slate-700 dark:text-[#FFE4B5]">Room PIN {roomId}</p>
       </div>
     );
   }
@@ -316,23 +316,23 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   return (
     <div className="player-viewport-lock flex flex-col bg-[#F8FAFC] dark:bg-[#110711] text-slate-900 dark:text-[#f8eff6] overflow-hidden">
       {/* Compact Top HUD Bar (<= 56px to respect 15% mobile sticky cap) */}
-      <header className="shrink-0 h-14 px-4 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white/90 dark:bg-[#110711]/95 backdrop-blur-md">
+      <header className="shrink-0 h-14 px-4 flex items-center justify-between gap-3 border-b-2 border-slate-300 dark:border-[#f4d0a4]/40 bg-white dark:bg-[#140914]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg font-bold bg-[#f4d0a4]/15 border border-[#f4d0a4]/40">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg font-bold bg-[#f4d0a4]/25 border border-[#f4d0a4]/60">
             {playerState.avatar}
           </span>
           <div className="min-w-0">
-            <div className="truncate font-display text-sm font-bold leading-tight">
+            <div className="truncate font-display text-sm sm:text-base font-extrabold leading-tight text-slate-950 dark:text-white">
               {[playerState.nickname, playerState.fullName].filter(Boolean).join(' ')}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-[#f8eff6]/70 truncate">
-              <span className="font-semibold text-[#d49b6a] dark:text-[#f4d0a4]">Solo Rank</span>
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-[#F8EFF6] truncate">
+              <span className="font-bold text-amber-700 dark:text-[#FFE4B5]">Solo Rank</span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono-num font-bold">#{playerState.rank}</span>
+              <span className="font-mono-num font-extrabold">#{playerState.rank}</span>
               {(playerState.employeeId || employeeId) && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono-num rounded bg-slate-200 dark:bg-[#5c244c]/60 px-1.5 py-0.5 text-[10px] font-semibold dark:text-[#f4d0a4]">
+                  <span className="font-mono-num rounded bg-slate-200 dark:bg-[#5c244c] px-1.5 py-0.5 text-[11px] font-bold text-slate-900 dark:text-[#FFE4B5]">
                     {playerState.employeeId || employeeId}
                   </span>
                 </>
@@ -343,10 +343,10 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
         <div className="flex items-center gap-2 shrink-0">
           <div className="text-right pr-1">
-            <div className="font-display text-base font-extrabold tabular-nums leading-none text-slate-900 dark:text-[#f4d0a4]">
+            <div className="font-display text-base sm:text-lg font-extrabold tabular-nums leading-none text-slate-950 dark:text-[#FFE4B5]">
               {playerState.score.toLocaleString()}
             </div>
-            <div className="text-[10px] text-slate-500 dark:text-[#f8eff6]/65">
+            <div className="text-[11px] font-bold text-slate-700 dark:text-[#F8EFF6]">
               {playerState.streak >= 2 ? `Combo x${playerState.streak}` : 'คะแนน'}
             </div>
           </div>
@@ -394,32 +394,65 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
         {/* ==================== LOBBY ==================== */}
         {snapshot.phase === 'LOBBY' && (
           <div className="flex-1 flex flex-col gap-5 py-2">
-            <HeroBannerCard
-              badge={`Room PIN ${snapshot.roomId} · ผู้เล่นในสนาม ${snapshot.playerCount} คน`}
-              title="พร้อมลงสนามแล้ว!"
-              subtitle="เงยหน้ามองจอใหญ่รอสัญญาณจากวิทยากร เมื่อเริ่มเกมปุ่มจะเด้งขึ้นมาบนจอมือถือทันที"
-            >
-              <div className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/75 p-4 sm:p-5">
-                <div className="text-xs font-semibold text-[#f4d0a4]/75">
+            <section className="hero-prism-bg relative overflow-hidden rounded-3xl p-6 sm:p-8">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                <div className="shrink-0 self-start rounded-2xl border-2 border-[#f4d0a4]/55 bg-[#120713] p-2 shadow-md">
+                  <GeniMascot size={60} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="mb-3 inline-flex flex-wrap items-center gap-2 rounded-full border-2 border-[#f4d0a4]/70 bg-[#2d112b] px-4 py-1.5 text-sm sm:text-base font-bold tracking-wide text-[#FFF3DC]">
+                    <span>Room PIN</span>
+                    <span className="font-mono-num text-base sm:text-lg font-extrabold text-white">
+                      {snapshot.roomId}
+                    </span>
+                    <span aria-hidden="true" className="text-[#f4d0a4]">·</span>
+                    <span>ผู้เล่นในสนาม {snapshot.playerCount} คน</span>
+                  </div>
+                  <h1 className="font-heading text-3xl sm:text-4xl font-extrabold leading-tight tracking-normal text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
+                    พร้อมลงสนามแล้ว!
+                  </h1>
+                  <p className="mt-2.5 text-base sm:text-lg font-semibold leading-relaxed text-[#F8EFF6]">
+                    เงยหน้ามองจอใหญ่รอสัญญาณจากวิทยากร เมื่อเริ่มเกมปุ่มจะเด้งขึ้นมาบนจอมือถือทันที
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 rounded-2xl border-2 border-[#f4d0a4]/55 bg-[#120713] p-5 sm:p-6">
+                <div className="text-sm sm:text-base font-bold uppercase tracking-wider text-[#FFE4B5]">
                   โหมดการแข่งขัน
                 </div>
-                <div className="mt-1 font-display text-2xl font-extrabold text-rose-gold">
+                <div className="mt-1 font-display text-3xl sm:text-4xl font-extrabold tracking-normal text-white">
                   Solo Battle
                 </div>
-                <div className="mt-1 text-sm sm:text-base text-[#f8eff6]/85">
+                <div className="mt-2 text-base sm:text-lg font-semibold leading-relaxed text-[#F8EFF6]">
                   รอบแรก 10 คน → รอบรอง 5 คน → รอบชิง 3 คน
                 </div>
               </div>
-            </HeroBannerCard>
+            </section>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-6 sm:p-7 space-y-3">
-              <div className="text-sm font-bold text-slate-500 dark:text-[#f4d0a4]">
+            <div className="rounded-2xl border-2 border-slate-300 dark:border-[#f4d0a4]/55 bg-white dark:bg-[#190c1a] p-6 sm:p-7 space-y-4 shadow-lg">
+              <h2 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-[#FFE4B5]">
                 กติกา 3 ข้อสำหรับผู้เล่น
-              </div>
-              <ul className="space-y-3 text-base sm:text-lg text-slate-700 dark:text-[#f8eff6]/90 leading-relaxed">
-                <li>1. กดตอบให้ไวและแม่นยำ ยิ่งเร็วยิ่งได้โบนัสความเร็ว</li>
-                <li>2. ทุกการตัดสินใจจะถูกวิเคราะห์เป็น DISC Playing Style ของคุณ</li>
-                <li>3. สลับแอปไปตอบแชทได้ กลับมากดเล่นต่อด้วยคะแนนเดิมทันที</li>
+              </h2>
+              <ul className="space-y-3.5 text-lg sm:text-xl font-semibold text-slate-900 dark:text-white leading-relaxed">
+                <li className="flex items-start gap-3">
+                  <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-[#f4d0a4] dark:text-[#190c1a] font-mono-num text-base font-extrabold">
+                    1
+                  </span>
+                  <span>กดตอบให้ไวและแม่นยำ ยิ่งเร็วยิ่งได้โบนัสความเร็ว</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-[#f4d0a4] dark:text-[#190c1a] font-mono-num text-base font-extrabold">
+                    2
+                  </span>
+                  <span>ทุกการตัดสินใจจะถูกวิเคราะห์เป็น DISC Playing Style ของคุณ</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-[#f4d0a4] dark:text-[#190c1a] font-mono-num text-base font-extrabold">
+                    3
+                  </span>
+                  <span>สลับแอปไปตอบแชทได้ กลับมากดเล่นต่อด้วยคะแนนเดิมทันที</span>
+                </li>
               </ul>
             </div>
           </div>
@@ -601,13 +634,13 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                         </span>
                       </div>
 
-                      <ul className="space-y-2 rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/75 p-4 text-sm sm:text-base text-[#f8eff6]/90 leading-relaxed">
+                      <ul className="space-y-2.5 rounded-xl border-2 border-[#f4d0a4]/45 bg-[#120713] p-4 sm:p-5 text-base sm:text-lg font-semibold text-white leading-relaxed">
                         {(PHASE_RULES_RECAP[snapshot.phase] ?? [
                           'อ่านคำถามบนจอใหญ่และเลือกคำตอบบนมือถือให้ไวที่สุด',
                           'สะสมคะแนนเพื่อไต่อันดับขึ้นเวที',
                         ]).map((rule, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <span className="font-mono-num font-bold text-[#f4d0a4] shrink-0">
+                          <li key={idx} className="flex items-start gap-2.5">
+                            <span className="font-mono-num font-extrabold text-[#FFE4B5] shrink-0">
                               {idx + 1}.
                             </span>
                             <span>{rule}</span>
