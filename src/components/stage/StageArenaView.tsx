@@ -135,7 +135,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
       }
     }
     if (newGifts.length > 0) {
-      setFloatingGifts((prev) => [...prev.filter((x) => x.expiresAt > now), ...newGifts].slice(-3));
+      setFloatingGifts((prev) => [...newGifts, ...prev.filter((x) => x.expiresAt > now)].slice(0, 3));
     }
 
     const newCheers: FloatingCheerToast[] = [];
@@ -147,7 +147,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
       }
     }
     if (newCheers.length > 0) {
-      setFloatingCheers((prev) => [...prev.filter((x) => x.expiresAt > now), ...newCheers].slice(-4));
+      setFloatingCheers((prev) => [...newCheers, ...prev.filter((x) => x.expiresAt > now)].slice(0, 4));
     }
 
     if (seenToastIdsRef.current.size > 300) {
