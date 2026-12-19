@@ -185,12 +185,14 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
 
   if (errorMessage) {
     return (
-      <div className="min-h-screen bg-[#110711] text-[#f8eff6] flex flex-col items-center justify-center p-8 text-center">
-        <h2 className="font-display text-3xl font-bold text-[#ff7597]">{errorMessage}</h2>
+      <div className="min-h-screen bg-[#110711] text-white flex flex-col items-center justify-center p-8 text-center">
+        <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#ff7597] leading-snug">
+          {errorMessage}
+        </h2>
         <button
           type="button"
           onClick={onExit}
-          className="mt-6 rounded-xl bar-gold-gradient px-6 py-3 font-bold text-[#110711] cursor-pointer"
+          className="mt-6 rounded-xl bar-gold-gradient px-7 py-3.5 text-lg font-extrabold text-[#110711] cursor-pointer shadow-lg"
         >
           กลับหน้าหลัก
         </button>
@@ -200,13 +202,13 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
 
   if (!snapshot) {
     return (
-      <div className="min-h-screen bg-[#110711] text-[#f8eff6] flex items-center justify-center">
-        <div className="text-center flex flex-col items-center gap-3">
-          <GeniMascot size={64} />
-          <div className="font-display text-2xl font-bold text-rose-gold">
+      <div className="min-h-screen bg-[#110711] text-white flex items-center justify-center">
+        <div className="text-center flex flex-col items-center gap-4">
+          <GeniMascot size={72} />
+          <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#f4d0a4]">
             กำลังเชื่อมต่อจอใหญ่ Stage Arena...
           </div>
-          <div className="text-sm text-[#f4d0a4]/70">Room PIN {roomId}</div>
+          <div className="text-lg font-bold text-white tabular-nums">Room PIN {roomId}</div>
         </div>
       </div>
     );
@@ -254,49 +256,49 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
   return (
     <div className="min-h-screen bg-[#110711] text-[#f8eff6] flex flex-col">
       {/* Stage Top Bar — Clean 3-zone projector header */}
-      <header className="border-b border-[rgba(244,208,164,0.14)] bg-[#110711]/95 px-6 lg:px-10 py-4 flex items-center justify-between gap-6">
+      <header className="border-b-2 border-[#f4d0a4]/30 bg-[#110711] px-6 lg:px-10 py-4 flex items-center justify-between gap-6">
         <div className="flex items-center gap-4 min-w-0">
           <button
             type="button"
             onClick={onExit}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] text-[#f4d0a4] hover:bg-[#281628] transition-colors cursor-pointer shrink-0"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#f4d0a4]/35 bg-[#1d101d] text-[#f4d0a4] hover:bg-[#2d182d] transition-colors cursor-pointer shrink-0"
             aria-label="กลับหน้าหลัก"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-5 w-5" />
           </button>
           <GeniLogo size="sm" className="hidden sm:inline-flex shrink-0" />
           <div className="min-w-0">
-            <div className="font-display text-xl font-extrabold tracking-tight text-[#f8eff6] whitespace-nowrap truncate">
+            <div className="font-display text-xl lg:text-2xl font-extrabold tracking-tight text-white whitespace-nowrap truncate leading-snug">
               {snapshot.roomName}
             </div>
-            <div className="flex items-center gap-2 text-xs text-[#f8eff6]/65">
-              <span style={{ color: phaseMeta.accent }} className="font-semibold">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-200">
+              <span style={{ color: phaseMeta.accent }} className="font-extrabold">
                 {phaseMeta.step}. {phaseMeta.label}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono-num">PIN {snapshot.roomId}</span>
+              <span className="font-mono-num tabular-nums text-white">PIN {snapshot.roomId}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono-num">{snapshot.playerCount} ผู้เล่น</span>
+              <span className="font-mono-num tabular-nums text-white">{snapshot.playerCount} ผู้เล่น</span>
               {status !== 'connected' && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="text-[#FFB703]">กำลังเชื่อมต่อใหม่</span>
+                  <span className="font-bold text-[#FFB703]">กำลังเชื่อมต่อใหม่</span>
                 </>
               )}
             </div>
           </div>
         </div>
 
-        <div className="hidden md:flex items-center gap-6 text-sm text-slate-300">
+        <div className="hidden md:flex items-center gap-6 text-base text-slate-100">
           <div className="flex items-center gap-2 whitespace-nowrap">
-            <Users className="h-4 w-4 text-[#00E5FF]" />
-            <span className="font-mono-num font-bold text-white">{snapshot.playerCount}</span>
-            <span className="text-slate-400">ผู้เข้าร่วม</span>
+            <Users className="h-5 w-5 text-[#00E5FF]" />
+            <span className="font-mono-num tabular-nums font-extrabold text-white">{snapshot.playerCount}</span>
+            <span className="font-semibold text-slate-200">ผู้เข้าร่วม</span>
           </div>
           <div className="flex items-center gap-2 whitespace-nowrap">
-            <Flame className="h-4 w-4 text-[#FFB703]" />
-            <span className="font-mono-num font-bold text-white">{snapshot.roomEnergy}%</span>
-            <span className="text-slate-400">Room Energy</span>
+            <Flame className="h-5 w-5 text-[#FFB703]" />
+            <span className="font-mono-num tabular-nums font-extrabold text-white">{snapshot.roomEnergy}%</span>
+            <span className="font-semibold text-slate-200">Room Energy</span>
           </div>
         </div>
 
@@ -304,24 +306,24 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
           <button
             type="button"
             onClick={() => setSoundEnabled((s) => !s)}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200 hover:bg-white/10 cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-white/25 bg-[#261426] text-white hover:bg-[#361c36] cursor-pointer"
             aria-label={soundEnabled ? 'ปิดเสียง' : 'เปิดเสียง'}
           >
-            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
           </button>
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border-2 border-white/30 bg-[#261426] px-4 py-2 text-sm font-bold text-white hover:bg-[#361c36] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {isFullscreen ? (
               <>
-                <Minimize2 className="h-3.5 w-3.5" />
+                <Minimize2 className="h-4 w-4" />
                 ออกเต็มจอ
               </>
             ) : (
               <>
-                <Maximize2 className="h-3.5 w-3.5" />
+                <Maximize2 className="h-4 w-4" />
                 เต็มจอ
               </>
             )}
@@ -329,7 +331,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
           <button
             type="button"
             onClick={onSwitchToHost}
-            className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="rounded-xl border-2 border-white/30 bg-[#261426] px-4 py-2 text-sm font-bold text-white hover:bg-[#361c36] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             สลับไปหน้า Host
           </button>
@@ -341,70 +343,70 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
         {/* ==================== STAGE: LOBBY (QR + PIN + SOLO CONTENDERS) ==================== */}
         {snapshot.phase === 'LOBBY' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            <div className="lg:col-span-5 hero-prism-bg rounded-3xl p-8 flex flex-col items-center justify-center text-center">
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-[#f4d0a4]/30 bg-[#5c244c]/70 px-3.5 py-1 text-xs font-bold text-[#f4d0a4]">
-                <GeniMascot size={24} />
+            <div className="lg:col-span-5 hero-prism-bg border-2 border-[#f4d0a4]/45 rounded-3xl p-8 flex flex-col items-center justify-center text-center shadow-2xl">
+              <div className="inline-flex items-center gap-2.5 rounded-full border-2 border-[#f4d0a4]/50 bg-[#4a1b3d] px-4 py-1.5 text-sm font-extrabold text-[#f4d0a4]">
+                <GeniMascot size={26} />
                 Gen-i Intention · JOIN ARENA
               </div>
-              <div className="mt-3 text-sm font-medium text-[#f4d0a4]">
+              <div className="mt-4 text-base sm:text-lg font-bold text-white leading-snug">
                 สแกน QR Code หรือกรอกรหัสห้องบนสมาร์ทโฟน
               </div>
               {qrDataUrl && (
-                <div className="mt-5 rounded-2xl bg-white p-4 shadow-xl ring-2 ring-[#f4d0a4]/40">
+                <div className="mt-5 rounded-2xl bg-white p-4 shadow-2xl ring-4 ring-[#f4d0a4]/60">
                   <img
                     src={qrDataUrl}
                     alt={`QR Code เข้าร่วมห้อง ${snapshot.roomId}`}
-                    className="h-56 w-56 object-contain"
+                    className="h-60 w-60 object-contain"
                   />
                 </div>
               )}
-              <div className="mt-6 text-xs font-semibold tracking-widest text-[#f4d0a4]/75">ROOM PIN</div>
-              <div className="mt-1 font-display text-6xl font-extrabold tracking-[0.14em] text-rose-gold tabular-nums">
+              <div className="mt-6 text-sm font-extrabold tracking-widest text-[#f4d0a4]">ROOM PIN</div>
+              <div className="mt-1 font-display text-6xl sm:text-7xl font-extrabold tracking-[0.16em] text-white tabular-nums leading-none">
                 {snapshot.roomId}
               </div>
-              <p className="mt-3 text-xs text-[#f8eff6]/65 break-all max-w-xs">{joinUrl}</p>
+              <p className="mt-4 text-sm font-semibold text-slate-200 break-all max-w-sm">{joinUrl}</p>
             </div>
 
-            <div className="lg:col-span-7 rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-8 flex flex-col justify-between">
+            <div className="lg:col-span-7 rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-8 flex flex-col justify-between shadow-2xl">
               <div>
                 <div className="flex items-end justify-between gap-4">
                   <div>
-                    <div className="text-sm font-semibold text-[#f4d0a4]">PLAY · COMPETE · DISCOVER</div>
-                    <h1 className="mt-1 font-display text-4xl lg:text-5xl font-extrabold text-balance text-rose-gold">
+                    <div className="text-base font-extrabold text-[#f4d0a4]">PLAY · COMPETE · DISCOVER</div>
+                    <h1 className="mt-1 font-display text-4xl lg:text-5xl font-extrabold text-balance text-white leading-tight">
                       ผู้เล่นกำลังเข้าสู่สมรภูมิ
                     </h1>
                   </div>
-                  <div className="text-right">
-                    <div className="font-display text-5xl font-extrabold text-[#f4d0a4] tabular-nums">
+                  <div className="text-right shrink-0">
+                    <div className="font-display text-6xl font-extrabold text-[#f4d0a4] tabular-nums leading-none">
                       {snapshot.playerCount}
                     </div>
-                    <div className="text-xs text-[#f8eff6]/65">ผู้เล่นในห้อง</div>
+                    <div className="mt-1 text-sm font-bold text-slate-200">ผู้เล่นในห้อง</div>
                   </div>
                 </div>
 
                 {/* Solo Contenders Live Roster */}
                 <div className="mt-8 space-y-4">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[#f8eff6]/65">
-                    <span className="text-[#ff7597]">{stageCutoffLabel[snapshot.stageCutoff]}</span>
+                  <div className="flex items-center justify-between text-sm font-bold text-slate-200">
+                    <span className="text-[#ff7597] font-extrabold">{stageCutoffLabel[snapshot.stageCutoff]}</span>
                     <span>ผู้เข้าแข่งขันล่าสุด</span>
                   </div>
                   {snapshot.topPlayers.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[rgba(244,208,164,0.2)] bg-[#110711]/50 py-10 text-center text-sm text-[#f8eff6]/65">
+                    <div className="rounded-2xl border-2 border-dashed border-[#f4d0a4]/40 bg-[#110711] py-10 text-center text-base font-semibold text-slate-200">
                       สแกน QR Code ด้านซ้ายเพื่อลงทะเบียนเข้าสู่สมรภูมิ Solo Mode...
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-64 overflow-y-auto pr-1">
                       {snapshot.topPlayers.slice(0, 18).map((p) => (
                         <div
                           key={p.id}
-                          className="flex items-center gap-2.5 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/85 px-3 py-2.5"
+                          className="flex items-center gap-3 rounded-2xl border-2 border-[#f4d0a4]/30 bg-[#110711] px-3.5 py-3"
                         >
-                          <span className="text-xl shrink-0">{p.avatar}</span>
+                          <span className="text-2xl shrink-0">{p.avatar}</span>
                           <div className="min-w-0">
-                            <div className="font-display text-sm font-bold text-[#f8eff6] truncate">
+                            <div className="font-display text-base font-bold text-white truncate">
                               {p.fullName ? `${p.nickname} ${p.fullName}` : p.nickname}
                             </div>
-                            <div className="text-[10px] font-mono-num text-[#f4d0a4]">
+                            <div className="text-xs font-bold font-mono-num tabular-nums text-[#f4d0a4]">
                               พร้อมลุย #{p.rank}
                             </div>
                           </div>
@@ -415,9 +417,9 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 </div>
               </div>
 
-              <div className="mt-8 border-t border-[rgba(244,208,164,0.14)] pt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-[#f8eff6]/65">
+              <div className="mt-8 border-t-2 border-[#f4d0a4]/25 pt-5 flex flex-wrap items-center justify-between gap-3 text-base font-medium text-slate-200">
                 <span>ไม่ต้องติดตั้งแอป · เล่นผ่าน Browser บนมือถือได้ทันที</span>
-                <span className="font-mono-num text-[#f4d0a4]">
+                <span className="font-mono-num tabular-nums font-bold text-[#f4d0a4]">
                   ผู้เล่นจริง {snapshot.humanCount} · บอททดสอบ {snapshot.botCount}
                 </span>
               </div>
@@ -453,33 +455,33 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
           return (
             <div className="space-y-6">
               {/* Header + 180s Countdown + Completion Count */}
-              <div className="rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-4">
+              <div className="rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-6 space-y-4 shadow-2xl">
                 <div className="flex flex-wrap items-center justify-between gap-6">
                   <div>
-                    <div className="text-sm font-semibold text-[#9B5DE5]">
+                    <div className="text-base font-extrabold text-[#C084FC]">
                       02. DISC Fun Test · What&apos;s Your Playing Style?
                     </div>
-                    <h1 className="mt-1 font-display text-3xl lg:text-4xl font-extrabold text-balance">
+                    <h1 className="mt-1 font-display text-3xl lg:text-4xl font-extrabold text-balance text-white leading-tight">
                       ค้นพบตัวตนบนสมาร์ทโฟนของคุณ (DISC Fun Test)
                     </h1>
                   </div>
 
                   <div className="flex items-center gap-6">
                     <div className="text-right">
-                      <div className="font-mono-num text-3xl lg:text-4xl font-extrabold text-[#00E5FF]">
+                      <div className="font-mono-num tabular-nums text-4xl lg:text-5xl font-extrabold text-[#00E5FF]">
                         {snapshot.questionStats.totalResponses} / {snapshot.playerCount}
                       </div>
-                      <div className="text-xs text-slate-400">
+                      <div className="text-sm font-bold text-slate-200 tabular-nums">
                         ทำแบบทดสอบครบแล้ว ({responsePct}%)
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711] px-5 py-3 text-right min-w-[130px]">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#110711] px-5 py-3 text-right min-w-[140px]">
+                      <div className="text-xs font-bold uppercase tracking-wider text-slate-200">
                         เวลาที่เหลือ
                       </div>
                       <div
-                        className={`font-mono-num text-3xl lg:text-4xl font-extrabold ${
+                        className={`font-mono-num tabular-nums text-4xl lg:text-5xl font-extrabold ${
                           snapshot.subState === 'ACTIVE' && snapshot.timerRemainingSec <= 15
                             ? 'text-[#FF4D6D]'
                             : 'text-[#FFB703]'
@@ -498,7 +500,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 </div>
 
                 {/* 180s Countdown Progress Bar */}
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="h-3.5 w-full overflow-hidden rounded-full bg-[#2a1829] border border-white/15">
                   <div
                     className={`h-full rounded-full transition-all duration-700 ${
                       snapshot.subState === 'ACTIVE' && snapshot.timerRemainingSec <= 15
@@ -515,25 +517,25 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               {/* 2-Column Layout: Left Radar Chart + Right 2x2 Direction Cards */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                 {/* Left Column: Real-time Room Radar Chart */}
-                <div className="lg:col-span-5 rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 flex flex-col justify-between gap-4">
+                <div className="lg:col-span-5 rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-6 flex flex-col justify-between gap-4 shadow-2xl">
                   <div className="space-y-2">
-                    <h2 className="font-display text-xl lg:text-2xl font-extrabold text-white">
+                    <h2 className="font-display text-2xl font-extrabold text-white leading-snug">
                       กราฟเรดาร์สัดส่วนทั้งห้อง (Real-time)
                     </h2>
                     {leadingDim ? (
                       <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold"
+                        className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-extrabold"
                         style={{
-                          backgroundColor: `${ANIMAL_META[leadingDim].color}22`,
+                          backgroundColor: `${ANIMAL_META[leadingDim].color}28`,
                           color: ANIMAL_META[leadingDim].color,
-                          border: `1px solid ${ANIMAL_META[leadingDim].color}55`,
+                          border: `2px solid ${ANIMAL_META[leadingDim].color}`,
                         }}
                       >
-                        <Crown className="h-3.5 w-3.5" />
+                        <Crown className="h-4 w-4" />
                         นำโด่งในห้องตอนนี้: {ANIMAL_META[leadingDim].emoji} {ANIMAL_META[leadingDim].thai}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-400">
+                      <span className="inline-flex items-center rounded-full border-2 border-white/25 bg-[#110711] px-3.5 py-1.5 text-sm font-bold text-slate-200">
                         รอผลแบบทดสอบจากมือถือผู้เล่น...
                       </span>
                     )}
@@ -548,13 +550,13 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     />
                   </div>
 
-                  <div className="grid grid-cols-4 gap-2 border-t border-[rgba(244,208,164,0.14)] pt-3 text-center">
+                  <div className="grid grid-cols-4 gap-2.5 border-t-2 border-[#f4d0a4]/25 pt-3.5 text-center">
                     {(['D', 'I', 'S', 'C'] as DiscDimension[]).map((dim) => (
-                      <div key={dim} className="rounded-xl bg-[#110711] px-2 py-2">
-                        <div className="text-xs font-bold" style={{ color: ANIMAL_META[dim].color }}>
+                      <div key={dim} className="rounded-xl border border-[#f4d0a4]/30 bg-[#110711] px-2 py-2.5">
+                        <div className="text-sm font-extrabold" style={{ color: ANIMAL_META[dim].color }}>
                           {ANIMAL_META[dim].emoji} {dim}
                         </div>
-                        <div className="font-mono-num text-sm font-extrabold text-white">
+                        <div className="font-mono-num tabular-nums text-base font-extrabold text-white">
                           {totalDisc > 0 ? `${roomDiscScores[dim]}%` : '0%'}
                         </div>
                       </div>
@@ -573,12 +575,12 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     return (
                       <div
                         key={dim}
-                        className={`rounded-3xl border bg-[#1d101d] p-5 flex flex-col justify-between transition-all ${
-                          isLeader ? 'ring-2' : 'border-[rgba(244,208,164,0.14)]'
+                        className={`rounded-3xl border-2 bg-[#1d101d] p-5 flex flex-col justify-between transition-all shadow-xl ${
+                          isLeader ? 'ring-2' : 'border-[#f4d0a4]/35'
                         }`}
                         style={
                           isLeader
-                            ? { borderColor: animal.color, boxShadow: `0 0 28px ${animal.color}22` }
+                            ? { borderColor: animal.color, boxShadow: `0 0 28px ${animal.color}33` }
                             : undefined
                         }
                       >
@@ -586,35 +588,36 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-3xl">{animal.emoji}</span>
                             <span
-                              className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                              className="rounded-full px-3 py-1 text-xs font-extrabold"
                               style={{
-                                backgroundColor: `${animal.color}22`,
+                                backgroundColor: `${animal.color}28`,
                                 color: animal.color,
+                                border: `1px solid ${animal.color}88`,
                               }}
                             >
                               {animal.axis}
                             </span>
                           </div>
                           <div
-                            className="mt-2.5 font-display text-xl font-extrabold"
+                            className="mt-2.5 font-display text-xl lg:text-2xl font-extrabold leading-snug"
                             style={{ color: animal.color }}
                           >
                             {animal.thai}
                           </div>
-                          <div className="mt-0.5 text-sm font-semibold text-white">
+                          <div className="mt-0.5 text-base font-bold text-white">
                             {info.thaiTitle}
                           </div>
-                          <div className="mt-1 text-xs text-slate-400">{animal.motto}</div>
+                          <div className="mt-1 text-sm font-medium text-slate-200">{animal.motto}</div>
                         </div>
 
                         <div className="mt-5">
                           <div className="flex items-baseline justify-between">
-                            <span className="font-display text-4xl font-extrabold tabular-nums text-white">
+                            <span className="font-display text-5xl font-extrabold tabular-nums text-white">
                               {pct}%
                             </span>
-                            <span className="font-mono-num text-sm text-slate-400">{count} คน</span>
+                            <span className="font-mono-num tabular-nums text-base font-bold text-slate-200">{count} คน</span>
                           </div>
-                          <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                          <div className="mt-2.5 h-3 w-full overflow-hidden rounded-full bg-[#2a1829] border border-white/15">
                             <div
                               className="h-full rounded-full transition-all duration-500"
                               style={{ width: `${Math.max(4, pct)}%`, backgroundColor: animal.color }}
@@ -637,17 +640,17 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
           snapshot.subState !== 'LEADERBOARD' && (
             <div className="space-y-6">
               {snapshot.subState === 'INTRO' ? (
-                <div className="rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-12 text-center">
+                <div className="rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-12 text-center shadow-2xl">
                   <div
-                    className="text-base font-semibold"
+                    className="text-lg font-extrabold"
                     style={{ color: phaseMeta.accent }}
                   >
                     {phaseMeta.step}. {phaseMeta.label} · {phaseMeta.duration}
                   </div>
-                  <h1 className="mt-3 font-display text-5xl lg:text-6xl font-extrabold text-balance">
+                  <h1 className="mt-3 font-display text-5xl lg:text-6xl font-extrabold text-balance text-white leading-tight">
                     {phaseMeta.thaiLabel}
                   </h1>
-                  <p className="mt-4 text-lg text-slate-300 max-w-2xl mx-auto">
+                  <p className="mt-5 text-xl font-medium text-slate-100 max-w-2xl mx-auto leading-relaxed">
                     เตรียมสมาร์ทโฟนของคุณให้พร้อม เมื่อวิทยากรกดเริ่ม ข้อคำถามจะปรากฏพร้อมกันทั้งห้อง!
                   </p>
                 </div>
@@ -656,42 +659,42 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   {/* Question Header + Giant Timer */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                     <div className="lg:col-span-9">
-                      <div className="flex items-center gap-3 text-sm text-slate-400">
-                        <span style={{ color: phaseMeta.accent }} className="font-semibold">
+                      <div className="flex flex-wrap items-center gap-3 text-base font-bold text-slate-200">
+                        <span style={{ color: phaseMeta.accent }} className="font-extrabold">
                           {currentQuestion.category}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono-num">
+                        <span className="font-mono-num tabular-nums text-white">
                           ข้อที่ {snapshot.questionIndex + 1} / {snapshot.totalPhaseQuestions}
                         </span>
                         {snapshot.isSuddenDeath && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-bold text-[#FF4D6D]">SUDDEN DEATH x1.5</span>
+                            <span className="font-extrabold text-[#FF4D6D]">SUDDEN DEATH x1.5</span>
                           </>
                         )}
                       </div>
-                      <h1 className="mt-2 font-display text-3xl lg:text-5xl font-extrabold leading-tight text-balance">
+                      <h1 className="mt-2 font-display text-3xl lg:text-5xl font-extrabold leading-snug text-balance text-white">
                         {currentQuestion.prompt}
                       </h1>
                       {currentQuestion.subtitle && (
-                        <p className="mt-2 text-base text-slate-300">
+                        <p className="mt-2.5 text-lg lg:text-xl font-medium text-slate-100 leading-relaxed">
                           {currentQuestion.subtitle}
                         </p>
                       )}
                     </div>
 
-                    <div className="lg:col-span-3 flex lg:flex-col items-center lg:items-end justify-between gap-3 rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-5">
+                    <div className="lg:col-span-3 flex lg:flex-col items-center lg:items-end justify-between gap-3 rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-5 shadow-xl">
                       {snapshot.subState === 'ACTIVE' && snapshot.timerTotalSec === 0 ? (
                         <div className="text-right">
                           <div className="font-display text-3xl lg:text-4xl font-extrabold text-[#FFB703]">
                             ∞ รอ Game Master
                           </div>
-                          <div className="text-[11px] text-slate-400">ไม่จำกัดเวลา · รอคุมจังหวะ</div>
+                          <div className="text-xs font-bold text-slate-200">ไม่จำกัดเวลา · รอคุมจังหวะ</div>
                         </div>
                       ) : (
                         <div
-                          className={`font-mono-num text-5xl lg:text-6xl font-extrabold ${
+                          className={`font-mono-num tabular-nums text-5xl lg:text-6xl font-extrabold leading-none ${
                             snapshot.timerTotalSec > 0 &&
                             snapshot.timerRemainingSec <= 5 &&
                             snapshot.subState === 'ACTIVE'
@@ -707,30 +710,30 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         </div>
                       )}
                       <div className="text-right">
-                        <div className="font-mono-num text-xl font-bold text-white">
+                        <div className="font-mono-num tabular-nums text-2xl font-extrabold text-white">
                           {snapshot.questionStats.totalResponses} / {snapshot.playerCount}
                         </div>
-                        <div className="text-xs text-slate-400">ตอบแล้ว ({responsePct}%)</div>
+                        <div className="text-sm font-bold text-slate-200 tabular-nums">ตอบแล้ว ({responsePct}%)</div>
                       </div>
                     </div>
                   </div>
 
                   {/* Dedicated 05B Pose Match Challenge Stage Guide Banner */}
                   {snapshot.phase === 'POSE_GAME' && currentQuestion.imageUrl && (
-                    <div className="hero-prism-bg rounded-3xl p-4 sm:p-5">
+                    <div className="hero-prism-bg border-2 border-[#f4d0a4]/45 rounded-3xl p-4 sm:p-5 shadow-2xl">
                       <div className="mb-3 flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-2 rounded-full border border-[#f4d0a4]/30 bg-[#5c244c]/70 px-3.5 py-1 text-xs font-extrabold text-[#f4d0a4]">
-                          <Sparkles className="h-3.5 w-3.5" />
+                        <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4]/50 bg-[#4a1b3d] px-4 py-1 text-sm font-extrabold text-[#f4d0a4]">
+                          <Sparkles className="h-4 w-4" />
                           05B · POSE MATCH CHALLENGE STAGE GUIDE
                         </span>
-                        <span className="text-xs font-semibold text-[#f8eff6]/75">
+                        <span className="text-sm font-bold text-white">
                           ทำท่าให้เหมือนภาพต้นแบบบนเวที!
                         </span>
                       </div>
                       <img
                         src={currentQuestion.imageUrl}
                         alt={currentQuestion.prompt}
-                        className="mx-auto max-h-[420px] w-full rounded-2xl border border-[rgba(244,208,164,0.22)] bg-[#110711]/80 object-contain shadow-2xl"
+                        className="mx-auto max-h-[420px] w-full rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#110711] object-contain shadow-2xl"
                       />
                     </div>
                   )}
@@ -750,20 +753,20 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   {/* Stage Contenders + Live TikTok-Style Cheer & Gift Bar during 05A LUCKY_DRAW & 05B POSE_GAME */}
                   {(snapshot.phase === 'LUCKY_DRAW' || snapshot.phase === 'POSE_GAME') && (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                      <div className="lg:col-span-7 rounded-3xl border border-[rgba(244,208,164,0.18)] bg-[#1d101d] p-5 space-y-3">
+                      <div className="lg:col-span-7 rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-5 space-y-3 shadow-2xl">
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="font-display text-lg font-extrabold text-[#f4d0a4] flex items-center gap-2">
-                            <Crown className="h-4 w-4 text-[#f4d0a4]" />
+                          <h3 className="font-display text-xl font-extrabold text-[#f4d0a4] flex items-center gap-2">
+                            <Crown className="h-5 w-5 text-[#f4d0a4]" />
                             {snapshot.phase === 'LUCKY_DRAW'
                               ? 'ผู้เข้าแข่งขันบนเวที · ลุ้นใบแดง/ใบดำ (Top 10)'
                               : 'ผู้เข้ารอบชิงท่าเด็ดบนเวที (Stage Contenders)'}
                           </h3>
-                          <span className="rounded-full border border-[#f4d0a4]/30 bg-[#5c244c]/60 px-2.5 py-0.5 font-mono-num text-xs font-bold text-[#f4d0a4]">
+                          <span className="rounded-full border-2 border-[#f4d0a4]/45 bg-[#4a1b3d] px-3 py-0.5 font-mono-num tabular-nums text-sm font-extrabold text-[#f4d0a4]">
                             {snapshot.stageContenders.length} คน
                           </span>
                         </div>
                         {snapshot.stageContenders.length === 0 ? (
-                          <div className="rounded-2xl border border-dashed border-[rgba(244,208,164,0.16)] bg-[#110711]/50 py-6 text-center text-sm text-[#f8eff6]/60">
+                          <div className="rounded-2xl border-2 border-dashed border-[#f4d0a4]/35 bg-[#110711] py-6 text-center text-base font-semibold text-slate-200">
                             รอผู้เข้าแข่งขันขึ้นเวที...
                           </div>
                         ) : (
@@ -771,19 +774,19 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                             {snapshot.stageContenders.map((c) => (
                               <div
                                 key={c.id}
-                                className="flex items-center justify-between gap-2 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/85 px-3 py-2"
+                                className="flex items-center justify-between gap-2 rounded-2xl border border-[#f4d0a4]/30 bg-[#110711] px-3.5 py-2.5"
                               >
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <span className="font-mono-num text-xs font-extrabold text-[#f4d0a4] shrink-0">
+                                  <span className="font-mono-num tabular-nums text-sm font-extrabold text-[#f4d0a4] shrink-0">
                                     #{c.rank}
                                   </span>
-                                  <span className="text-lg shrink-0">{c.avatar}</span>
-                                  <span className="font-display text-sm font-bold text-white truncate">
+                                  <span className="text-xl shrink-0">{c.avatar}</span>
+                                  <span className="font-display text-base font-bold text-white truncate">
                                     {c.fullName ? `${c.nickname} ${c.fullName}` : c.nickname}
                                   </span>
                                 </div>
                                 {c.cheerCount > 0 && (
-                                  <span className="font-mono-num text-[11px] font-bold text-[#ff7597] shrink-0">
+                                  <span className="font-mono-num tabular-nums text-xs font-extrabold text-[#ff7597] shrink-0">
                                     ♥ {c.cheerCount}
                                   </span>
                                 )}
@@ -793,17 +796,17 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         )}
                       </div>
 
-                      <div className="lg:col-span-5 rounded-3xl border border-[rgba(244,208,164,0.18)] bg-[#1d101d] p-5 space-y-3">
+                      <div className="lg:col-span-5 rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-5 space-y-3 shadow-2xl">
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="font-display text-base font-extrabold text-[#ff7597] flex items-center gap-2">
-                            <Gift className="h-4 w-4 text-[#ff7597]" />
+                          <h3 className="font-display text-lg font-extrabold text-[#ff7597] flex items-center gap-2">
+                            <Gift className="h-5 w-5 text-[#ff7597]" />
                             TikTok Live Cheer &amp; Gift Bar
                           </h3>
-                          <span className="font-mono-num text-xs text-[#f4d0a4]/80">
+                          <span className="font-mono-num tabular-nums text-sm font-bold text-[#f4d0a4]">
                             ♥ {snapshot.audienceCheers.length} เชียร์
                           </span>
                         </div>
-                        <div className="space-y-2">
+                        <div className="space-y-2.5">
                           {(() => {
                             const topGifters = (snapshot.topGifters ?? []).slice(0, 3);
                             const maxGift = Math.max(1, ...topGifters.map((x) => x.giftScoreSent));
@@ -812,18 +815,18 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                               return (
                                 <div
                                   key={g.id}
-                                  className="rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711] px-3 py-2 text-xs space-y-1"
+                                  className="rounded-xl border border-[#f4d0a4]/30 bg-[#110711] px-3.5 py-2.5 text-sm space-y-1.5"
                                 >
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="font-bold text-white truncate">
                                       #{idx + 1} {g.avatar} {g.nickname}
                                       {g.lastTargetName ? ` → ${g.lastTargetName}` : ''}
                                     </span>
-                                    <span className="font-mono-num font-extrabold text-[#f4d0a4] shrink-0">
+                                    <span className="font-mono-num tabular-nums font-extrabold text-[#f4d0a4] shrink-0">
                                       💎 {g.giftScoreSent.toLocaleString()}
                                     </span>
                                   </div>
-                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#2a1829]">
                                     <div
                                       className={`h-full rounded-full transition-all duration-500 ${
                                         idx === 0 ? 'bar-gold-gradient' : 'bar-pink-gradient'
@@ -836,7 +839,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                             });
                           })()}
                           {(snapshot.topGifters ?? []).length === 0 && (
-                            <div className="py-3 text-center text-xs text-[#f8eff6]/55">
+                            <div className="py-3 text-center text-sm font-medium text-slate-200">
                               กองเชียร์ส่งหัวใจ ❤️ 🔥 👏 และของขวัญ 🌹 ☕ 💎 👑 ขึ้นจอสดได้เลย!
                             </div>
                           )}
@@ -847,13 +850,13 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
 
                   {/* Live Power-Up Feed during Final Battle */}
                   {snapshot.phase === 'FINAL_BATTLE' && snapshot.recentPowerUps.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] px-5 py-3">
-                      <Zap className="h-4 w-4 text-[#FFB703] shrink-0" />
-                      <span className="text-xs font-semibold text-slate-400">Power-Up ล่าสุด:</span>
+                    <div className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] px-5 py-3.5 shadow-lg">
+                      <Zap className="h-5 w-5 text-[#FFB703] shrink-0" />
+                      <span className="text-sm font-bold text-slate-200">Power-Up ล่าสุด:</span>
                       {snapshot.recentPowerUps.slice(0, 3).map((ev) => (
                         <span
                           key={ev.id}
-                          className="text-sm font-bold"
+                          className="text-base font-extrabold"
                           style={{ color: POWER_UP_META[ev.powerUp].color }}
                         >
                           {ev.message}
@@ -870,36 +873,36 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         totalResponses={snapshot.questionStats.totalResponses}
                       />
                     ) : currentQuestion.inputMode === 'text' ? (
-                      <div className="rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 min-h-[220px] flex flex-col justify-between">
-                        <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#00E5FF]">
+                      <div className="rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-6 min-h-[240px] flex flex-col justify-between shadow-2xl">
+                        <div className="flex items-center justify-between text-sm font-extrabold uppercase tracking-wider text-[#00E5FF]">
                           <span>LIVE TEAM PULSE WALL</span>
-                          <span className="font-mono-num text-slate-400">
+                          <span className="font-mono-num tabular-nums text-slate-100">
                             {(snapshot.wordCloudEntries ?? []).length} คำตอบบนจอ
                           </span>
                         </div>
 
                         {(snapshot.wordCloudEntries ?? []).length === 0 ? (
-                          <div className="py-12 text-center text-base text-slate-400">
+                          <div className="py-12 text-center text-xl font-semibold text-slate-200">
                             รอคำตอบจากมือถือผู้เล่น กำลังเด้งขึ้นจอสดๆ...
                           </div>
                         ) : (
-                          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                          <div className="mt-4 flex flex-wrap items-center justify-center gap-3.5">
                             {(snapshot.wordCloudEntries ?? []).slice(-36).map((entry, idx) => {
                               const accent = CLOUD_PALETTE[idx % CLOUD_PALETTE.length];
                               return (
                                 <div
                                   key={`${entry.nickname}-${idx}`}
-                                  className="inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 transition-all"
+                                  className="inline-flex items-center gap-2.5 rounded-2xl border-2 px-4 py-2.5 transition-all"
                                   style={{
-                                    borderColor: `${accent}55`,
-                                    backgroundColor: `${accent}14`,
+                                    borderColor: accent,
+                                    backgroundColor: '#110711',
                                   }}
                                 >
-                                  <span className="font-display text-base lg:text-lg font-bold text-white">
+                                  <span className="font-display text-lg lg:text-xl font-extrabold text-white">
                                     {entry.text}
                                   </span>
                                   <span
-                                    className="text-xs font-semibold"
+                                    className="text-sm font-bold"
                                     style={{ color: accent }}
                                   >
                                     {entry.nickname}
@@ -923,56 +926,56 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                           return (
                             <div
                               key={opt.id}
-                              className={`relative overflow-hidden rounded-3xl border p-8 text-center transition-all duration-500 flex flex-col items-center justify-center min-h-[240px] ${
+                              className={`relative overflow-hidden rounded-3xl border-2 p-8 text-center transition-all duration-500 flex flex-col items-center justify-center min-h-[250px] shadow-2xl ${
                                 !isRevealed
-                                  ? 'hero-prism-bg border-[#f4d0a4]/35'
+                                  ? 'hero-prism-bg border-[#f4d0a4]/55'
                                   : isRedCard
-                                  ? 'border-[#ff4d6d] bg-gradient-to-br from-[#ff4d6d]/30 via-[#5c244c]/60 to-[#1d101d] shadow-[0_0_40px_rgba(255,77,109,0.35)]'
-                                  : 'border-slate-600/50 bg-[#110711] opacity-75'
+                                  ? 'border-[#ff4d6d] bg-gradient-to-br from-[#5c162b] via-[#3a122e] to-[#1d101d] shadow-[0_0_40px_rgba(255,77,109,0.4)]'
+                                  : 'border-slate-500 bg-[#110711]'
                               }`}
                             >
                               {!isRevealed ? (
                                 <>
-                                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-[#f4d0a4]/40 bg-[#5c244c]/60 text-5xl shadow-lg">
+                                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-[#f4d0a4]/60 bg-[#4a1b3d] text-5xl shadow-lg">
                                     🃏
                                   </div>
-                                  <div className="mt-4 font-display text-2xl lg:text-3xl font-extrabold text-rose-gold">
+                                  <div className="mt-4 font-display text-3xl lg:text-4xl font-extrabold text-[#f4d0a4]">
                                     ไพ่ปริศนา · ใบที่ {cardNum}
                                   </div>
-                                  <div className="mt-1.5 text-sm font-medium text-[#f4d0a4]/80">
+                                  <div className="mt-2 text-base font-bold text-white">
                                     {opt.label} · ลุ้นเปิดไพ่พร้อมกัน!
                                   </div>
                                 </>
                               ) : isRedCard ? (
                                 <>
-                                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-[#ff4d6d]/60 bg-[#ff4d6d]/25 text-5xl shadow-lg">
+                                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-[#ff4d6d] bg-[#4a1224] text-5xl shadow-lg">
                                     🔴
                                   </div>
-                                  <div className="mt-4 font-display text-2xl lg:text-3xl font-extrabold text-white">
+                                  <div className="mt-4 font-display text-3xl lg:text-4xl font-extrabold text-white">
                                     ใบแดง (Red Card)
                                   </div>
-                                  <div className="mt-1 text-sm font-extrabold text-[#f4d0a4]">
+                                  <div className="mt-1.5 text-base font-extrabold text-[#f4d0a4]">
                                     เข้ารอบต่อไป + โบนัส x2.5!
                                   </div>
-                                  <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#f4d0a4]/35 bg-[#110711]/70 px-4 py-1 font-mono-num text-sm font-bold text-white">
+                                  <div className="mt-4 inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4]/50 bg-[#110711] px-5 py-1.5 font-mono-num tabular-nums text-base font-extrabold text-white">
                                     <span>{count} คนเลือกใบนี้</span>
                                     <span className="text-[#f4d0a4]">({pct}%)</span>
                                   </div>
                                 </>
                               ) : (
                                 <>
-                                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-slate-600/60 bg-slate-900 text-5xl">
+                                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-slate-500 bg-slate-900 text-5xl">
                                     ⚫
                                   </div>
-                                  <div className="mt-4 font-display text-2xl lg:text-3xl font-extrabold text-slate-200">
+                                  <div className="mt-4 font-display text-3xl lg:text-4xl font-extrabold text-slate-100">
                                     ใบดำ (Black Card)
                                   </div>
-                                  <div className="mt-1 text-sm font-bold text-slate-400">
+                                  <div className="mt-1.5 text-base font-bold text-slate-200">
                                     ตกรอบ · 0 คะแนน
                                   </div>
-                                  <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-950/80 px-4 py-1 font-mono-num text-sm font-bold text-slate-300">
+                                  <div className="mt-4 inline-flex items-center gap-2 rounded-full border-2 border-slate-600 bg-slate-950 px-5 py-1.5 font-mono-num tabular-nums text-base font-bold text-slate-100">
                                     <span>{count} คนเลือกใบนี้</span>
-                                    <span className="text-slate-400">({pct}%)</span>
+                                    <span className="text-slate-200">({pct}%)</span>
                                   </div>
                                 </>
                               )}
@@ -1005,18 +1008,20 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         return (
                           <div
                             key={opt.id}
-                            className={`relative overflow-hidden rounded-2xl border p-5 transition-all duration-300 ${
+                            className={`relative overflow-hidden rounded-2xl border-2 p-5 sm:p-6 transition-all duration-300 shadow-lg ${
                               isCorrect
-                                ? 'border-[#06D6A0] bg-[#06D6A0]/15'
+                                ? 'border-[#06D6A0] bg-[#0a2920] shadow-[0_0_25px_rgba(6,214,160,0.3)]'
                                 : isMinorityWin
-                                ? 'border-[#FFB703] bg-[#FFB703]/15'
-                                : 'border-[rgba(244,208,164,0.14)] bg-[#1d101d]'
-                            } ${dimmed ? 'opacity-45' : 'opacity-100'}`}
+                                ? 'border-[#FFB703] bg-[#2b1f05] shadow-[0_0_25px_rgba(255,183,3,0.3)]'
+                                : dimmed
+                                ? 'border-slate-600 bg-[#150b15]'
+                                : 'border-[#f4d0a4]/35 bg-[#1d101d]'
+                            } ${dimmed ? 'opacity-75' : 'opacity-100'}`}
                           >
                             {/* Reveal fill bar */}
                             {snapshot.subState === 'REVEAL' && (
                               <div
-                                className="absolute inset-y-0 left-0 opacity-20 transition-all duration-700"
+                                className="absolute inset-y-0 left-0 opacity-25 transition-all duration-700"
                                 style={{
                                   width: `${pct}%`,
                                   backgroundColor: isCorrect
@@ -1028,7 +1033,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                             <div className="relative flex items-center justify-between gap-4">
                               <div className="flex items-center gap-4 min-w-0">
                                 <span
-                                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-display text-xl font-extrabold text-[#090D16]"
+                                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl font-display text-2xl font-extrabold text-[#090D16] shadow-md"
                                   style={{
                                     backgroundColor: OPTION_COLORS[idx % OPTION_COLORS.length],
                                   }}
@@ -1043,18 +1048,18 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                   />
                                 )}
                                 <div className="min-w-0">
-                                  <div className="font-display text-xl lg:text-2xl font-bold leading-snug">
+                                  <div className="font-display text-2xl lg:text-3xl font-extrabold leading-snug text-white">
                                     {opt.label}
                                   </div>
                                   {isCorrect && (
-                                    <div className="text-xs font-bold text-[#06D6A0]">
+                                    <div className="mt-1 text-sm font-extrabold text-[#06D6A0]">
                                       {snapshot.phase === 'CRAZY_CHOICE'
                                         ? 'คำตอบเสียงส่วนใหญ่!'
                                         : 'คำตอบที่ถูกต้อง!'}
                                     </div>
                                   )}
                                   {isMinorityWin && (
-                                    <div className="text-xs font-bold text-[#FFB703]">
+                                    <div className="mt-1 text-sm font-extrabold text-[#FFB703]">
                                       Lucky Minority Bonus +500!
                                     </div>
                                   )}
@@ -1063,10 +1068,10 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
 
                               {snapshot.subState === 'REVEAL' && (
                                 <div className="text-right shrink-0">
-                                  <div className="font-display text-3xl font-extrabold tabular-nums">
+                                  <div className="font-display text-3xl lg:text-4xl font-extrabold tabular-nums text-white">
                                     {pct}%
                                   </div>
-                                  <div className="font-mono-num text-xs text-slate-300">
+                                  <div className="font-mono-num tabular-nums text-sm font-bold text-slate-200">
                                     {count} คน
                                   </div>
                                 </div>
@@ -1100,41 +1105,41 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
           <div className="space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <div className="text-sm font-semibold text-[#FFB703]">LIVE LEADERBOARD</div>
-                <h1 className="font-display text-4xl lg:text-5xl font-extrabold">
+                <div className="text-base font-extrabold text-[#FFB703]">LIVE LEADERBOARD</div>
+                <h1 className="font-display text-4xl lg:text-5xl font-extrabold text-white leading-tight">
                   {snapshot.isFrozen
                     ? 'SCORE FREEZE — ลุ้นคะแนนรอบตัดสิน!'
                     : 'อันดับคะแนนสดทั้งสนาม'}
                 </h1>
               </div>
               {snapshot.isFrozen && (
-                <div className="inline-flex items-center gap-2 rounded-xl border border-[#00E5FF]/40 bg-[#00E5FF]/10 px-4 py-2 text-sm font-bold text-[#00E5FF]">
-                  <Lock className="h-4 w-4" />
+                <div className="inline-flex items-center gap-2 rounded-xl border-2 border-[#00E5FF] bg-[#08262e] px-4 py-2 text-base font-extrabold text-[#00E5FF]">
+                  <Lock className="h-5 w-5" />
                   ล็อกตารางคะแนนชั่วคราว
                 </div>
               )}
             </div>
 
             {snapshot.isFrozen ? (
-              <div className="rounded-3xl border border-[#f4d0a4]/30 bg-[#1d101d] p-16 text-center">
+              <div className="rounded-3xl border-2 border-[#f4d0a4]/50 bg-[#1d101d] p-16 text-center shadow-2xl">
                 <Lock className="mx-auto h-16 w-16 text-[#f4d0a4]" />
-                <h2 className="mt-4 font-display text-4xl font-extrabold text-rose-gold">
+                <h2 className="mt-4 font-display text-4xl lg:text-5xl font-extrabold text-[#f4d0a4]">
                   คะแนนถูกแช่แข็งแล้ว!
                 </h2>
-                <p className="mt-2 text-lg text-[#f8eff6]/80">
+                <p className="mt-3 text-xl font-semibold text-white">
                   อันดับอาจพลิกได้ทุกวินาที รอวิทยากรกดเปิดเผยแชมป์พร้อมกัน
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                 {/* Left: Solo Stage Contenders Race */}
-                <div className="lg:col-span-7 rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 flex flex-col justify-between">
+                <div className="lg:col-span-7 rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-6 flex flex-col justify-between shadow-2xl">
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="font-display text-2xl font-bold text-rose-gold">
+                      <h2 className="font-display text-2xl lg:text-3xl font-extrabold text-[#f4d0a4]">
                         Solo Individual Ranking
                       </h2>
-                      <span className="rounded-full border border-[#f4d0a4]/35 bg-[#5c244c]/60 px-3 py-1 text-xs font-bold text-[#f4d0a4]">
+                      <span className="rounded-full border-2 border-[#f4d0a4]/50 bg-[#4a1b3d] px-3.5 py-1 text-sm font-extrabold text-[#f4d0a4] tabular-nums">
                         {stageCutoffShort[snapshot.stageCutoff]} ({stageList.length} คน)
                       </span>
                     </div>
@@ -1153,19 +1158,19 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         return (
                           <div key={c.id} className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex items-center gap-3 min-w-0">
                                 <span
-                                  className="font-mono-num text-base font-extrabold w-8 shrink-0"
+                                  className="font-mono-num tabular-nums text-lg font-extrabold w-10 shrink-0"
                                   style={{ color: rankColor }}
                                 >
                                   #{c.rank}
                                 </span>
-                                <span className="text-xl shrink-0">{c.avatar}</span>
-                                <span className="font-display text-lg font-bold truncate text-white">
+                                <span className="text-2xl shrink-0">{c.avatar}</span>
+                                <span className="font-display text-xl font-extrabold truncate text-white">
                                   {c.nickname}
                                 </span>
                                 {c.savedByAudience && (
-                                  <span className="rounded-full bg-[#FFB703]/20 border border-[#FFB703]/45 px-2 py-0.5 text-[10px] font-bold text-[#FFB703] shrink-0">
+                                  <span className="rounded-full bg-[#3b2905] border border-[#FFB703] px-2.5 py-0.5 text-xs font-extrabold text-[#FFB703] shrink-0">
                                     Golden Save
                                   </span>
                                 )}
@@ -1173,16 +1178,16 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                   <Shield className="h-4 w-4 text-[#f4d0a4] shrink-0" />
                                 )}
                                 {c.cheerCount > 0 && (
-                                  <span className="text-xs font-mono-num text-[#ff7597] shrink-0">
+                                  <span className="text-sm font-extrabold font-mono-num tabular-nums text-[#ff7597] shrink-0">
                                     ♥ {c.cheerCount}
                                   </span>
                                 )}
                               </div>
-                              <div className="font-display text-xl font-extrabold tabular-nums text-white shrink-0">
+                              <div className="font-display text-2xl font-extrabold tabular-nums text-white shrink-0">
                                 {c.score.toLocaleString()}
                               </div>
                             </div>
-                            <div className="h-3 w-full overflow-hidden rounded-full bg-white/5">
+                            <div className="h-3.5 w-full overflow-hidden rounded-full bg-[#2a1829] border border-white/15">
                               <div
                                 className={`h-full rounded-full transition-all duration-700 ${
                                   isTop3 ? 'bar-gold-gradient' : 'bar-pink-gradient'
@@ -1194,7 +1199,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         );
                       })}
                       {stageList.length === 0 && (
-                        <div className="py-10 text-center text-sm text-[#f8eff6]/60">
+                        <div className="py-10 text-center text-base font-semibold text-slate-200">
                           ยังไม่มีคะแนนสะสมในห้องนี้
                         </div>
                       )}
@@ -1203,25 +1208,25 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 </div>
 
                 {/* Right: Live Audience Vote & Top Supporters */}
-                <div className="lg:col-span-5 rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 flex flex-col justify-between gap-6">
+                <div className="lg:col-span-5 rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-6 flex flex-col justify-between gap-6 shadow-2xl">
                   {/* Live Audience Vote Bar */}
                   {snapshot.audienceVote ? (
-                    <div className="rounded-2xl border border-[#f4d0a4]/25 bg-[#110711] p-5 space-y-3">
+                    <div className="rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#110711] p-5 space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#f4d0a4]">
+                        <span className="text-sm font-extrabold text-[#f4d0a4]">
                           AUDIENCE LIVE VOTE
                         </span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${
                             snapshot.audienceVote.active
-                              ? 'bg-[#06D6A0]/20 text-[#06D6A0]'
-                              : 'bg-white/10 text-[#f8eff6]/70'
+                              ? 'bg-[#0a2920] border border-[#06D6A0] text-[#06D6A0]'
+                              : 'bg-[#2a1829] border border-white/30 text-white'
                           }`}
                         >
                           {snapshot.audienceVote.active ? 'กำลังโหวตสด' : 'ประกาศผลแล้ว'}
                         </span>
                       </div>
-                      <h3 className="font-display text-lg font-bold text-white">
+                      <h3 className="font-display text-xl font-extrabold text-white">
                         {snapshot.audienceVote.title}
                       </h3>
                       <div className="space-y-2.5">
@@ -1235,16 +1240,16 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                           const isWinner = snapshot.audienceVote?.winnerOptionId === opt.id;
                           return (
                             <div key={opt.id} className="space-y-1">
-                              <div className="flex items-center justify-between text-xs">
-                                <span className={isWinner ? 'font-bold text-[#f4d0a4]' : 'text-[#f8eff6]/85'}>
+                              <div className="flex items-center justify-between text-sm sm:text-base">
+                                <span className={isWinner ? 'font-extrabold text-[#f4d0a4]' : 'font-bold text-white'}>
                                   {isWinner ? '👑 ' : ''}
                                   {opt.label}
                                 </span>
-                                <span className="font-mono-num font-bold text-[#f4d0a4]">
+                                <span className="font-mono-num tabular-nums font-extrabold text-[#f4d0a4]">
                                   {opt.count} ({pct}%)
                                 </span>
                               </div>
-                              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                              <div className="h-3 w-full overflow-hidden rounded-full bg-[#2a1829]">
                                 <div
                                   className={`h-full rounded-full transition-all duration-500 ${
                                     isWinner ? 'bar-gold-gradient' : 'bar-pink-gradient'
@@ -1260,24 +1265,24 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/70 p-5 text-center space-y-1">
-                      <Heart className="h-6 w-6 text-[#ff7597] mx-auto" />
-                      <div className="font-display text-base font-bold text-white">
+                    <div className="rounded-2xl border-2 border-[#f4d0a4]/30 bg-[#110711] p-5 text-center space-y-1.5">
+                      <Heart className="h-7 w-7 text-[#ff7597] mx-auto" />
+                      <div className="font-display text-lg font-extrabold text-white">
                         พลังเชียร์จากกองเชียร์ด้านล่างเวที
                       </div>
-                      <div className="text-xs text-[#f8eff6]/65">
+                      <div className="text-sm font-medium text-slate-200">
                         ส่งอิโมจิเชียร์และทายแชมป์ได้สดๆ จากมือถือ
                       </div>
                     </div>
                   )}
 
                   {/* Live TikTok-Style Gift Ranking Bar */}
-                  <div className="border-t border-[rgba(244,208,164,0.14)] pt-4">
-                    <h3 className="font-display text-base font-bold flex items-center gap-2 text-[#ff7597]">
-                      <Gift className="h-4 w-4 text-[#ff7597]" />
+                  <div className="border-t-2 border-[#f4d0a4]/25 pt-4">
+                    <h3 className="font-display text-lg font-extrabold flex items-center gap-2 text-[#ff7597]">
+                      <Gift className="h-5 w-5 text-[#ff7597]" />
                       สายเปย์ยอดเยี่ยม (Live Gift Ranking)
                     </h3>
-                    <div className="mt-2.5 space-y-2">
+                    <div className="mt-3 space-y-2.5">
                       {(() => {
                         const topGifters = (snapshot.topGifters ?? []).slice(0, 4);
                         const maxGift = Math.max(1, ...topGifters.map((x) => x.giftScoreSent));
@@ -1286,26 +1291,26 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                           return (
                             <div
                               key={g.id}
-                              className="rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711] px-3 py-2 text-xs space-y-1.5"
+                              className="rounded-xl border border-[#f4d0a4]/30 bg-[#110711] px-3.5 py-2.5 text-sm space-y-1.5"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <span className="font-mono-num font-bold text-[#ff7597]">#{idx + 1}</span>
-                                  <span className="text-base">{g.avatar}</span>
-                                  <span className="font-semibold text-white truncate">
+                                  <span className="font-mono-num tabular-nums font-extrabold text-[#ff7597]">#{idx + 1}</span>
+                                  <span className="text-lg">{g.avatar}</span>
+                                  <span className="font-bold text-white truncate">
                                     {g.nickname} {g.fullName || ''}
                                   </span>
                                   {g.lastTargetName && (
-                                    <span className="text-[10px] text-[#f8eff6]/55 truncate">
+                                    <span className="text-xs font-semibold text-slate-200 truncate">
                                       → {g.lastTargetName}
                                     </span>
                                   )}
                                 </div>
-                                <span className="font-mono-num font-extrabold text-[#f4d0a4] shrink-0">
+                                <span className="font-mono-num tabular-nums font-extrabold text-[#f4d0a4] shrink-0">
                                   💎 {g.giftScoreSent.toLocaleString()}
                                 </span>
                               </div>
-                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                              <div className="h-2 w-full overflow-hidden rounded-full bg-[#2a1829]">
                                 <div
                                   className={`h-full rounded-full transition-all duration-500 ${
                                     idx === 0 ? 'bar-gold-gradient' : 'bar-pink-gradient'
@@ -1318,7 +1323,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         });
                       })()}
                       {(snapshot.topGifters ?? []).length === 0 && (
-                        <div className="py-3 text-center text-xs text-[#f8eff6]/50">
+                        <div className="py-3 text-center text-sm font-medium text-slate-200">
                           รอของขวัญเชียร์จากผู้ชมด้านล่างเวที (🌹 ☕ 💎 👑)
                         </div>
                       )}
@@ -1326,38 +1331,38 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   </div>
 
                   {/* Top Supporters */}
-                  <div className="border-t border-[rgba(244,208,164,0.14)] pt-4">
-                    <h3 className="font-display text-base font-bold flex items-center gap-2">
-                      <Crown className="h-4 w-4 text-[#FFB703]" />
+                  <div className="border-t-2 border-[#f4d0a4]/25 pt-4">
+                    <h3 className="font-display text-lg font-extrabold flex items-center gap-2 text-white">
+                      <Crown className="h-5 w-5 text-[#FFB703]" />
                       Top Supporters (ทายแชมป์)
                     </h3>
-                    <div className="mt-2 divide-y divide-white/10">
+                    <div className="mt-2 divide-y divide-white/15">
                       {snapshot.topSupporters.slice(0, 4).map((sup, idx) => (
                         <div
                           key={sup.id}
                           className="py-2.5 flex items-center justify-between gap-3"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="font-mono-num text-xs font-bold text-[#FFB703]">
+                            <span className="font-mono-num tabular-nums text-sm font-extrabold text-[#FFB703]">
                               #{idx + 1}
                             </span>
-                            <span className="text-lg">{sup.avatar}</span>
+                            <span className="text-xl">{sup.avatar}</span>
                             <div className="min-w-0">
-                              <div className="font-semibold text-sm text-white truncate">
+                              <div className="font-bold text-base text-white truncate">
                                 {sup.nickname}
                               </div>
-                              <div className="text-[11px] text-slate-400 truncate">
+                              <div className="text-xs font-medium text-slate-200 truncate">
                                 เชียร์ {sup.backedPlayerName}
                               </div>
                             </div>
                           </div>
-                          <span className="font-mono-num text-sm font-extrabold text-[#06D6A0] shrink-0">
+                          <span className="font-mono-num tabular-nums text-base font-extrabold text-[#06D6A0] shrink-0">
                             +{sup.supporterScore}
                           </span>
                         </div>
                       ))}
                       {snapshot.topSupporters.length === 0 && (
-                        <div className="py-6 text-center text-xs text-slate-500">
+                        <div className="py-6 text-center text-sm font-medium text-slate-200">
                           รอกองเชียร์เลือกเชียร์ผู้เข้าแข่งขันบนเวที
                         </div>
                       )}
@@ -1401,16 +1406,16 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
         {/* ==================== STAGE: FINALE PODIUM & DISC REVEAL ==================== */}
         {snapshot.phase === 'CELEBRATE_REVEAL' && (
           <div className="space-y-8">
-            <div className="hero-prism-bg rounded-3xl p-6 sm:p-8 text-center">
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-[#f4d0a4]/30 bg-[#5c244c]/70 px-4 py-1 text-xs font-bold text-[#f4d0a4]">
-                <GeniMascot size={24} />
+            <div className="hero-prism-bg border-2 border-[#f4d0a4]/50 rounded-3xl p-6 sm:p-8 text-center shadow-2xl">
+              <div className="inline-flex items-center gap-2.5 rounded-full border-2 border-[#f4d0a4]/50 bg-[#4a1b3d] px-4 py-1.5 text-sm font-extrabold text-[#f4d0a4]">
+                <GeniMascot size={26} />
                 07. CELEBRATE · WINNER &amp; DISC REVEAL
               </div>
-              <h1 className="mt-3 font-display text-4xl lg:text-6xl font-extrabold text-balance text-rose-gold">
+              <h1 className="mt-3 font-display text-4xl lg:text-6xl font-extrabold text-balance text-white leading-tight">
                 ขอแสดงความยินดีกับแชมป์ Game Arena!
               </h1>
               {snapshot.topPlayers[0] && (
-                <p className="mt-2 font-display text-2xl font-bold text-[#f4d0a4]">
+                <p className="mt-3 font-display text-2xl lg:text-3xl font-extrabold text-[#f4d0a4] tabular-nums">
                   แชมป์ Solo Arena: {snapshot.topPlayers[0].avatar}{' '}
                   {snapshot.topPlayers[0].nickname} (
                   {snapshot.topPlayers[0].score.toLocaleString()} คะแนน)
@@ -1426,36 +1431,36 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   return (
                     <div
                       key={place}
-                      className={`rounded-3xl border bg-[#1d101d] p-6 text-center ${
+                      className={`rounded-3xl border-2 bg-[#1d101d] p-6 text-center shadow-2xl ${
                         place === 1
-                          ? 'md:py-10 border-[#f4d0a4]/60 shadow-[0_20px_50px_-20px_rgba(244,208,164,0.35)]'
-                          : 'border-[rgba(244,208,164,0.14)]'
+                          ? 'md:py-10 border-[#f4d0a4] shadow-[0_20px_50px_-20px_rgba(244,208,164,0.45)]'
+                          : 'border-[#f4d0a4]/40'
                       }`}
                     >
                       <div
-                        className={`mx-auto flex h-12 w-12 items-center justify-center rounded-2xl font-display text-2xl font-extrabold text-[#110711] ${
+                        className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl font-display text-2xl font-extrabold text-[#110711] shadow-md ${
                           place === 1 || place === 2 ? 'bar-gold-gradient' : 'bar-pink-gradient text-white'
                         }`}
                       >
-                        {place === 1 ? <Trophy className="h-6 w-6" /> : `#${place}`}
+                        {place === 1 ? <Trophy className="h-7 w-7" /> : `#${place}`}
                       </div>
                       {p ? (
                         <>
-                          <div className="mt-4 text-4xl">{p.avatar}</div>
-                          <div className="mt-2 font-display text-2xl font-extrabold truncate">
+                          <div className="mt-4 text-5xl">{p.avatar}</div>
+                          <div className="mt-2 font-display text-2xl lg:text-3xl font-extrabold truncate text-white">
                             {p.nickname}
                           </div>
-                          <div className="text-xs font-semibold text-slate-300">
+                          <div className="mt-1 text-sm font-bold text-slate-100">
                             {ANIMAL_META[p.primaryStyle].emoji}{' '}
                             {p.animalThai ?? ANIMAL_META[p.primaryStyle].thai} (
                             {p.focusAxis ?? ANIMAL_META[p.primaryStyle].axis})
                           </div>
-                          <div className="mt-3 font-display text-3xl font-extrabold tabular-nums text-white">
+                          <div className="mt-3 font-display text-3xl lg:text-4xl font-extrabold tabular-nums text-[#f4d0a4]">
                             {p.score.toLocaleString()}
                           </div>
                         </>
                       ) : (
-                        <div className="mt-6 text-sm text-slate-500">รอผู้ชนะ</div>
+                        <div className="mt-6 text-base font-semibold text-slate-200">รอผู้ชนะ</div>
                       )}
                     </div>
                   );
@@ -1466,14 +1471,14 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
             {/* Top 10 Winners (อันดับ 1–10) + 2 Supporter Awards */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Top 10 Winners */}
-              <div className="lg:col-span-7 rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-4">
+              <div className="lg:col-span-7 rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-6 space-y-4 shadow-2xl">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-display text-2xl font-extrabold flex items-center gap-2 text-[#f4d0a4]">
-                    <Trophy className="h-5 w-5" />
+                  <h2 className="font-display text-2xl lg:text-3xl font-extrabold flex items-center gap-2 text-[#f4d0a4]">
+                    <Trophy className="h-6 w-6" />
                     ทำเนียบผู้ชนะ Top 10 Winners (อันดับ 1–10)
                   </h2>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(snapshot.top10Winners && snapshot.top10Winners.length > 0
                     ? snapshot.top10Winners
                     : snapshot.topPlayers.slice(0, 10).map((p) => ({
@@ -1489,24 +1494,24 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   ).map((w) => (
                     <div
                       key={w.id}
-                      className="flex items-center justify-between gap-2 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711] px-3.5 py-2.5"
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-[#f4d0a4]/30 bg-[#110711] px-4 py-3"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="font-mono-num text-xs font-extrabold text-[#FFB703] w-6 shrink-0">
+                        <span className="font-mono-num tabular-nums text-sm font-extrabold text-[#FFB703] w-7 shrink-0">
                           #{w.rank}
                         </span>
-                        <span className="text-xl shrink-0">{w.avatar}</span>
+                        <span className="text-2xl shrink-0">{w.avatar}</span>
                         <div className="min-w-0">
-                          <div className="font-display text-sm font-bold text-white truncate">
+                          <div className="font-display text-base font-bold text-white truncate">
                             {w.nickname} {w.fullName || ''}
                           </div>
-                          <div className="text-[10px] text-slate-400 truncate">
+                          <div className="text-xs font-medium text-slate-200 truncate">
                             {w.employeeId ? `รหัส ${w.employeeId} · ` : ''}
                             {ANIMAL_META[w.primaryStyle].emoji} {ANIMAL_META[w.primaryStyle].thai}
                           </div>
                         </div>
                       </div>
-                      <span className="font-mono-num text-sm font-extrabold text-[#00E5FF] shrink-0">
+                      <span className="font-mono-num tabular-nums text-base font-extrabold text-[#00E5FF] shrink-0">
                         {w.score.toLocaleString()}
                       </span>
                     </div>
@@ -1516,74 +1521,74 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
 
               {/* 1 Fan Favorite Award + 2 Supporter Awards */}
               <div className="lg:col-span-5 flex flex-col gap-4">
-                <div className="flex-1 rounded-3xl border border-[#ff7597]/45 bg-gradient-to-br from-[#5c244c]/60 to-[#1d101d] p-5 flex flex-col justify-center">
-                  <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#ff7597]">
+                <div className="flex-1 rounded-3xl border-2 border-[#ff7597]/60 bg-gradient-to-br from-[#4a1b3d] to-[#1d101d] p-5 flex flex-col justify-center shadow-xl">
+                  <div className="inline-flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[#ff7597]">
                     <Heart className="h-4 w-4" />
                     FAN FAVORITE AWARD · ขวัญใจแฟนๆ
                   </div>
-                  <h3 className="mt-1 font-display text-xl font-extrabold text-white">
+                  <h3 className="mt-1 font-display text-2xl font-extrabold text-white">
                     MVP ขวัญใจมหาชน (Top 10)
                   </h3>
                   {snapshot.fanFavoriteWinner ? (
-                    <div className="mt-3 flex items-center gap-3.5 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/85 p-3.5">
+                    <div className="mt-3 flex items-center gap-3.5 rounded-2xl border border-[#f4d0a4]/35 bg-[#110711] p-4">
                       <span className="text-4xl">{snapshot.fanFavoriteWinner.avatar}</span>
                       <div className="min-w-0">
-                        <div className="font-display text-lg font-extrabold text-white truncate">
+                        <div className="font-display text-xl font-extrabold text-white truncate">
                           {snapshot.fanFavoriteWinner.nickname}{' '}
                           {snapshot.fanFavoriteWinner.fullName || ''}
                         </div>
-                        <div className="text-xs text-[#ff7597] font-semibold">
+                        <div className="text-sm text-[#ff7597] font-bold tabular-nums">
                           ♥ {snapshot.fanFavoriteWinner.cheerCount} เชียร์ · 💎{' '}
                           {snapshot.fanFavoriteWinner.giftScore.toLocaleString()} ของขวัญ (รวม{' '}
                           {snapshot.fanFavoriteWinner.totalLove.toLocaleString()})
                         </div>
                         {snapshot.fanFavoriteWinner.employeeId && (
-                          <div className="text-[11px] font-mono-num text-slate-400">
+                          <div className="text-xs font-mono-num tabular-nums text-slate-200">
                             รหัสพนักงาน {snapshot.fanFavoriteWinner.employeeId}
                           </div>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-2 text-sm text-slate-400">
+                    <div className="mt-2 text-base font-medium text-slate-200">
                       รอผลสรุปผู้ที่ได้กำลังใจ/ของขวัญเชียร์สูงสุดใน Top 10
                     </div>
                   )}
                 </div>
 
-                <div className="flex-1 rounded-3xl border border-[#f4d0a4]/40 bg-gradient-to-br from-[#5c244c]/45 to-[#1d101d] p-5 flex flex-col justify-center">
-                  <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#f4d0a4]">
+                <div className="flex-1 rounded-3xl border-2 border-[#f4d0a4]/60 bg-gradient-to-br from-[#4a1b3d] to-[#1d101d] p-5 flex flex-col justify-center shadow-xl">
+                  <div className="inline-flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[#f4d0a4]">
                     <Crown className="h-4 w-4" />
                     SUPPORTER AWARD #1
                   </div>
-                  <h3 className="mt-1 font-display text-xl font-extrabold text-white">
+                  <h3 className="mt-1 font-display text-2xl font-extrabold text-white">
                     รางวัล Vote แม่นยำ (ทายแชมป์)
                   </h3>
                   {snapshot.bestPredictorWinner ? (
-                    <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/85 p-4">
+                    <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-[#f4d0a4]/35 bg-[#110711] p-4">
                       <span className="text-4xl">{snapshot.bestPredictorWinner.avatar}</span>
                       <div className="min-w-0">
                         <div className="font-display text-xl font-extrabold text-white truncate">
                           {snapshot.bestPredictorWinner.nickname}{' '}
                           {snapshot.bestPredictorWinner.fullName || ''}
                         </div>
-                        <div className="text-xs text-[#06D6A0] font-semibold">
+                        <div className="text-sm text-[#06D6A0] font-bold tabular-nums">
                           เชียร์ {snapshot.bestPredictorWinner.backedPlayerName} · +{snapshot.bestPredictorWinner.supporterScore} คะแนน
                         </div>
                         {snapshot.bestPredictorWinner.employeeId && (
-                          <div className="text-[11px] font-mono-num text-slate-400">
+                          <div className="text-xs font-mono-num tabular-nums text-slate-200">
                             รหัสพนักงาน {snapshot.bestPredictorWinner.employeeId}
                           </div>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-3 text-sm text-slate-400">รอผลสรุปกองเชียร์ที่ทายแชมป์</div>
+                    <div className="mt-3 text-base font-medium text-slate-200">รอผลสรุปกองเชียร์ที่ทายแชมป์</div>
                   )}
                 </div>
 
-                <div className="flex-1 rounded-3xl border border-[#ff7597]/40 bg-gradient-to-br from-[#ff7597]/15 to-[#1d101d] p-6 flex flex-col justify-center">
-                  <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#ff7597]">
+                <div className="flex-1 rounded-3xl border-2 border-[#ff7597]/60 bg-gradient-to-br from-[#4a1b2d] to-[#1d101d] p-6 flex flex-col justify-center shadow-xl">
+                  <div className="inline-flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[#ff7597]">
                     <Gift className="h-4 w-4" />
                     SUPPORTER AWARD #2
                   </div>
@@ -1591,43 +1596,43 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     รางวัลสายเปย์ยอดเยี่ยม (MVP)
                   </h3>
                   {snapshot.mvpGifterWinner ? (
-                    <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/85 p-4">
+                    <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-[#f4d0a4]/35 bg-[#110711] p-4">
                       <span className="text-4xl">{snapshot.mvpGifterWinner.avatar}</span>
                       <div className="min-w-0">
                         <div className="font-display text-xl font-extrabold text-white truncate">
                           {snapshot.mvpGifterWinner.nickname}{' '}
                           {snapshot.mvpGifterWinner.fullName || ''}
                         </div>
-                        <div className="text-xs text-[#FFB703] font-semibold">
+                        <div className="text-sm text-[#FFB703] font-bold tabular-nums">
                           พลังเปย์รวม {snapshot.mvpGifterWinner.giftScoreSent.toLocaleString()} แต้ม
                         </div>
                         {snapshot.mvpGifterWinner.employeeId && (
-                          <div className="text-[11px] font-mono-num text-slate-400">
+                          <div className="text-xs font-mono-num tabular-nums text-slate-200">
                             รหัสพนักงาน {snapshot.mvpGifterWinner.employeeId}
                           </div>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-3 text-sm text-slate-400">รอผลสรุปผู้ส่งของขวัญสูงสุด</div>
+                    <div className="mt-3 text-base font-medium text-slate-200">รอผลสรุปผู้ส่งของขวัญสูงสุด</div>
                   )}
                 </div>
               </div>
             </div>
 
             {/* Room-wide Hybrid DISC & Team Chemistry Reveal */}
-            <div className="rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-5">
+            <div className="rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-6 space-y-5 shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-[#00E5FF]">
+                  <div className="text-sm font-extrabold uppercase tracking-wider text-[#00E5FF]">
                     HYBRID DISC &amp; TEAM CHEMISTRY REVEAL
                   </div>
-                  <h2 className="mt-0.5 font-display text-2xl font-bold">
+                  <h2 className="mt-0.5 font-display text-2xl lg:text-3xl font-extrabold text-white">
                     {snapshot.discPulse?.roomInstinctHeadline ??
                       'สัดส่วนสไตล์พฤติกรรม DISC (D · I · S · C) ของทั้งห้อง'}
                   </h2>
                 </div>
-                <span className="text-xs text-slate-400">
+                <span className="text-sm font-bold text-slate-200">
                   ผู้เข้าร่วมทุกคนสามารถดาวน์โหลดการ์ดตัวตน DISC 4 ทิศได้บนมือถือตอนนี้
                 </span>
               </div>
@@ -1649,29 +1654,29 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   return (
                     <div
                       key={dim}
-                      className="rounded-2xl border border-[rgba(244,208,164,0.1)] bg-[#110711] p-4"
+                      className="rounded-2xl border border-[#f4d0a4]/30 bg-[#110711] p-4"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-2xl">{animal.emoji}</span>
+                        <span className="text-3xl">{animal.emoji}</span>
                         <span
-                          className="rounded-full px-2 py-0.5 text-[11px] font-bold"
-                          style={{ backgroundColor: `${animal.color}20`, color: animal.color }}
+                          className="rounded-full px-2.5 py-0.5 text-xs font-extrabold"
+                          style={{ backgroundColor: `${animal.color}28`, color: animal.color }}
                         >
                           {animal.axis}
                         </span>
                       </div>
                       <div
-                        className="mt-2 font-display text-lg font-bold"
+                        className="mt-2 font-display text-xl font-extrabold"
                         style={{ color: animal.color }}
                       >
                         {animal.thai}
                       </div>
-                      <div className="text-xs text-slate-400">{animal.motto}</div>
+                      <div className="text-sm font-medium text-slate-200">{animal.motto}</div>
                       <div className="mt-3 flex items-baseline justify-between">
-                        <span className="font-display text-3xl font-extrabold tabular-nums">
+                        <span className="font-display text-4xl font-extrabold tabular-nums text-white">
                           {pct}%
                         </span>
-                        <span className="font-mono-num text-xs text-slate-400">{count} คน</span>
+                        <span className="font-mono-num tabular-nums text-sm font-bold text-slate-200">{count} คน</span>
                       </div>
                     </div>
                   );
@@ -1679,12 +1684,12 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               </div>
 
               {snapshot.discPulse && (
-                <div className="rounded-2xl border border-[#f4d0a4]/25 bg-[#110711] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-                  <div className="text-sm text-slate-200">
-                    <span className="font-bold text-[#00E5FF]">Team Chemistry Cue: </span>
+                <div className="rounded-2xl border-2 border-[#f4d0a4]/35 bg-[#110711] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="text-base font-medium text-white">
+                    <span className="font-extrabold text-[#00E5FF]">Team Chemistry Cue: </span>
                     {snapshot.discPulse.facilitatorCue}
                   </div>
-                  <div className="flex flex-wrap items-center gap-4 text-xs font-mono-num text-slate-300">
+                  <div className="flex flex-wrap items-center gap-4 text-sm font-bold font-mono-num tabular-nums text-slate-100">
                     <span>
                       ความเร็วเฉลี่ย{' '}
                       <strong className="text-white">
@@ -1713,22 +1718,22 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
 
       {/* Live Floating Gifts & Cheer Emojis Overlay */}
       {((snapshot.recentGifts ?? []).length > 0 || snapshot.audienceCheers.length > 0) && (
-        <div className="pointer-events-none fixed bottom-5 right-5 z-30 flex flex-col items-end gap-2 max-w-xs">
+        <div className="pointer-events-none fixed bottom-5 right-5 z-30 flex flex-col items-end gap-2 max-w-sm">
           {(snapshot.recentGifts ?? []).slice(-3).map((gift) => {
             const gMeta = GIFT_META[gift.giftType];
             return (
               <div
                 key={gift.id}
-                className="inline-flex items-center gap-2 rounded-full border border-[#f4d0a4]/45 bg-[#1d101d]/95 backdrop-blur-md px-3.5 py-1.5 text-xs shadow-xl"
+                className="inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4]/60 bg-[#1d101d] px-4 py-2 text-sm shadow-2xl"
               >
-                <span className="text-lg">{gMeta.emoji}</span>
-                <span className="font-bold text-white truncate max-w-[100px]">
+                <span className="text-xl">{gMeta.emoji}</span>
+                <span className="font-extrabold text-white truncate max-w-[110px]">
                   {gift.senderName}
                 </span>
-                <span className="text-[#00E5FF] truncate max-w-[90px]">
+                <span className="font-bold text-[#00E5FF] truncate max-w-[100px]">
                   → {gift.targetPlayerName}
                 </span>
-                <span className="font-mono-num font-extrabold text-[#FFB703]">
+                <span className="font-mono-num tabular-nums font-extrabold text-[#FFB703]">
                   +{gift.points}
                 </span>
               </div>
@@ -1737,14 +1742,14 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
           {snapshot.audienceCheers.slice(-4).map((cheer) => (
             <div
               key={cheer.id}
-              className="inline-flex items-center gap-2 rounded-full border border-[rgba(244,208,164,0.2)] bg-[#1d101d]/90 backdrop-blur-md px-3.5 py-1.5 text-xs shadow-lg"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4]/35 bg-[#1d101d] px-4 py-2 text-sm shadow-xl"
             >
-              <span className="text-lg">{cheer.emoji}</span>
-              <span className="font-bold text-white truncate max-w-[110px]">
+              <span className="text-xl">{cheer.emoji}</span>
+              <span className="font-extrabold text-white truncate max-w-[120px]">
                 {cheer.senderName}
               </span>
               {cheer.targetPlayerName && (
-                <span className="text-[#00E5FF] truncate max-w-[100px]">
+                <span className="font-bold text-[#00E5FF] truncate max-w-[110px]">
                   → {cheer.targetPlayerName}
                 </span>
               )}
@@ -1861,21 +1866,23 @@ const MomentCard: React.FC<{
   player: { nickname: string; teamId: string; value: string } | null;
 }> = ({ icon, title, player }) => {
   return (
-    <div className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-4 flex items-center gap-3.5">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5">
+    <div className="rounded-2xl border-2 border-[#f4d0a4]/35 bg-[#1d101d] p-4 flex items-center gap-3.5 shadow-lg">
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-[#110711]">
         {icon}
       </div>
       <div className="min-w-0">
-        <div className="text-xs text-slate-400">{title}</div>
+        <div className="text-sm font-bold text-slate-200">{title}</div>
         {player ? (
           <>
-            <div className="font-display text-lg font-bold truncate text-white">
+            <div className="font-display text-xl font-extrabold truncate text-white">
               {player.nickname}
             </div>
-            <div className="text-xs font-mono-num text-[#00E5FF]">{player.value}</div>
+            <div className="text-sm font-extrabold font-mono-num tabular-nums text-[#00E5FF]">
+              {player.value}
+            </div>
           </>
         ) : (
-          <div className="text-sm text-slate-500">รอสถิติรอบถัดไป</div>
+          <div className="text-sm font-medium text-slate-200">รอสถิติรอบถัดไป</div>
         )}
       </div>
     </div>
@@ -1919,16 +1926,16 @@ const WordCloudWall: React.FC<{
   }, [entries]);
 
   return (
-    <div className="rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 lg:p-8 min-h-[260px] flex flex-col justify-between">
-      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#00E5FF]">
+    <div className="rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-6 lg:p-8 min-h-[260px] flex flex-col justify-between shadow-2xl">
+      <div className="flex items-center justify-between text-sm font-extrabold uppercase tracking-wider text-[#00E5FF]">
         <span>SLIDO-STYLE LIVE WORD CLOUD</span>
-        <span className="rounded-full bg-white/5 px-3 py-1 font-mono-num text-slate-300">
+        <span className="rounded-full border border-white/25 bg-[#110711] px-3.5 py-1 font-mono-num tabular-nums text-slate-100">
           {totalResponses || entries.length} คำตอบ · {items.length} คำ
         </span>
       </div>
 
       {items.length === 0 ? (
-        <div className="py-16 text-center text-lg text-slate-400">
+        <div className="py-16 text-center text-xl font-semibold text-slate-200">
           พิมพ์คำตอบจากมือถือได้เลย ยิ่งตอบซ้ำคำยิ่งใหญ่บนจอ!
         </div>
       ) : (
@@ -1938,23 +1945,23 @@ const WordCloudWall: React.FC<{
               maxCount === minCount
                 ? 1
                 : (item.count - minCount) / (maxCount - minCount);
-            const fontSizeRem = (1.35 + ratio * 2.65).toFixed(2);
+            const fontSizeRem = (1.5 + ratio * 2.65).toFixed(2);
             const color = CLOUD_PALETTE[idx % CLOUD_PALETTE.length];
             const isTop = item.count === maxCount && item.count > 1;
             return (
               <span
                 key={item.label}
-                className="inline-flex items-baseline gap-1.5 rounded-2xl px-3 py-1.5 font-display font-extrabold transition-all duration-300"
+                className="inline-flex items-baseline gap-1.5 rounded-2xl px-3.5 py-1.5 font-display font-extrabold transition-all duration-300"
                 style={{
                   fontSize: `${fontSizeRem}rem`,
                   color,
-                  backgroundColor: isTop ? `${color}18` : 'transparent',
+                  backgroundColor: isTop ? `${color}22` : 'transparent',
                   textShadow: isTop ? `0 0 24px ${color}44` : undefined,
                 }}
               >
                 <span>{item.label}</span>
                 {item.count > 1 && (
-                  <span className="font-mono-num text-xs font-bold text-slate-400">
+                  <span className="font-mono-num tabular-nums text-sm font-extrabold text-slate-100">
                     ×{item.count}
                   </span>
                 )}
@@ -1979,18 +1986,18 @@ const ArenaInstinctPulseStrip: React.FC<{
       : '—';
 
   return (
-    <div className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] px-5 py-4 space-y-3">
+    <div className="rounded-2xl border-2 border-[#f4d0a4]/35 bg-[#1d101d] px-5 py-4 space-y-3 shadow-xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#00E5FF]">
+        <div className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[#00E5FF]">
           <Zap className="h-4 w-4 text-[#FFB703]" />
           <span>Arena 4-Direction Instinct Pulse</span>
           {discPulse?.roomInstinctHeadline && (
-            <span className="text-slate-300 normal-case font-semibold">
+            <span className="text-white normal-case font-bold">
               · {discPulse.roomInstinctHeadline}
             </span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs font-mono-num text-slate-300">
+        <div className="flex flex-wrap items-center gap-3 text-sm font-bold font-mono-num tabular-nums text-slate-100">
           <span>ความเร็วเฉลี่ย {avgSec}</span>
           {discPulse && (
             <>
@@ -2011,14 +2018,14 @@ const ArenaInstinctPulseStrip: React.FC<{
           const count = counts[dim] ?? 0;
           const pct = total > 0 ? Math.round((count / total) * 100) : 0;
           return (
-            <div key={dim} className="rounded-xl bg-[#110711] px-3.5 py-2.5">
-              <div className="flex items-center justify-between text-xs font-bold">
+            <div key={dim} className="rounded-xl border border-[#f4d0a4]/25 bg-[#110711] px-3.5 py-2.5">
+              <div className="flex items-center justify-between text-sm font-extrabold">
                 <span style={{ color: animal.color }}>
                   {animal.emoji} {animal.thai} ({animal.axis})
                 </span>
-                <span className="font-mono-num text-white">{pct}%</span>
+                <span className="font-mono-num tabular-nums text-white">{pct}%</span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#2a1829]">
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{ width: `${Math.max(4, pct)}%`, backgroundColor: animal.color }}

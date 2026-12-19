@@ -53,23 +53,23 @@ export const ProjectorStage: React.FC<ProjectorStageProps> = ({ state }) => {
       }`}
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#f4d0a4]/80">
-          <Trophy className="h-4 w-4 text-[#f4d0a4]" />
+        <div className="inline-flex items-center gap-2.5 text-sm sm:text-base font-extrabold uppercase tracking-wider text-[#f4d0a4]">
+          <Trophy className="h-5 w-5 text-[#f4d0a4]" />
           Live Projector Stage · Top 6
         </div>
         <button
           type="button"
           onClick={toggleFullscreen}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(244,208,164,0.22)] bg-[#1d101d] px-4 py-2 text-xs font-bold text-[#f4d0a4] hover:bg-[#281628] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4]/50 bg-[#1d101d] px-4 py-2 text-sm font-bold text-[#f4d0a4] shadow-md hover:bg-[#2d182d] transition-colors cursor-pointer"
         >
           {isFullscreen ? (
             <>
-              <Minimize2 className="h-3.5 w-3.5" />
+              <Minimize2 className="h-4 w-4" />
               ออกเต็มจอ
             </>
           ) : (
             <>
-              <Maximize2 className="h-3.5 w-3.5" />
+              <Maximize2 className="h-4 w-4" />
               เต็มจอ 16:9
             </>
           )}
@@ -84,17 +84,17 @@ export const ProjectorStage: React.FC<ProjectorStageProps> = ({ state }) => {
         showQr={true}
       />
 
-      <div className="rounded-3xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[rgba(244,208,164,0.14)]">
-          <h2 className="font-heading text-lg sm:text-xl font-extrabold text-rose-gold">
+      <div className="rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1a0c1a] p-6 sm:p-8 space-y-5 shadow-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b-2 border-[#f4d0a4]/25">
+          <h2 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#f4d0a4] leading-snug">
             อันดับคะแนนโหวตสด (Top 6)
           </h2>
-          <span className="font-mono-num text-xs text-[#f8eff6]/65">
+          <span className="font-mono-num tabular-nums text-base sm:text-lg font-bold text-white">
             รวม {totalVotes.toLocaleString()} คะแนนเสียง
           </span>
         </div>
 
-        <div className="space-y-3.5">
+        <div className="space-y-4">
           {sortedTop6.map((item, idx) => {
             const rank = idx + 1;
             const pct = totalVotes > 0 ? (item.votes / totalVotes) * 100 : 0;
@@ -105,39 +105,44 @@ export const ProjectorStage: React.FC<ProjectorStageProps> = ({ state }) => {
                 ? 'bar-gold-gradient'
                 : rank === 2
                 ? 'bar-pink-gradient'
-                : 'bg-[#a86a93]';
+                : 'bg-[#d48ab8]';
 
             return (
-              <div key={item.id} className="space-y-1.5">
+              <div
+                key={item.id}
+                className="rounded-2xl border border-[#f4d0a4]/25 bg-[#110711] p-3.5 sm:p-4 space-y-2.5"
+              >
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3.5 min-w-0">
                     <span
-                      className={`font-mono-num text-sm font-extrabold w-7 text-center shrink-0 ${
+                      className={`font-mono-num tabular-nums text-lg sm:text-xl font-extrabold w-9 text-center shrink-0 ${
                         rank === 1
                           ? 'text-[#f4d0a4]'
                           : rank === 2
                           ? 'text-[#ff7597]'
-                          : 'text-[#c99cb9]'
+                          : 'text-slate-100'
                       }`}
                     >
                       #{rank}
                     </span>
-                    <div className="w-11 h-11 rounded-xl bg-[#2d1629] border border-[#f4d0a4]/20 flex items-center justify-center font-heading text-lg font-semibold text-[#f4d0a4] shrink-0">
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#2d1629] border-2 border-[#f4d0a4]/50 flex items-center justify-center font-heading text-xl sm:text-2xl font-extrabold text-[#f4d0a4] tabular-nums shrink-0">
                       {item.code}
                     </div>
-                    <span className="font-display text-base sm:text-lg font-bold text-[#f8eff6] truncate">
+                    <span className="font-display text-xl sm:text-2xl font-extrabold text-white leading-snug truncate">
                       {item.name}
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-2 shrink-0 font-mono-num">
-                    <span className="text-base sm:text-lg font-extrabold text-[#f4d0a4]">
+                  <div className="flex items-baseline gap-2.5 shrink-0 font-mono-num tabular-nums">
+                    <span className="text-xl sm:text-2xl font-extrabold text-[#f4d0a4]">
                       {item.votes.toLocaleString()}
                     </span>
-                    <span className="text-xs text-[#c99cb9]">{pct.toFixed(1)}%</span>
+                    <span className="text-sm sm:text-base font-bold text-slate-200">
+                      {pct.toFixed(1)}%
+                    </span>
                   </div>
                 </div>
 
-                <div className="h-3 w-full overflow-hidden rounded-full bg-[#2a1829]">
+                <div className="h-4 w-full overflow-hidden rounded-full bg-[#2a1829] border border-white/15">
                   <div
                     className={`h-full rounded-full transition-all duration-700 ${barClass}`}
                     style={{ width: `${barWidth}%` }}
