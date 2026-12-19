@@ -339,10 +339,26 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
   }
 
   const phaseMeta = PHASE_META[snapshot.phase];
+  const isStageRestricted =
+    snapshot.stageCutoff !== 'ALL' && snapshot.phase !== 'DISC_TEST';
+  const eligibleAnswerCount = isStageRestricted
+    ? snapshot.stageContenders.length
+    : snapshot.playerCount;
   const responseRatePct =
-    snapshot.playerCount > 0
-      ? Math.min(100, Math.round((snapshot.questionStats.totalResponses / snapshot.playerCount) * 100))
+    eligibleAnswerCount > 0
+      ? Math.min(100, Math.round((snapshot.questionStats.totalResponses / eligibleAnswerCount) * 100))
       : 0;
+  const currentPhaseIdx = ORDERED_PHASES.indexOf(snapshot.phase);
+  const nextPhase =
+    currentPhaseIdx >= 0 && currentPhaseIdx < ORDERED_PHASES.length - 1
+      ? ORDERED_PHASES[currentPhaseIdx + 1]
+      : null;
+  const nextPhaseMeta = nextPhase ? PHASE_META[nextPhase] : null;
+  const hasMoreQuestionsInPhase =
+    snapshot.phase !== 'LOBBY' &&
+    snapshot.phase !== 'DISC_TEST' &&
+    snapshot.phase !== 'CELEBRATE_REVEAL' &&
+    snapshot.questionIndex + 1 < snapshot.totalPhaseQuestions;
 
   // Live 4-Direction Behavioral Telemetry (uses server discPulse when available, with graceful fallback)
   const discPulse = snapshot.discPulse;
@@ -561,8 +577,9 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                     <button
                       key={phase}
                       type="button"
+                      disabled={status !== 'connected'}
                       onClick={() => sendHostCommand('SET_PHASE', { phase })}
-                      className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                      className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer disabled:opacity-45 ${
                         active
                           ? 'bg-[#110711] text-white'
                           : 'border-[rgba(244,208,164,0.1)] bg-[#110711]/40 text-[#f8eff6]/65 hover:bg-[#281628] hover:text-white'
@@ -605,10 +622,25 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       )}
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="font-mono-num text-3xl font-extrabold text-[#00E5FF]">
-                        {snapshot.timerRemainingSec}s
-                      </div>
-                      <div className="text-[11px] text-slate-400">เวลาที่เหลือ</div>
+                      {snapshot.subState === 'ACTIVE' && snapshot.timerTotalSec === 0 ? (
+                        <>
+                          <div className="font-display text-2xl font-extrabold text-[#FFB703]">
+                            ∞ คุมจังหวะเอง
+                          </div>
+                          <div className="text-[11px] text-slate-400">ไม่จำกัดเวลา · กดเฉลยเมื่อพร้อม</div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="font-mono-num text-3xl font-extrabold text-[#00E5FF]">
+                            {snapshot.subState === 'REVEAL'
+                              ? 'DONE'
+                              : snapshot.isPaused
+                              ? 'PAUSE'
+                              : `${snapshot.timerRemainingSec}s`}
+                          </div>
+                          <div className="text-[11px] text-slate-400">เวลาที่เหลือ</div>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -616,20 +648,31 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <button
                       type="button"
-                      disabled={snapshot.phase === 'LOBBY' || snapshot.phase === 'CELEBRATE_REVEAL'}
+                      disabled={
+                        status !== 'connected' ||
+                        snapshot.phase === 'LOBBY' ||
+                        snapshot.phase === 'CELEBRATE_REVEAL' ||
+                        snapshot.subState === 'ACTIVE' ||
+                        snapshot.subState === 'MEMORY_PREVIEW'
+                      }
                       onClick={() => sendHostCommand('START_QUESTION')}
                       className="min-h-[52px] rounded-xl bg-[#06D6A0] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-35 whitespace-nowrap"
                     >
                       <Play className="h-4 w-4" />
-                      เริ่มข้อนี้
+                      {snapshot.subState === 'ACTIVE' || snapshot.subState === 'MEMORY_PREVIEW'
+                        ? 'กำลังเปิดตอบ'
+                        : 'เริ่มข้อนี้'}
                     </button>
 
                     <button
                       type="button"
                       disabled={
+                        status !== 'connected' ||
                         snapshot.phase === 'LOBBY' ||
                         snapshot.phase === 'CELEBRATE_REVEAL' ||
-                        snapshot.subState === 'REVEAL'
+                        (snapshot.subState !== 'ACTIVE' &&
+                          snapshot.subState !== 'MEMORY_PREVIEW' &&
+                          snapshot.subState !== 'LOCKED')
                       }
                       onClick={() => sendHostCommand('LOCK_AND_REVEAL')}
                       className="min-h-[52px] rounded-xl bg-[#FFB703] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-35 whitespace-nowrap"
@@ -640,7 +683,12 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
 
                     <button
                       type="button"
-                      disabled={snapshot.phase === 'LOBBY' || snapshot.phase === 'CELEBRATE_REVEAL'}
+                      disabled={
+                        status !== 'connected' ||
+                        snapshot.phase === 'LOBBY' ||
+                        snapshot.phase === 'CELEBRATE_REVEAL' ||
+                        snapshot.subState === 'LEADERBOARD'
+                      }
                       onClick={() => sendHostCommand('SHOW_LEADERBOARD')}
                       className="min-h-[52px] rounded-xl bg-[#9B5DE5] px-4 py-3 text-sm font-bold text-white flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-35 whitespace-nowrap"
                     >
@@ -650,15 +698,24 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
 
                     <button
                       type="button"
+                      disabled={status !== 'connected' || snapshot.phase === 'CELEBRATE_REVEAL'}
                       onClick={() =>
                         snapshot.phase === 'LOBBY'
                           ? sendHostCommand('SET_PHASE', { phase: 'WARMUP' })
                           : sendHostCommand('NEXT_QUESTION')
                       }
-                      className="min-h-[52px] rounded-xl bg-[#00E5FF] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer whitespace-nowrap"
+                      className="min-h-[52px] rounded-xl bg-[#00E5FF] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-35 whitespace-nowrap"
                     >
                       <SkipForward className="h-4 w-4" />
-                      {snapshot.phase === 'LOBBY' ? 'เริ่ม Warm-up' : 'ข้อ / ด่านถัดไป'}
+                      {snapshot.phase === 'LOBBY'
+                        ? 'เริ่ม Warm-up'
+                        : snapshot.phase === 'CELEBRATE_REVEAL'
+                        ? 'จบกิจกรรมแล้ว'
+                        : hasMoreQuestionsInPhase
+                        ? `ข้อถัดไป (${snapshot.questionIndex + 2}/${snapshot.totalPhaseQuestions})`
+                        : nextPhaseMeta
+                        ? `ไปด่าน ${nextPhaseMeta.step}`
+                        : 'ข้อ / ด่านถัดไป'}
                     </button>
                   </div>
 
@@ -705,7 +762,15 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => sendHostCommand('RESET_SCORES')}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            'ต้องการรีเซ็ตคะแนนและกลับไปหน้า Lobby ทั้งห้องใช่หรือไม่? (ผู้เล่นยังคงอยู่ในห้อง)'
+                          )
+                        ) {
+                          sendHostCommand('RESET_SCORES');
+                        }
+                      }}
                       className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-400 hover:text-[#FF4D6D] cursor-pointer whitespace-nowrap"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
@@ -771,10 +836,12 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="rounded-xl border border-[rgba(244,208,164,0.1)] bg-[#110711] p-4">
-                      <div className="text-xs text-slate-400">อัตราการตอบสด</div>
+                      <div className="text-xs text-slate-400">
+                        อัตราการตอบสด{isStageRestricted ? ' (บนเวที)' : ''}
+                      </div>
                       <div className="mt-1 font-display text-3xl font-extrabold tabular-nums text-white">
                         {snapshot.questionStats.totalResponses}
-                        <span className="text-lg text-slate-500">/{snapshot.playerCount}</span>
+                        <span className="text-lg text-slate-500">/{eligibleAnswerCount}</span>
                       </div>
                       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
                         <div
@@ -853,6 +920,22 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                             {contender.savedByAudience && (
                               <span className="rounded-full bg-[#FFB703]/20 border border-[#FFB703]/40 px-2 py-0.5 text-[10px] font-bold text-[#FFB703] shrink-0">
                                 Golden Save
+                              </span>
+                            )}
+                            {contender.supporterCount > 0 && (
+                              <span
+                                className="text-[11px] font-mono-num text-[#06D6A0] shrink-0"
+                                title="จำนวนกองเชียร์ที่โหวตเลือก"
+                              >
+                                🗳️ {contender.supporterCount}
+                              </span>
+                            )}
+                            {contender.giftScore > 0 && (
+                              <span
+                                className="text-[11px] font-mono-num text-[#f4d0a4] shrink-0"
+                                title="คะแนนเปย์ของขวัญสะสม"
+                              >
+                                💎 {contender.giftScore.toLocaleString()}
                               </span>
                             )}
                             {contender.cheerCount > 0 && (
@@ -1035,7 +1118,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       </h3>
                     </div>
                     <span className="text-xs font-mono-num text-slate-400">
-                      พลังเชียร์ล่าสุด {snapshot.audienceCheers.length} ครั้ง
+                      เชียร์ {snapshot.audienceCheers.length} · เปย์ {snapshot.recentGifts?.length ?? 0}
                     </span>
                   </div>
 
@@ -1131,7 +1214,7 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                   {snapshot.topSupporters.length > 0 && (
                     <div className="border-t border-white/10 pt-3">
                       <div className="mb-2 text-[11px] font-semibold text-slate-400">
-                        Top กองเชียร์ (Supporters)
+                        Top กองเชียร์ (Supporters · โหวต 1 ผู้เล่น)
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {snapshot.topSupporters.slice(0, 5).map((sup) => (
@@ -1146,6 +1229,33 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                             </span>
                             <span className="font-mono-num font-bold text-[#FFB703]">
                               +{sup.supporterScore}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {(snapshot.topGifters ?? []).length > 0 && (
+                    <div className="border-t border-white/10 pt-3">
+                      <div className="mb-2 text-[11px] font-semibold text-slate-400">
+                        Top สายเปย์ (Live Gifts)
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {(snapshot.topGifters ?? []).slice(0, 5).map((g) => (
+                          <div
+                            key={g.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#ff7597]/25 bg-[#110711] px-3 py-1 text-xs"
+                          >
+                            <span>{g.avatar}</span>
+                            <span className="font-semibold text-white">{g.nickname}</span>
+                            {g.lastTargetName && (
+                              <span className="text-[10px] text-slate-400">
+                                → {g.lastTargetName}
+                              </span>
+                            )}
+                            <span className="font-mono-num font-bold text-[#f4d0a4]">
+                              💎 {g.giftScoreSent.toLocaleString()}
                             </span>
                           </div>
                         ))}

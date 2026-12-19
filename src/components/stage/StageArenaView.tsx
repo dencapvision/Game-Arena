@@ -301,19 +301,31 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
       : snapshot.topPlayers.map((p) => ({
           id: p.id,
           nickname: p.nickname,
+          fullName: p.fullName,
+          employeeId: p.employeeId,
           avatar: p.avatar,
           score: p.score,
           rank: p.rank,
           cheerCount: 0,
           supporterCount: 0,
+          giftScore: 0,
           shieldActive: false,
           savedByAudience: false,
         }));
   const maxContenderScore = Math.max(100, ...stageList.map((c) => c.score));
+  const isStageRestricted =
+    snapshot.stageCutoff !== 'ALL' && snapshot.phase !== 'DISC_TEST';
+  const eligibleVoterCount = isStageRestricted
+    ? snapshot.stageContenders.length
+    : snapshot.playerCount;
   const responsePct =
-    snapshot.playerCount > 0
-      ? Math.min(100, Math.round((snapshot.questionStats.totalResponses / snapshot.playerCount) * 100))
+    eligibleVoterCount > 0
+      ? Math.min(100, Math.round((snapshot.questionStats.totalResponses / eligibleVoterCount) * 100))
       : 0;
+  const isFinalsPhase =
+    snapshot.phase === 'LUCKY_DRAW' ||
+    snapshot.phase === 'POSE_GAME' ||
+    snapshot.phase === 'FINAL_BATTLE';
   const currentQuestion = snapshot.currentQuestion;
   const totalDisc =
     snapshot.discDistribution.D +
@@ -715,20 +727,119 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
           snapshot.subState !== 'LEADERBOARD' && (
             <div className="space-y-6">
               {snapshot.subState === 'INTRO' ? (
-                <div className="rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-12 text-center shadow-2xl">
-                  <div
-                    className="text-lg font-extrabold"
-                    style={{ color: phaseMeta.accent }}
-                  >
-                    {phaseMeta.step}. {phaseMeta.label} · {phaseMeta.duration}
+                isFinalsPhase ? (
+                  <div className="space-y-5">
+                    <div className="hero-prism-bg rounded-3xl border-2 border-[#f4d0a4]/50 p-7 lg:p-8 text-center shadow-2xl">
+                      <div className="flex flex-wrap items-center justify-center gap-3">
+                        <span
+                          className="inline-flex items-center gap-2 rounded-full border-2 px-4 py-1 text-sm font-extrabold"
+                          style={{
+                            borderColor: `${phaseMeta.accent}99`,
+                            backgroundColor: '#110711',
+                            color: phaseMeta.accent,
+                          }}
+                        >
+                          {phaseMeta.step}. {phaseMeta.label}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#f4d0a4]/55 bg-[#4a1b3d] px-4 py-1 text-sm font-extrabold text-[#f4d0a4] tabular-nums">
+                          <Crown className="h-4 w-4" />
+                          {stageCutoffLabel[snapshot.stageCutoff]} ({stageList.length} คน)
+                        </span>
+                      </div>
+                      <h1 className="mt-3 font-display text-4xl lg:text-5xl font-extrabold text-balance text-white leading-tight">
+                        {phaseMeta.thaiLabel}
+                      </h1>
+                      <p className="mt-2.5 text-lg font-medium text-slate-100 max-w-3xl mx-auto">
+                        ผู้เข้ารอบบนเวทีเตรียมพร้อม! กองเชียร์ด้านล่างเวทีสามารถ{' '}
+                        <span className="font-extrabold text-[#06D6A0]">โหวตเชียร์ 1 ผู้เล่นเพื่อสะสมแต้มโบนัส</span>{' '}
+                        และ <span className="font-extrabold text-[#f4d0a4]">ส่งของขวัญเปย์ 🌹 ☕ 💎 👑</span>{' '}
+                        ได้ทันทีบนมือถือ!
+                      </p>
+                    </div>
+
+                    {/* Qualified Finalists Roster */}
+                    <div className="rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-6 shadow-2xl space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="font-display text-2xl font-extrabold text-[#f4d0a4] flex items-center gap-2">
+                          <Trophy className="h-6 w-6 text-[#FFB703]" />
+                          รายชื่อผู้เข้ารอบขึ้นเวที ({stageCutoffShort[snapshot.stageCutoff]})
+                        </h2>
+                        <div className="flex items-center gap-3 text-sm font-bold font-mono-num tabular-nums text-slate-200">
+                          <span className="text-[#ff7597]">♥ {snapshot.audienceCheers.length} เชียร์</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#f4d0a4]">🎁 {snapshot.recentGifts?.length ?? 0} เปย์</span>
+                        </div>
+                      </div>
+
+                      {stageList.length === 0 ? (
+                        <div className="rounded-2xl border-2 border-dashed border-[#f4d0a4]/35 bg-[#110711] py-8 text-center text-base font-semibold text-slate-200">
+                          รอคัดเลือกผู้เข้าแข่งขันขึ้นเวที...
+                        </div>
+                      ) : (
+                        <div
+                          className={`grid gap-3 ${
+                            stageList.length <= 3
+                              ? 'grid-cols-1 md:grid-cols-3'
+                              : stageList.length <= 5
+                              ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'
+                              : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+                          }`}
+                        >
+                          {stageList.slice(0, 10).map((c) => (
+                            <div
+                              key={c.id}
+                              className="rounded-2xl border-2 border-[#f4d0a4]/35 bg-[#110711] p-4 flex flex-col justify-between gap-2.5 shadow-lg"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono-num tabular-nums text-base font-extrabold text-[#FFB703]">
+                                  #{c.rank}
+                                </span>
+                                <span className="font-mono-num tabular-nums text-sm font-extrabold text-[#00E5FF]">
+                                  {c.score.toLocaleString()}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="text-3xl shrink-0">{c.avatar}</span>
+                                <div className="min-w-0">
+                                  <div className="font-display text-lg font-extrabold text-white truncate">
+                                    {c.nickname}
+                                  </div>
+                                  {c.fullName && (
+                                    <div className="text-xs font-medium text-slate-300 truncate">
+                                      {c.fullName}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10 text-xs font-mono-num tabular-nums font-extrabold">
+                                <span className="text-[#06D6A0]">🗳️ {c.supporterCount} โหวต</span>
+                                <span className="text-[#f4d0a4]">💎 {c.giftScore.toLocaleString()}</span>
+                                {c.cheerCount > 0 && (
+                                  <span className="text-[#ff7597]">♥ {c.cheerCount}</span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <h1 className="mt-3 font-display text-5xl lg:text-6xl font-extrabold text-balance text-white leading-tight">
-                    {phaseMeta.thaiLabel}
-                  </h1>
-                  <p className="mt-5 text-xl font-medium text-slate-100 max-w-2xl mx-auto leading-relaxed">
-                    เตรียมสมาร์ทโฟนของคุณให้พร้อม เมื่อวิทยากรกดเริ่ม ข้อคำถามจะปรากฏพร้อมกันทั้งห้อง!
-                  </p>
-                </div>
+                ) : (
+                  <div className="rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-12 text-center shadow-2xl">
+                    <div
+                      className="text-lg font-extrabold"
+                      style={{ color: phaseMeta.accent }}
+                    >
+                      {phaseMeta.step}. {phaseMeta.label} · {phaseMeta.duration}
+                    </div>
+                    <h1 className="mt-3 font-display text-5xl lg:text-6xl font-extrabold text-balance text-white leading-tight">
+                      {phaseMeta.thaiLabel}
+                    </h1>
+                    <p className="mt-5 text-xl font-medium text-slate-100 max-w-2xl mx-auto leading-relaxed">
+                      เตรียมสมาร์ทโฟนของคุณให้พร้อม เมื่อวิทยากรกดเริ่ม ข้อคำถามจะปรากฏพร้อมกันทั้งห้อง!
+                    </p>
+                  </div>
+                )
               ) : currentQuestion ? (
                 <>
                   {/* Question Header + Giant Timer */}
@@ -786,9 +897,11 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                       )}
                       <div className="text-right">
                         <div className="font-mono-num tabular-nums text-2xl font-extrabold text-white">
-                          {snapshot.questionStats.totalResponses} / {snapshot.playerCount}
+                          {snapshot.questionStats.totalResponses} / {eligibleVoterCount}
                         </div>
-                        <div className="text-sm font-bold text-slate-200 tabular-nums">ตอบแล้ว ({responsePct}%)</div>
+                        <div className="text-sm font-bold text-slate-200 tabular-nums">
+                          {isStageRestricted ? 'บนเวทีตอบแล้ว' : 'ตอบแล้ว'} ({responsePct}%)
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -853,11 +966,17 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                         {c.fullName ? `${c.nickname} ${c.fullName}` : c.nickname}
                                       </span>
                                     </div>
-                                    {c.cheerCount > 0 && (
-                                      <span className="font-mono-num tabular-nums text-[11px] font-extrabold text-[#ff7597] shrink-0">
-                                        ♥{c.cheerCount}
-                                      </span>
-                                    )}
+                                    <div className="flex items-center gap-1.5 shrink-0 font-mono-num tabular-nums text-[11px] font-extrabold">
+                                      {c.supporterCount > 0 && (
+                                        <span className="text-[#06D6A0]">🗳️{c.supporterCount}</span>
+                                      )}
+                                      {c.giftScore > 0 && (
+                                        <span className="text-[#f4d0a4]">💎{c.giftScore.toLocaleString()}</span>
+                                      )}
+                                      {c.cheerCount > 0 && (
+                                        <span className="text-[#ff7597]">♥{c.cheerCount}</span>
+                                      )}
+                                    </div>
                                   </div>
                                 ))}
                               </div>
@@ -888,6 +1007,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                       <div className="flex items-center justify-between gap-1.5">
                                         <span className="font-bold text-white truncate">
                                           #{idx + 1} {g.avatar} {g.nickname}
+                                          {g.lastTargetName ? ` → ${g.lastTargetName}` : ''}
                                         </span>
                                         <span className="font-mono-num tabular-nums font-extrabold text-[#f4d0a4] shrink-0">
                                           💎 {g.giftScoreSent.toLocaleString()}
@@ -1000,16 +1120,18 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         </div>
                       )}
 
-                      {/* Stage Contenders + Live TikTok-Style Cheer & Gift Bar during 05A LUCKY_DRAW */}
-                      {snapshot.phase === 'LUCKY_DRAW' && (
+                      {/* Stage Contenders + Live TikTok-Style Cheer & Gift Bar during 05A LUCKY_DRAW & 06 FINAL_BATTLE */}
+                      {(snapshot.phase === 'LUCKY_DRAW' || snapshot.phase === 'FINAL_BATTLE') && (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                       <div className="lg:col-span-7 rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-5 space-y-3 shadow-2xl">
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="font-display text-xl font-extrabold text-[#f4d0a4] flex items-center gap-2">
                             <Crown className="h-5 w-5 text-[#f4d0a4]" />
                             {snapshot.phase === 'LUCKY_DRAW'
-                              ? 'ผู้เข้าแข่งขันบนเวที · ลุ้นใบแดง/ใบดำ (Top 10)'
-                              : 'ผู้เข้ารอบชิงท่าเด็ดบนเวที (Stage Contenders)'}
+                              ? snapshot.subState === 'REVEAL'
+                                ? 'ผู้รอดชีวิตใบแดง · ผ่านเข้ารอบต่อไป'
+                                : `ผู้เข้าแข่งขันบนเวที · ลุ้นใบแดง/ใบดำ (${stageCutoffShort[snapshot.stageCutoff]})`
+                              : `ผู้เข้าชิงรอบตัดสิน · Grand Final (${stageCutoffShort[snapshot.stageCutoff]})`}
                           </h3>
                           <span className="rounded-full border-2 border-[#f4d0a4]/45 bg-[#4a1b3d] px-3 py-0.5 font-mono-num tabular-nums text-sm font-extrabold text-[#f4d0a4]">
                             {snapshot.stageContenders.length} คน
@@ -1020,25 +1142,49 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                             รอผู้เข้าแข่งขันขึ้นเวที...
                           </div>
                         ) : (
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                          <div
+                            className={`grid gap-2.5 ${
+                              snapshot.stageContenders.length <= 3
+                                ? 'grid-cols-1 sm:grid-cols-3'
+                                : 'grid-cols-2 sm:grid-cols-3'
+                            }`}
+                          >
                             {snapshot.stageContenders.map((c) => (
                               <div
                                 key={c.id}
-                                className="flex items-center justify-between gap-2 rounded-2xl border border-[#f4d0a4]/30 bg-[#110711] px-3.5 py-2.5"
+                                className="flex flex-col justify-between gap-1.5 rounded-2xl border border-[#f4d0a4]/30 bg-[#110711] px-3.5 py-2.5"
                               >
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span className="font-mono-num tabular-nums text-sm font-extrabold text-[#f4d0a4] shrink-0">
-                                    #{c.rank}
-                                  </span>
-                                  <span className="text-xl shrink-0">{c.avatar}</span>
-                                  <span className="font-display text-base font-bold text-white truncate">
-                                    {c.fullName ? `${c.nickname} ${c.fullName}` : c.nickname}
-                                  </span>
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="font-mono-num tabular-nums text-sm font-extrabold text-[#f4d0a4] shrink-0">
+                                      #{c.rank}
+                                    </span>
+                                    <span className="text-xl shrink-0">{c.avatar}</span>
+                                    <span className="font-display text-base font-bold text-white truncate">
+                                      {c.fullName ? `${c.nickname} ${c.fullName}` : c.nickname}
+                                    </span>
+                                  </div>
+                                  {snapshot.phase === 'FINAL_BATTLE' && (
+                                    <span className="font-mono-num tabular-nums text-sm font-extrabold text-[#00E5FF] shrink-0">
+                                      {c.score.toLocaleString()}
+                                    </span>
+                                  )}
                                 </div>
-                                {c.cheerCount > 0 && (
-                                  <span className="font-mono-num tabular-nums text-xs font-extrabold text-[#ff7597] shrink-0">
-                                    ♥ {c.cheerCount}
-                                  </span>
+                                {(c.supporterCount > 0 || c.giftScore > 0 || c.cheerCount > 0 || c.shieldActive) && (
+                                  <div className="flex flex-wrap items-center gap-2 font-mono-num tabular-nums text-xs font-extrabold">
+                                    {c.shieldActive && (
+                                      <Shield className="h-3.5 w-3.5 text-[#00E5FF] shrink-0" />
+                                    )}
+                                    {c.supporterCount > 0 && (
+                                      <span className="text-[#06D6A0]">🗳️ {c.supporterCount}</span>
+                                    )}
+                                    {c.giftScore > 0 && (
+                                      <span className="text-[#f4d0a4]">💎 {c.giftScore.toLocaleString()}</span>
+                                    )}
+                                    {c.cheerCount > 0 && (
+                                      <span className="text-[#ff7597]">♥ {c.cheerCount}</span>
+                                    )}
+                                  </div>
                                 )}
                               </div>
                             ))}
@@ -1421,6 +1567,16 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                 {c.shieldActive && (
                                   <Shield className="h-4 w-4 text-[#f4d0a4] shrink-0" />
                                 )}
+                                {c.supporterCount > 0 && (
+                                  <span className="text-sm font-extrabold font-mono-num tabular-nums text-[#06D6A0] shrink-0">
+                                    🗳️ {c.supporterCount}
+                                  </span>
+                                )}
+                                {c.giftScore > 0 && (
+                                  <span className="text-sm font-extrabold font-mono-num tabular-nums text-[#f4d0a4] shrink-0">
+                                    💎 {c.giftScore.toLocaleString()}
+                                  </span>
+                                )}
                                 {c.cheerCount > 0 && (
                                   <span className="text-sm font-extrabold font-mono-num tabular-nums text-[#ff7597] shrink-0">
                                     ♥ {c.cheerCount}
@@ -1690,9 +1846,9 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                             {p.nickname}
                           </div>
                           <div className="mt-1 text-sm font-bold text-slate-100">
-                            {ANIMAL_META[p.primaryStyle].emoji}{' '}
-                            {p.animalThai ?? ANIMAL_META[p.primaryStyle].thai} (
-                            {p.focusAxis ?? ANIMAL_META[p.primaryStyle].axis})
+                            {(ANIMAL_META[p.primaryStyle] ?? ANIMAL_META.D).emoji}{' '}
+                            {p.animalThai ?? (ANIMAL_META[p.primaryStyle] ?? ANIMAL_META.D).thai} (
+                            {p.focusAxis ?? (ANIMAL_META[p.primaryStyle] ?? ANIMAL_META.D).axis})
                           </div>
                           <div className="mt-3 font-display text-3xl lg:text-4xl font-extrabold tabular-nums text-[#f4d0a4]">
                             {p.score.toLocaleString()}
@@ -1746,7 +1902,8 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                           </div>
                           <div className="text-xs font-medium text-slate-200 truncate">
                             {w.employeeId ? `รหัส ${w.employeeId} · ` : ''}
-                            {ANIMAL_META[w.primaryStyle].emoji} {ANIMAL_META[w.primaryStyle].thai}
+                            {(ANIMAL_META[w.primaryStyle] ?? ANIMAL_META.D).emoji}{' '}
+                            {(ANIMAL_META[w.primaryStyle] ?? ANIMAL_META.D).thai}
                           </div>
                         </div>
                       </div>
@@ -2020,7 +2177,12 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               </span>
               <button
                 type="button"
-                disabled={status !== 'connected'}
+                disabled={
+                  status !== 'connected' ||
+                  snapshot.phase === 'CELEBRATE_REVEAL' ||
+                  snapshot.subState === 'ACTIVE' ||
+                  snapshot.subState === 'MEMORY_PREVIEW'
+                }
                 onClick={() =>
                   snapshot.phase === 'LOBBY'
                     ? sendHostCommand('SET_PHASE', { phase: 'WARMUP' })
@@ -2029,11 +2191,20 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#06D6A0] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5" />
-                เริ่มข้อนี้
+                {snapshot.subState === 'ACTIVE' || snapshot.subState === 'MEMORY_PREVIEW'
+                  ? 'กำลังเปิดตอบ'
+                  : 'เริ่มข้อนี้'}
               </button>
               <button
                 type="button"
-                disabled={status !== 'connected'}
+                disabled={
+                  status !== 'connected' ||
+                  snapshot.phase === 'LOBBY' ||
+                  snapshot.phase === 'CELEBRATE_REVEAL' ||
+                  (snapshot.subState !== 'ACTIVE' &&
+                    snapshot.subState !== 'MEMORY_PREVIEW' &&
+                    snapshot.subState !== 'LOCKED')
+                }
                 onClick={() => sendHostCommand('LOCK_AND_REVEAL')}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFB703] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
               >
@@ -2042,7 +2213,12 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               </button>
               <button
                 type="button"
-                disabled={status !== 'connected'}
+                disabled={
+                  status !== 'connected' ||
+                  snapshot.phase === 'LOBBY' ||
+                  snapshot.phase === 'CELEBRATE_REVEAL' ||
+                  snapshot.subState === 'LEADERBOARD'
+                }
                 onClick={() => sendHostCommand('SHOW_LEADERBOARD')}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-45 cursor-pointer whitespace-nowrap"
               >
@@ -2051,7 +2227,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               </button>
               <button
                 type="button"
-                disabled={status !== 'connected'}
+                disabled={status !== 'connected' || snapshot.phase === 'CELEBRATE_REVEAL'}
                 onClick={() =>
                   snapshot.phase === 'LOBBY'
                     ? sendHostCommand('SET_PHASE', { phase: 'WARMUP' })
