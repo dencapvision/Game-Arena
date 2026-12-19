@@ -1239,14 +1239,19 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         const count = snapshot.questionStats.optionCounts[opt.id] ?? 0;
                         const totalAns = Math.max(1, snapshot.questionStats.totalResponses);
                         const pct = Math.round((count / totalAns) * 100);
+                        const hasFixedCorrect = Boolean(currentQuestion.correctOptionId);
+                        const hasResponses = snapshot.questionStats.totalResponses > 0;
                         const isCorrect =
                           snapshot.subState === 'REVEAL' &&
-                          (currentQuestion.correctOptionId === opt.id ||
-                            (snapshot.phase === 'CRAZY_CHOICE' &&
-                              snapshot.questionStats.majorityOptionId === opt.id));
+                          (hasFixedCorrect
+                            ? currentQuestion.correctOptionId === opt.id
+                            : snapshot.phase === 'CRAZY_CHOICE' &&
+                              hasResponses &&
+                              snapshot.questionStats.majorityOptionId === opt.id);
                         const isMinorityWin =
                           snapshot.subState === 'REVEAL' &&
                           snapshot.phase === 'CRAZY_CHOICE' &&
+                          hasResponses &&
                           currentQuestion.minorityBonus &&
                           snapshot.questionStats.minorityOptionId === opt.id;
                         const dimmed =
@@ -1303,9 +1308,9 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                   </div>
                                   {isCorrect && (
                                     <div className="mt-1 text-sm font-extrabold text-[#06D6A0]">
-                                      {snapshot.phase === 'CRAZY_CHOICE'
-                                        ? 'คำตอบเสียงส่วนใหญ่!'
-                                        : 'คำตอบที่ถูกต้อง!'}
+                                      {hasFixedCorrect || snapshot.phase !== 'CRAZY_CHOICE'
+                                        ? 'คำตอบที่ถูกต้อง!'
+                                        : 'คำตอบเสียงส่วนใหญ่!'}
                                     </div>
                                   )}
                                   {isMinorityWin && (
