@@ -66,8 +66,12 @@ export function useArenaSocket(params: JoinParams | null) {
   const sendRaw = useCallback((payload: Record<string, unknown>) => {
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(payload));
-      return true;
+      try {
+        ws.send(JSON.stringify(payload));
+        return true;
+      } catch {
+        return false;
+      }
     }
     return false;
   }, []);

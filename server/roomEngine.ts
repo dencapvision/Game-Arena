@@ -1822,7 +1822,6 @@ export class ArenaRoomManager {
     room.dirtyPlayers.add(senderId);
     room.dirtyPlayers.add(targetPlayerId);
     room.dirty = true;
-    this.flushDirtyRooms();
     return true;
   }
 
@@ -2325,11 +2324,21 @@ export class ArenaRoomManager {
         ? JSON.stringify({ t: 'S', d: this.buildPublicSnapshot(room) })
         : null;
 
+      const deadSockets: SocketLike[] = [];
+
       for (const sock of room.sockets) {
-        if (sock.ws.readyState !== WS_READY_STATE_OPEN) continue;
+        if (sock.ws.readyState !== WS_READY_STATE_OPEN) {
+          deadSockets.push(sock.ws);
+          continue;
+        }
 
         if (snapshotStr) {
-          sock.ws.send(snapshotStr);
+          try {
+            sock.ws.send(snapshotStr);
+          } catch {
+            deadSockets.push(sock.ws);
+            continue;
+          }
         }
 
         if (sock.playerId && room.dirtyPlayers.has(sock.playerId)) {
@@ -2341,6 +2350,10 @@ export class ArenaRoomManager {
             });
           }
         }
+      }
+
+      for (const deadWs of deadSockets) {
+        this.detachSocket(deadWs);
       }
 
       room.dirty = false;
@@ -2502,7 +2515,11 @@ export class ArenaRoomManager {
 
   private safeSend(ws: SocketLike, obj: unknown): void {
     if (ws.readyState === WS_READY_STATE_OPEN) {
-      ws.send(JSON.stringify(obj));
+      try {
+        ws.send(JSON.stringify(obj));
+      } catch {
+        this.detachSocket(ws);
+      }
     }
   }
 }

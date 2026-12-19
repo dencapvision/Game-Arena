@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -21,10 +21,10 @@ import { HeroBannerCard } from '../shared/GeniBrand';
 interface AudienceCheerViewProps {
   snapshot: RoomPublicSnapshot;
   playerState: PlayerPrivateState;
-  onBackPlayer: (targetPlayerId: string) => void;
-  onSendCheer: (emoji: string, targetPlayerId?: string) => void;
-  onSendGift: (targetPlayerId: string, giftType: GiftType) => void;
-  onCastVote: (pollId: string, optionId: string) => void;
+  onBackPlayer: (targetPlayerId: string) => boolean | void;
+  onSendCheer: (emoji: string, targetPlayerId?: string) => boolean | void;
+  onSendGift: (targetPlayerId: string, giftType: GiftType) => boolean | void;
+  onCastVote: (pollId: string, optionId: string) => boolean | void;
 }
 
 const CHEER_EMOJIS = [
@@ -54,22 +54,23 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
 }) => {
   const [lastCheerEmoji, setLastCheerEmoji] = useState<string | null>(null);
   const [lastGiftType, setLastGiftType] = useState<GiftType | null>(null);
+  const [sendNotice, setSendNotice] = useState<string | null>(null);
   const [giftTargetId, setGiftTargetId] = useState<string>(
     playerState.backedPlayerId || snapshot.stageContenders[0]?.id || ''
   );
 
-  // Sync default gift target when backed player or contenders update
-  useEffect(() => {
-    if (playerState.backedPlayerId) {
-      setGiftTargetId((prev) => prev || playerState.backedPlayerId || '');
-    } else if (!giftTargetId && snapshot.stageContenders[0]?.id) {
-      setGiftTargetId(snapshot.stageContenders[0].id);
-    }
-  }, [playerState.backedPlayerId, snapshot.stageContenders, giftTargetId]);
+  const cheerTimerRef = useRef<number | null>(null);
+  const giftTimerRef = useRef<number | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
 
-  const backedContender = snapshot.stageContenders.find(
-    (c) => c.id === playerState.backedPlayerId
-  );
+  useEffect(() => {
+    return () => {
+      if (cheerTimerRef.current) window.clearTimeout(cheerTimerRef.current);
+      if (giftTimerRef.current) window.clearTimeout(giftTimerRef.current);
+      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
+
   const giftRecipients =
     snapshot.stageContenders.length > 0
       ? snapshot.stageContenders.map((c) => ({
@@ -85,6 +86,22 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
           rank: p.rank,
         }));
 
+  // Sync default gift target when backed player or contenders update (e.g. TOP_10 -> TOP_5 -> TOP_3)
+  useEffect(() => {
+    if (giftRecipients.length === 0) return;
+    const stillValid = giftRecipients.some((r) => r.id === giftTargetId);
+    if (stillValid) return;
+
+    const backedValid =
+      playerState.backedPlayerId &&
+      giftRecipients.some((r) => r.id === playerState.backedPlayerId);
+    setGiftTargetId(backedValid ? playerState.backedPlayerId! : giftRecipients[0].id);
+  }, [playerState.backedPlayerId, giftRecipients, giftTargetId]);
+
+  const backedContender = snapshot.stageContenders.find(
+    (c) => c.id === playerState.backedPlayerId
+  );
+
   const activeGiftTarget =
     giftRecipients.find((r) => r.id === giftTargetId) ?? giftRecipients[0] ?? null;
 
@@ -95,20 +112,41 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
     ? activePoll.options.reduce((sum, opt) => sum + opt.count, 0)
     : 0;
 
+  const showSendNotice = (msg: string) => {
+    setSendNotice(msg);
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setSendNotice(null);
+      noticeTimerRef.current = null;
+    }, 2000);
+  };
+
   const handleCheerClick = (emoji: string) => {
+    const sent = onSendCheer(emoji, playerState.backedPlayerId ?? undefined) !== false;
+    if (!sent) {
+      showSendNotice('กำลังเชื่อมต่อสัญญาณ... กรุณาลองกดใหม่อีกครั้ง');
+      return;
+    }
     setLastCheerEmoji(emoji);
-    onSendCheer(emoji, playerState.backedPlayerId ?? undefined);
-    window.setTimeout(() => {
-      setLastCheerEmoji((prev) => (prev === emoji ? null : prev));
+    if (cheerTimerRef.current) window.clearTimeout(cheerTimerRef.current);
+    cheerTimerRef.current = window.setTimeout(() => {
+      setLastCheerEmoji(null);
+      cheerTimerRef.current = null;
     }, 350);
   };
 
   const handleGiftClick = (giftType: GiftType) => {
     if (!activeGiftTarget) return;
+    const sent = onSendGift(activeGiftTarget.id, giftType) !== false;
+    if (!sent) {
+      showSendNotice('กำลังเชื่อมต่อสัญญาณ... กรุณาลองส่งของขวัญใหม่อีกครั้ง');
+      return;
+    }
     setLastGiftType(giftType);
-    onSendGift(activeGiftTarget.id, giftType);
-    window.setTimeout(() => {
-      setLastGiftType((prev) => (prev === giftType ? null : prev));
+    if (giftTimerRef.current) window.clearTimeout(giftTimerRef.current);
+    giftTimerRef.current = window.setTimeout(() => {
+      setLastGiftType(null);
+      giftTimerRef.current = null;
     }, 380);
   };
 
@@ -145,6 +183,12 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
           </div>
         }
       />
+
+      {sendNotice && (
+        <div className="rounded-xl border border-[#FFB703]/50 bg-[#FFB703]/15 px-3 py-2 text-center text-xs font-bold text-[#FFB703]">
+          {sendNotice}
+        </div>
+      )}
 
       {isHighStakesAudiencePhase && (
         <div className="rounded-2xl border border-[#f4d0a4]/30 bg-gradient-to-r from-[#5c244c]/60 via-[#281628] to-[#5c244c]/40 p-3.5 space-y-1.5">
