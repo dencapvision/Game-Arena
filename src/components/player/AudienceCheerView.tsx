@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   Award,
   CheckCircle2,
   Crown,
@@ -54,7 +55,10 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
 }) => {
   const [lastCheerEmoji, setLastCheerEmoji] = useState<string | null>(null);
   const [lastGiftType, setLastGiftType] = useState<GiftType | null>(null);
-  const [sendNotice, setSendNotice] = useState<string | null>(null);
+  const [sendNotice, setSendNotice] = useState<{
+    text: string;
+    tone: 'warn' | 'success';
+  } | null>(null);
   const [giftTargetId, setGiftTargetId] = useState<string>(
     playerState.backedPlayerId || snapshot.stageContenders[0]?.id || ''
   );
@@ -71,20 +75,23 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
     };
   }, []);
 
-  const giftRecipients =
-    snapshot.stageContenders.length > 0
-      ? snapshot.stageContenders.map((c) => ({
-          id: c.id,
-          nickname: c.nickname,
-          avatar: c.avatar,
-          rank: c.rank,
-        }))
-      : snapshot.topPlayers.slice(0, 10).map((p) => ({
-          id: p.id,
-          nickname: p.nickname,
-          avatar: p.avatar,
-          rank: p.rank,
-        }));
+  const giftRecipients = useMemo(
+    () =>
+      snapshot.stageContenders.length > 0
+        ? snapshot.stageContenders.map((c) => ({
+            id: c.id,
+            nickname: c.nickname,
+            avatar: c.avatar,
+            rank: c.rank,
+          }))
+        : snapshot.topPlayers.slice(0, 10).map((p) => ({
+            id: p.id,
+            nickname: p.nickname,
+            avatar: p.avatar,
+            rank: p.rank,
+          })),
+    [snapshot.stageContenders, snapshot.topPlayers]
+  );
 
   // Sync default gift target when backed player or contenders update (e.g. TOP_10 -> TOP_5 -> TOP_3)
   useEffect(() => {
@@ -101,6 +108,10 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
   const backedContender = snapshot.stageContenders.find(
     (c) => c.id === playerState.backedPlayerId
   );
+  const backedWasEliminated =
+    Boolean(playerState.backedPlayerId) &&
+    snapshot.stageContenders.length > 0 &&
+    !backedContender;
 
   const activeGiftTarget =
     giftRecipients.find((r) => r.id === giftTargetId) ?? giftRecipients[0] ?? null;
@@ -112,19 +123,30 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
     ? activePoll.options.reduce((sum, opt) => sum + opt.count, 0)
     : 0;
 
-  const showSendNotice = (msg: string) => {
-    setSendNotice(msg);
+  const showSendNotice = (text: string, tone: 'warn' | 'success' = 'warn') => {
+    setSendNotice({ text, tone });
     if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
     noticeTimerRef.current = window.setTimeout(() => {
       setSendNotice(null);
       noticeTimerRef.current = null;
-    }, 2000);
+    }, 2200);
+  };
+
+  const handleBackContender = (contenderId: string, nickname: string) => {
+    const sent = onBackPlayer(contenderId) !== false;
+    if (!sent) {
+      showSendNotice('กำลังเชื่อมต่อสัญญาณ... กรุณาลองเลือกโหวตใหม่อีกครั้ง', 'warn');
+      return;
+    }
+    setGiftTargetId(contenderId);
+    showSendNotice(`บันทึกโหวตเชียร์ ${nickname} แล้ว!`, 'success');
   };
 
   const handleCheerClick = (emoji: string) => {
-    const sent = onSendCheer(emoji, playerState.backedPlayerId ?? undefined) !== false;
+    const cheerTarget = backedContender?.id ?? activeGiftTarget?.id ?? undefined;
+    const sent = onSendCheer(emoji, cheerTarget) !== false;
     if (!sent) {
-      showSendNotice('กำลังเชื่อมต่อสัญญาณ... กรุณาลองกดใหม่อีกครั้ง');
+      showSendNotice('กำลังเชื่อมต่อสัญญาณ... กรุณาลองกดใหม่อีกครั้ง', 'warn');
       return;
     }
     setLastCheerEmoji(emoji);
@@ -139,7 +161,7 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
     if (!activeGiftTarget) return;
     const sent = onSendGift(activeGiftTarget.id, giftType) !== false;
     if (!sent) {
-      showSendNotice('กำลังเชื่อมต่อสัญญาณ... กรุณาลองส่งของขวัญใหม่อีกครั้ง');
+      showSendNotice('กำลังเชื่อมต่อสัญญาณ... กรุณาลองส่งของขวัญใหม่อีกครั้ง', 'warn');
       return;
     }
     setLastGiftType(giftType);
@@ -148,6 +170,13 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
       setLastGiftType(null);
       giftTimerRef.current = null;
     }, 380);
+  };
+
+  const handleVoteClick = (pollId: string, optionId: string) => {
+    const sent = onCastVote(pollId, optionId) !== false;
+    if (!sent) {
+      showSendNotice('กำลังเชื่อมต่อสัญญาณ... กรุณาลองโหวตใหม่อีกครั้ง', 'warn');
+    }
   };
 
   const isHighStakesAudiencePhase =
@@ -169,7 +198,7 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
                 คะแนนทายแชมป์
               </div>
               <div className="font-mono-num text-sm font-extrabold text-[#f4d0a4]">
-                {playerState.supporterScore}
+                {playerState.supporterScore.toLocaleString()}
               </div>
             </div>
             <div className="flex-1 rounded-xl bg-[#110711]/80 border border-[rgba(244,208,164,0.14)] px-3 py-1.5 text-right">
@@ -185,9 +214,52 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
       />
 
       {sendNotice && (
-        <div className="rounded-xl border border-[#FFB703]/50 bg-[#FFB703]/15 px-3 py-2 text-center text-xs font-bold text-[#FFB703]">
-          {sendNotice}
+        <div
+          className={`rounded-xl border px-3 py-2 text-center text-xs font-bold ${
+            sendNotice.tone === 'success'
+              ? 'border-[#06D6A0]/50 bg-[#06D6A0]/15 text-[#06D6A0]'
+              : 'border-[#FFB703]/50 bg-[#FFB703]/15 text-[#FFB703]'
+          }`}
+        >
+          {sendNotice.text}
         </div>
+      )}
+
+      {/* Round Reveal Feedback for Audience Backers & Newly Eliminated Players */}
+      {snapshot.subState === 'REVEAL' && playerState.lastRoundNote && (
+        <section
+          className={`rounded-2xl border-2 p-4 space-y-1.5 text-center ${
+            playerState.lastRoundCorrect
+              ? 'border-[#06D6A0]/60 bg-[#06D6A0]/15'
+              : 'border-[#f4d0a4]/40 bg-[#5c244c]/45'
+          }`}
+        >
+          <div
+            className={`inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider ${
+              playerState.lastRoundCorrect ? 'text-[#06D6A0]' : 'text-[#f4d0a4]'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>
+              {playerState.lastRoundCorrect
+                ? 'โบนัสกองเชียร์ทายถูก!'
+                : 'ผลการแข่งขันรอบล่าสุด'}
+            </span>
+          </div>
+          {(playerState.lastRoundDelta ?? 0) > 0 && (
+            <div className="font-mono-num text-2xl font-extrabold text-[#06D6A0]">
+              +{(playerState.lastRoundDelta ?? 0).toLocaleString()} แต้ม
+            </div>
+          )}
+          <p className="text-sm font-bold text-slate-900 dark:text-[#f8eff6]">
+            {playerState.lastRoundNote}
+          </p>
+          {!playerState.lastRoundCorrect && (
+            <p className="text-xs text-slate-600 dark:text-[#f4d0a4]/80">
+              คุณเข้าสู่โหมดกองเชียร์แล้ว — เลือก Vote 1 ผู้เล่นที่เหลือ และกดเปย์ลุ้นรางวัลต่อได้เลย!
+            </p>
+          )}
+        </section>
       )}
 
       {isHighStakesAudiencePhase && (
@@ -197,24 +269,139 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-[#f8eff6]/90">
             <div className="rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/70 px-3 py-2">
-              <strong className="text-[#06D6A0]">1) Vote เชียร์คนเข้ารอบ / แชมป์:</strong>{' '}
-              รับ <span className="font-bold text-[#f4d0a4]">+2× โบนัสคะแนนสะสมเมื่อทายถูก!</span>
+              <strong className="text-[#06D6A0]">1) Vote 1 ผู้เล่นบนเวที:</strong>{' '}
+              รับ <span className="font-bold text-[#f4d0a4]">โบนัสคะแนนสะสมทันทีเมื่อคนที่เลือกตอบถูก/เข้ารอบ!</span>
             </div>
             <div className="rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/70 px-3 py-2">
-              <strong className="text-[#ff7597]">2) กดใจ / ไลค์ / ไฟ + ส่งของขวัญ Live TikTok:</strong>{' '}
+              <strong className="text-[#ff7597]">2) กดเปย์ / ส่งของขวัญ Live TikTok:</strong>{' '}
               สะสม <span className="font-bold text-[#ff7597]">คะแนนสายเปย์ยอดเยี่ยม (MVP)</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Live TikTok-style Gift Sending */}
-      <section className="rounded-2xl border border-[#ff7597]/35 bg-white dark:bg-[#1d101d] p-4 space-y-3 shadow-sm">
+      {/* Mode A: Vote 1 Finalist / Predict Winner (Promoted to Top for Instant Discovery) */}
+      <section className="rounded-2xl border-2 border-[#f4d0a4]/45 bg-white dark:bg-[#1d101d] p-4 space-y-3 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Crown className="h-4 w-4 text-[#f4d0a4]" />
+            <h3 className="font-display text-sm font-bold text-slate-900 dark:text-[#f8eff6]">
+              Vote 1 ผู้เล่นบนเวที (เลือกเชียร์ลุ้นโบนัส)
+            </h3>
+          </div>
+          <span className="shrink-0 rounded-full bg-[#06D6A0]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#06D6A0]">
+            {snapshot.phase === 'LUCKY_DRAW'
+              ? 'ใบแดงรับ +200 pts'
+              : snapshot.phase === 'POSE_GAME'
+              ? 'ท่าใช่รับ +250 pts'
+              : snapshot.phase === 'FINAL_BATTLE'
+              ? 'ตอบถูกรับ +300 pts/ข้อ'
+              : 'เข้ารอบรับ +100 pts'}
+          </span>
+        </div>
+
+        {/* Selected Finalist Summary or Eliminated-Pick Alert */}
+        {backedContender ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#06D6A0]/45 bg-[#06D6A0]/10 px-3 py-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <CheckCircle2 className="h-4 w-4 text-[#06D6A0] shrink-0" />
+              <span className="text-xs text-slate-700 dark:text-[#f8eff6]/90 truncate">
+                คุณเลือกเชียร์:{' '}
+                <strong className="text-slate-950 dark:text-[#f4d0a4]">
+                  #{backedContender.rank} {backedContender.avatar} {backedContender.nickname}
+                </strong>
+              </span>
+            </div>
+            <span className="shrink-0 font-mono-num text-[11px] font-extrabold text-[#06D6A0]">
+              โบนัสสะสม {playerState.supporterScore.toLocaleString()} pts
+            </span>
+          </div>
+        ) : backedWasEliminated ? (
+          <div className="flex items-start gap-2 rounded-xl border border-[#FFB703]/50 bg-[#FFB703]/15 px-3 py-2.5 text-xs font-semibold text-[#FFB703]">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>
+              ผู้เล่นที่คุณเชียร์รอบก่อนตกรอบแล้ว! กรุณาแตะเลือก Vote 1 ผู้เข้าแข่งขันที่เหลือด้านล่างเพื่อลุ้นโบนัสสะสมต่อ
+            </span>
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500 dark:text-[#f8eff6]/70">
+            แตะเลือกผู้เข้าแข่งขันบนเวที 1 คนที่คุณเชื่อว่าจะตอบถูกหรือคว้าแชมป์ (เปลี่ยนคนได้ก่อนปิดเฉลย)
+          </p>
+        )}
+
+        {snapshot.stageContenders.length === 0 ? (
+          <p className="text-xs text-slate-500 dark:text-[#f8eff6]/60">
+            รอรายชื่อผู้เข้าแข่งขันบนเวที...
+          </p>
+        ) : (
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {snapshot.stageContenders.map((contender) => {
+              const isBacked = playerState.backedPlayerId === contender.id;
+              return (
+                <button
+                  key={contender.id}
+                  type="button"
+                  onClick={() => handleBackContender(contender.id, contender.nickname)}
+                  className={`w-full rounded-xl border px-3 py-2.5 text-left flex items-center justify-between gap-2 transition-all cursor-pointer active:scale-[0.99] ${
+                    isBacked
+                      ? 'border-[#f4d0a4] bg-[#5c244c]/55 shadow-sm'
+                      : 'border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-slate-50 dark:bg-[#110711] hover:border-slate-300 dark:hover:border-[#f4d0a4]/35'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="font-mono-num text-xs font-bold text-slate-500 dark:text-[#f4d0a4]/70 w-6 shrink-0">
+                      #{contender.rank}
+                    </span>
+                    <span className="text-lg shrink-0">{contender.avatar}</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-display text-sm font-bold text-slate-900 dark:text-[#f8eff6] truncate">
+                          {contender.nickname}
+                        </span>
+                        {contender.savedByAudience && (
+                          <span className="rounded-full bg-[#f4d0a4]/20 px-1.5 py-0.5 text-[9px] font-bold text-[#f4d0a4] shrink-0">
+                            Saved
+                          </span>
+                        )}
+                        {contender.shieldActive && (
+                          <Shield className="h-3 w-3 text-[#06D6A0] shrink-0" />
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-[#f8eff6]/65">
+                        <span className="font-mono-num">{contender.score.toLocaleString()} pts</span>
+                        <span>·</span>
+                        <span>👥 {contender.supporterCount}</span>
+                        <span>·</span>
+                        <span>❤️ {contender.cheerCount}</span>
+                        <span>·</span>
+                        <span>🎁 {contender.giftScore ?? 0}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                      isBacked
+                        ? 'bar-gold-gradient text-[#250f22]'
+                        : 'bg-slate-200 dark:bg-[#281628] text-slate-700 dark:text-[#f8eff6]/85'
+                    }`}
+                  >
+                    {isBacked ? '✓ กำลังเชียร์' : 'Vote เชียร์'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Live TikTok-style Gift Sending (กดเปย์ส่งพลัง) */}
+      <section className="rounded-2xl border border-[#ff7597]/40 bg-white dark:bg-[#1d101d] p-4 space-y-3 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Gift className="h-4 w-4 text-[#ff7597]" />
             <h3 className="font-display text-sm font-bold text-slate-900 dark:text-[#f8eff6]">
-              ส่งของขวัญเชียร์แบบ Live TikTok
+              กดเปย์ / ส่งของขวัญเชียร์สด (Live Gift)
             </h3>
           </div>
           <span className="rounded-full bg-[#ff7597]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#ff7597]">
@@ -224,13 +411,44 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
 
         {giftRecipients.length > 0 ? (
           <>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="gift-target-select"
-                className="block text-[11px] font-semibold text-slate-500 dark:text-[#f4d0a4]/70"
-              >
-                เลือกผู้รับของขวัญบนเวที / เพื่อนร่วมสนาม:
-              </label>
+            {/* Quick-tap recipient pills for active finalists */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <label
+                  htmlFor="gift-target-select"
+                  className="font-semibold text-slate-500 dark:text-[#f4d0a4]/75"
+                >
+                  เลือกผู้รับของขวัญ ({giftRecipients.length} คนบนเวที):
+                </label>
+                {activeGiftTarget && (
+                  <span className="font-bold text-[#ff7597] truncate max-w-[160px]">
+                    เปย์ให้ {activeGiftTarget.avatar} {activeGiftTarget.nickname}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {giftRecipients.map((r) => {
+                  const selected = activeGiftTarget?.id === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setGiftTargetId(r.id)}
+                      className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer active:scale-95 ${
+                        selected
+                          ? 'border-[#ff7597] bg-[#ff7597]/20 text-slate-950 dark:text-white'
+                          : 'border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-slate-50 dark:bg-[#110711] text-slate-700 dark:text-[#f8eff6]/80 hover:border-[#ff7597]/50'
+                      }`}
+                    >
+                      <span className="font-mono-num text-[10px] text-[#f4d0a4]">#{r.rank}</span>
+                      <span>{r.avatar}</span>
+                      <span className="max-w-[84px] truncate">{r.nickname}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
               <select
                 id="gift-target-select"
                 value={activeGiftTarget?.id ?? ''}
@@ -345,7 +563,7 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
                   key={opt.id}
                   type="button"
                   disabled={!activePoll.active || hasVotedCurrentPoll}
-                  onClick={() => onCastVote(activePoll.id, opt.id)}
+                  onClick={() => handleVoteClick(activePoll.id, opt.id)}
                   className={`relative w-full overflow-hidden rounded-xl border p-3 text-left transition-all ${
                     isMyVote || isWinner
                       ? 'border-[#06D6A0] bg-[#06D6A0]/10'
@@ -412,7 +630,7 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
               </strong>
             </span>
           ) : (
-            <span>ส่งเชียร์รวมให้ผู้เข้าแข่งขันบนเวที (หรือเลือกคนเชียร์ด้านล่าง)</span>
+            <span>ส่งเชียร์รวมให้ผู้เข้าแข่งขันบนเวที (หรือเลือก Vote เชียร์ด้านบน)</span>
           )}
         </div>
 
@@ -436,87 +654,6 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
             );
           })}
         </div>
-      </section>
-
-      {/* Mode A: Back / Predict Stage Contender */}
-      <section className="rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Crown className="h-4 w-4 text-[#f4d0a4]" />
-            <h3 className="font-display text-sm font-bold text-slate-900 dark:text-[#f8eff6]">
-              ทายแชมป์ / เลือกเชียร์ประจำตัว
-            </h3>
-          </div>
-          <span className="text-[11px] font-semibold text-[#06D6A0]">
-            {isHighStakesAudiencePhase ? '+2× โบนัสคะแนนสะสมเมื่อทายถูก!' : 'เข้ารอบรับ +100 pts'}
-          </span>
-        </div>
-
-        {snapshot.stageContenders.length === 0 ? (
-          <p className="text-xs text-slate-500 dark:text-[#f8eff6]/60">
-            รอผู้เข้าแข่งขันขึ้นเวที...
-          </p>
-        ) : (
-          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-            {snapshot.stageContenders.map((contender) => {
-              const isBacked = playerState.backedPlayerId === contender.id;
-              return (
-                <button
-                  key={contender.id}
-                  type="button"
-                  onClick={() => {
-                    onBackPlayer(contender.id);
-                    setGiftTargetId(contender.id);
-                  }}
-                  className={`w-full rounded-xl border px-3 py-2.5 text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
-                    isBacked
-                      ? 'border-[#f4d0a4] bg-[#5c244c]/50'
-                      : 'border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-slate-50 dark:bg-[#110711] hover:border-slate-300 dark:hover:border-[#f4d0a4]/35'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="font-mono-num text-xs font-bold text-slate-500 dark:text-[#f4d0a4]/70 w-6 shrink-0">
-                      #{contender.rank}
-                    </span>
-                    <span className="text-lg shrink-0">{contender.avatar}</span>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-display text-sm font-bold text-slate-900 dark:text-[#f8eff6] truncate">
-                          {contender.nickname}
-                        </span>
-                        {contender.savedByAudience && (
-                          <span className="rounded-full bg-[#f4d0a4]/20 px-1.5 py-0.5 text-[9px] font-bold text-[#f4d0a4] shrink-0">
-                            Saved
-                          </span>
-                        )}
-                        {contender.shieldActive && (
-                          <Shield className="h-3 w-3 text-[#06D6A0] shrink-0" />
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-[#f8eff6]/65">
-                        <span className="font-mono-num">{contender.score.toLocaleString()} pts</span>
-                        <span>·</span>
-                        <span>❤️ {contender.cheerCount}</span>
-                        <span>·</span>
-                        <span>🎁 {contender.giftScore ?? 0}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                      isBacked
-                        ? 'bar-gold-gradient text-[#250f22]'
-                        : 'bg-slate-200 dark:bg-[#281628] text-slate-700 dark:text-[#f8eff6]/85'
-                    }`}
-                  >
-                    {isBacked ? 'กำลังเชียร์' : 'เลือกเชียร์'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </section>
 
       {/* Live Gift Ranking Bar (MVP สายเปย์) */}

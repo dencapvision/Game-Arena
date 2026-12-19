@@ -4,8 +4,10 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  Crown,
   Download,
   Flame,
+  Gift,
   Link2,
   LogOut,
   MessageCircle,
@@ -28,8 +30,11 @@ import {
   triggerHaptic,
 } from '../../lib/soundFx';
 import {
+  GIFT_META,
   PHASE_META,
+  type GiftType,
   type PlayerAIInsight,
+  type StageCutoff,
   type TeamId,
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
@@ -52,6 +57,28 @@ interface PlayerArenaViewProps {
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D'];
 const OPTION_ACCENTS = ['#FF4D6D', '#00E5FF', '#FFB703', '#06D6A0'];
+const CELEBRATE_GIFT_TYPES: GiftType[] = ['rose', 'coffee', 'diamond', 'crown'];
+
+const FINALIST_STAGE_BANNER: Record<
+  Exclude<StageCutoff, 'ALL'>,
+  { badge: string; title: string; subtitle: string }
+> = {
+  TOP_10: {
+    badge: '⭐ TOP 10 FINALIST · ผ่านเข้ารอบบนเวที',
+    title: '🏆 ยินดีด้วย! คุณคือ 1 ใน 10 ผู้ผ่านเข้ารอบชิง!',
+    subtitle: 'เตรียมนิ้วให้พร้อมบนเวที เมื่อวิทยากรเปิดรอบ ปุ่มเลือกการ์ดจะเด้งขึ้นมาทันที',
+  },
+  TOP_5: {
+    badge: '🔥 TOP 5 SEMI-FINALIST · รอบรองชนะเลิศ',
+    title: '🔥 ยินดีด้วย! คุณผ่านเข้าสู่รอบรอง Top 5!',
+    subtitle: 'เตรียมพร้อมโพสต์ท่าบนเวทีและเลือกท่าที่ใช่บนมือถือให้ทันเวลา',
+  },
+  TOP_3: {
+    badge: '👑 TOP 3 GRAND FINALIST · รอบชิงแชมป์',
+    title: '👑 ยินดีด้วย! คุณคือ 3 คนสุดท้ายรอบชิง Final Battle!',
+    subtitle: 'ตอบคำถามรอบตัดสินเพื่อชิงตำแหน่งแชมป์เปี้ยนอันดับ 1!',
+  },
+};
 
 const DISC_STANDARD_LABEL: Record<'D' | 'I' | 'S' | 'C', string> = {
   D: '🐂 D — THE BOSS : กระทิง Dominance',
@@ -148,18 +175,47 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
   const [sharedCardCopied, setSharedCardCopied] = useState(false);
   const [cardUploadError, setCardUploadError] = useState<string | null>(null);
   const [hypeTaps, setHypeTaps] = useState(0);
+  const [submitNotice, setSubmitNotice] = useState<string | null>(null);
+  const [celebrateGiftTargetId, setCelebrateGiftTargetId] = useState<string>('');
+  const [lastCelebrateGift, setLastCelebrateGift] = useState<GiftType | null>(null);
 
   const questionAppearRef = useRef<number>(Date.now());
   const prevSubStateRef = useRef<string>('');
+  const submitNoticeTimerRef = useRef<number | null>(null);
+  const celebrateGiftTimerRef = useRef<number | null>(null);
 
   const currentQuestion = snapshot?.currentQuestion ?? null;
 
-  // Reset optimistic state when question changes
+  useEffect(() => {
+    return () => {
+      if (submitNoticeTimerRef.current) window.clearTimeout(submitNoticeTimerRef.current);
+      if (celebrateGiftTimerRef.current) window.clearTimeout(celebrateGiftTimerRef.current);
+    };
+  }, []);
+
+  const showSubmitNotice = (msg: string) => {
+    setSubmitNotice(msg);
+    if (submitNoticeTimerRef.current) window.clearTimeout(submitNoticeTimerRef.current);
+    submitNoticeTimerRef.current = window.setTimeout(() => {
+      setSubmitNotice(null);
+      submitNoticeTimerRef.current = null;
+    }, 2200);
+  };
+
+  // Reset optimistic state when question changes or round restarts to INTRO
   useEffect(() => {
     setOptimisticOptionId(null);
     setTextInput('');
+    setSubmitNotice(null);
     questionAppearRef.current = Date.now();
-  }, [currentQuestion?.id, snapshot?.phase]);
+  }, [currentQuestion?.id, snapshot?.phase, snapshot?.questionIndex]);
+
+  useEffect(() => {
+    if (snapshot?.subState === 'INTRO') {
+      setOptimisticOptionId(null);
+      setTextInput('');
+    }
+  }, [snapshot?.subState]);
 
   useEffect(() => {
     setHypeTaps(0);
@@ -188,10 +244,14 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     if (optimisticOptionId || playerState?.hasAnsweredCurrent) return;
 
     const elapsed = Math.max(250, Date.now() - questionAppearRef.current);
+    const sent = sendAnswer(currentQuestion.id, optionId, elapsed, null);
+    if (!sent) {
+      showSubmitNotice('กำลังเชื่อมต่อสัญญาณ... กรุณากดส่งคำตอบใหม่อีกครั้ง');
+      return;
+    }
     setOptimisticOptionId(optionId);
     triggerHaptic(24);
     playTapSound();
-    sendAnswer(currentQuestion.id, optionId, elapsed, null);
   };
 
   const handleSubmitTextAnswer = (value: string) => {
@@ -202,18 +262,26 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     if (optimisticOptionId || playerState?.hasAnsweredCurrent) return;
 
     const elapsed = Math.max(250, Date.now() - questionAppearRef.current);
+    const sent = sendAnswer(currentQuestion.id, trimmed, elapsed, null);
+    if (!sent) {
+      showSubmitNotice('กำลังเชื่อมต่อสัญญาณ... กรุณากดส่งคำตอบใหม่อีกครั้ง');
+      return;
+    }
     setOptimisticOptionId(trimmed);
     triggerHaptic(24);
     playTapSound();
-    sendAnswer(currentQuestion.id, trimmed, elapsed, null);
   };
 
   const handleSelectDiscOption = (questionId: string, optionId: string) => {
     if (localDiscLocked[questionId]) return;
+    const sent = sendDiscAnswer(questionId, optionId);
+    if (!sent) {
+      showSubmitNotice('กำลังเชื่อมต่อสัญญาณ... กรุณากดเลือกใหม่อีกครั้ง');
+      return;
+    }
     setLocalDiscLocked((prev) => ({ ...prev, [questionId]: optionId }));
     triggerHaptic(18);
     playTapSound();
-    sendDiscAnswer(questionId, optionId);
     window.setTimeout(() => {
       setLocalDiscIdx((i) => i + 1);
     }, 180);
@@ -313,6 +381,52 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
     playerState.discAnsweredCount >= discTotal || localDiscIdx >= discTotal;
   const activeDiscQ = discQuestions[Math.min(localDiscIdx, Math.max(0, discQuestions.length - 1))];
 
+  const isAudienceMode =
+    !playerState.isOnStage &&
+    snapshot.stageCutoff !== 'ALL' &&
+    snapshot.phase !== 'LOBBY' &&
+    snapshot.phase !== 'DISC_TEST' &&
+    snapshot.phase !== 'CELEBRATE_REVEAL';
+
+  const isQualifiedFinalist =
+    playerState.isOnStage &&
+    snapshot.stageCutoff !== 'ALL' &&
+    snapshot.phase !== 'LOBBY' &&
+    snapshot.phase !== 'DISC_TEST' &&
+    snapshot.phase !== 'CELEBRATE_REVEAL';
+
+  const activeRespondentPool =
+    snapshot.stageCutoff !== 'ALL' && snapshot.stageContenders.length > 0
+      ? snapshot.stageContenders.length
+      : snapshot.playerCount;
+
+  const celebrateGiftRecipients =
+    snapshot.top10Winners.length > 0
+      ? snapshot.top10Winners.slice(0, 3)
+      : snapshot.stageContenders.slice(0, 3);
+
+  const activeCelebrateGiftTarget =
+    celebrateGiftRecipients.find((w) => w.id === celebrateGiftTargetId) ??
+    celebrateGiftRecipients[0] ??
+    null;
+
+  const handleCelebrateGift = (giftType: GiftType) => {
+    if (!activeCelebrateGiftTarget) return;
+    const sent = sendGift(activeCelebrateGiftTarget.id, giftType);
+    if (!sent) {
+      showSubmitNotice('กำลังเชื่อมต่อสัญญาณ... กรุณาลองส่งของขวัญใหม่อีกครั้ง');
+      return;
+    }
+    triggerHaptic(18);
+    playTapSound();
+    setLastCelebrateGift(giftType);
+    if (celebrateGiftTimerRef.current) window.clearTimeout(celebrateGiftTimerRef.current);
+    celebrateGiftTimerRef.current = window.setTimeout(() => {
+      setLastCelebrateGift(null);
+      celebrateGiftTimerRef.current = null;
+    }, 380);
+  };
+
   return (
     <div className="player-viewport-lock flex flex-col bg-[#F8FAFC] dark:bg-[#110711] text-slate-900 dark:text-[#f8eff6] overflow-hidden">
       {/* Compact Top HUD Bar (<= 56px to respect 15% mobile sticky cap) */}
@@ -329,6 +443,16 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               <span className="font-bold text-amber-700 dark:text-[#FFE4B5]">Solo Rank</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-num font-extrabold">#{playerState.rank}</span>
+              {isQualifiedFinalist && (
+                <span className="rounded-full bg-[#06D6A0]/20 border border-[#06D6A0]/45 px-1.5 py-0.5 text-[10px] font-extrabold text-[#06D6A0]">
+                  ⭐ FINALIST
+                </span>
+              )}
+              {isAudienceMode && (
+                <span className="rounded-full bg-[#ff7597]/20 border border-[#ff7597]/45 px-1.5 py-0.5 text-[10px] font-extrabold text-[#ff7597]">
+                  📣 กองเชียร์
+                </span>
+              )}
               {(playerState.employeeId || employeeId) && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -380,7 +504,13 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
 
       {/* Main Content Area — Scrollable Stretch Zone + Thumb-Zone Controls */}
       <main className="flex-1 flex flex-col overflow-y-auto px-4 py-4 max-w-xl w-full mx-auto">
-        {!playerState.isOnStage && snapshot.stageCutoff !== 'ALL' ? (
+        {submitNotice && !isAudienceMode && (
+          <div className="mb-3 rounded-xl border border-[#FFB703]/50 bg-[#FFB703]/15 px-3 py-2 text-center text-xs font-bold text-[#FFB703]">
+            {submitNotice}
+          </div>
+        )}
+
+        {isAudienceMode ? (
           <AudienceCheerView
             snapshot={snapshot}
             playerState={playerState}
@@ -594,6 +724,22 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
               {/* Phase INTRO: Welcome + Rules Recap + Hype */}
               {snapshot.subState === 'INTRO' && (
                 <div className="flex-1 flex flex-col justify-center gap-4 py-2">
+                  {/* Prominent Finalist Qualification Banner for Top 10 / Top 5 / Top 3 */}
+                  {isQualifiedFinalist && snapshot.stageCutoff !== 'ALL' && (
+                    <div className="rounded-2xl border-2 border-[#06D6A0]/70 bg-gradient-to-r from-[#06D6A0]/20 via-[#1d101d] to-[#f4d0a4]/20 p-4 text-center space-y-1.5 shadow-lg">
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-[#06D6A0]/20 border border-[#06D6A0]/50 px-3 py-0.5 text-[11px] font-extrabold text-[#06D6A0]">
+                        <Crown className="h-3.5 w-3.5" />
+                        <span>{FINALIST_STAGE_BANNER[snapshot.stageCutoff].badge}</span>
+                      </div>
+                      <h3 className="font-display text-lg sm:text-xl font-extrabold text-white">
+                        {FINALIST_STAGE_BANNER[snapshot.stageCutoff].title}
+                      </h3>
+                      <p className="text-xs sm:text-sm font-medium text-[#f8eff6]/85">
+                        {FINALIST_STAGE_BANNER[snapshot.stageCutoff].subtitle}
+                      </p>
+                    </div>
+                  )}
+
                   <div className="hero-prism-bg w-full rounded-3xl p-5 sm:p-6 space-y-4">
                     {/* 1. Welcome Header */}
                     <div className="flex items-center justify-between gap-3 pb-3 border-b border-[rgba(244,208,164,0.14)]">
@@ -721,7 +867,39 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                 </div>
               )}
 
+              {/* Countdown / Locked intermission states (never blank) */}
+              {(snapshot.subState === 'COUNTDOWN' || snapshot.subState === 'LOCKED') && (
+                <div className="flex-1 flex flex-col items-center justify-center text-center">
+                  <div className="w-full rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-6 space-y-2">
+                    <div className="text-xs font-bold uppercase tracking-wider text-[#f4d0a4]">
+                      {phaseMeta.label}
+                    </div>
+                    <h2 className="font-display text-2xl font-extrabold">
+                      {snapshot.subState === 'LOCKED'
+                        ? '🔒 ล็อกคำตอบแล้ว!'
+                        : '⏳ เตรียมพร้อมเริ่มรอบ...'}
+                    </h2>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">
+                      {snapshot.subState === 'LOCKED'
+                        ? 'เงยหน้ามองจอใหญ่ ลุ้นเฉลยและคะแนนพร้อมกัน!'
+                        : 'จับตาดูจอใหญ่ ปุ่มคำตอบจะปรากฏขึ้นในอีกสักครู่'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Active Question + Thumb-Zone Controls */}
+              {snapshot.subState === 'ACTIVE' && !currentQuestion && (
+                <div className="flex-1 flex flex-col items-center justify-center text-center">
+                  <div className="w-full rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-6">
+                    <RefreshCw className="mx-auto h-7 w-7 animate-spin text-[#f4d0a4]" />
+                    <p className="mt-3 font-display text-base font-bold">
+                      กำลังเตรียมคำถามรอบถัดไป...
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {snapshot.subState === 'ACTIVE' && currentQuestion && (
                 <>
                   <div>
@@ -803,7 +981,7 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                         </div>
                         <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                           ลุ้นเฉลยและคะแนนสดบนจอใหญ่พร้อมกัน (ตอบแล้ว{' '}
-                          {snapshot.questionStats.totalResponses}/{snapshot.playerCount} คน)
+                          {snapshot.questionStats.totalResponses}/{activeRespondentPool} คน)
                         </p>
                       </div>
                     ) : currentQuestion.inputMode === 'word_cloud' ||
@@ -1056,6 +1234,25 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
                       {playerState.lastRoundNote ?? 'รอข้อถัดไปจากวิทยากร'}
                     </p>
 
+                    {currentQuestion?.correctOptionId && snapshot.phase !== 'LUCKY_DRAW' && (() => {
+                      const correctOpt = currentQuestion.options.find(
+                        (o) => o.id === currentQuestion.correctOptionId
+                      );
+                      if (!correctOpt) return null;
+                      return (
+                        <div className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-[#06D6A0]/40 bg-[#06D6A0]/10 px-3.5 py-2 text-xs font-bold text-[#06D6A0]">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          <span>เฉลย: {correctOpt.label}</span>
+                        </div>
+                      );
+                    })()}
+
+                    {snapshot.phase === 'POSE_GAME' && playerState.isOnStage && (
+                      <div className="mt-3 rounded-xl border border-[#f4d0a4]/50 bg-[#5c244c]/50 px-3.5 py-2 text-xs font-extrabold text-[#f4d0a4]">
+                        👑 คุณผ่านเข้าสู่รอบชิง Top 3 Final Battle แล้ว!
+                      </div>
+                    )}
+
                     {currentQuestion?.revealImageUrl && (
                       <div className="mt-4 overflow-hidden rounded-xl border border-[#06D6A0]/35 bg-[#110711] p-2">
                         <img
@@ -1095,6 +1292,115 @@ export const PlayerArenaView: React.FC<PlayerArenaViewProps> = ({
         {/* ==================== CELEBRATE & HYBRID DISC FINAL CARD ==================== */}
         {snapshot.phase === 'CELEBRATE_REVEAL' && (
           <div className="space-y-4 pb-6">
+            {/* Champion & Personal Celebration Banner */}
+            <section className="hero-prism-bg rounded-2xl border-2 border-[#f4d0a4]/60 p-5 text-center space-y-3">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f4d0a4]/60 bg-[#2d112b] px-3.5 py-1 text-xs font-extrabold text-[#FFE4B5]">
+                <Trophy className="h-3.5 w-3.5 text-[#FFB703]" />
+                <span>07 CELEBRATE &amp; DISC REVEAL</span>
+              </div>
+
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+                {playerState.rank === 1
+                  ? '👑 ยินดีด้วย! คุณคือแชมป์เปี้ยนอันดับ 1!'
+                  : playerState.rank <= 3
+                  ? `🏆 สุดยอด! คุณคว้ารางวัลอันดับ #${playerState.rank}!`
+                  : playerState.rank <= 10
+                  ? `🌟 เยี่ยมมาก! คุณติดอันดับ Top 10 (#${playerState.rank})`
+                  : '🎉 ขอบคุณที่ร่วมสนุกใน Game Arena!'}
+              </h2>
+
+              {snapshot.top10Winners[0] && (
+                <div className="rounded-xl border border-[#f4d0a4]/35 bg-[#120713]/85 px-4 py-2.5 inline-flex flex-wrap items-center justify-center gap-2 text-sm">
+                  <span className="text-[#f4d0a4] font-bold">👑 แชมป์ประจำสนาม:</span>
+                  <span className="font-display font-extrabold text-white">
+                    {snapshot.top10Winners[0].avatar} {snapshot.top10Winners[0].nickname}
+                  </span>
+                  <span className="font-mono-num text-xs font-bold text-[#06D6A0]">
+                    {snapshot.top10Winners[0].score.toLocaleString()} pts
+                  </span>
+                </div>
+              )}
+
+              {(playerState.supporterScore > 0 || playerState.giftScoreSent > 0) && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="rounded-xl border border-[#f4d0a4]/25 bg-[#120713]/75 px-3 py-2">
+                    <div className="text-[10px] font-semibold text-[#f4d0a4]/80">คะแนนทายแชมป์สะสม</div>
+                    <div className="font-mono-num text-sm font-extrabold text-[#f4d0a4]">
+                      {playerState.supporterScore.toLocaleString()} pts
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-[#ff7597]/30 bg-[#120713]/75 px-3 py-2">
+                    <div className="text-[10px] font-semibold text-[#ff7597]/85">คะแนนสายเปย์สะสม</div>
+                    <div className="font-mono-num text-sm font-extrabold text-[#ff7597]">
+                      {playerState.giftScoreSent.toLocaleString()} pts
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Celebratory Gift Bar for Champion / Top 3 */}
+              {celebrateGiftRecipients.length > 0 && (
+                <div className="pt-2 border-t border-[rgba(244,208,164,0.18)] space-y-2 text-left">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-[#ff7597]">
+                      <Gift className="h-3.5 w-3.5" />
+                      <span>กดเปย์ฉลองแชมป์ / Top 3</span>
+                    </span>
+                    {activeCelebrateGiftTarget && (
+                      <span className="font-semibold text-[#f4d0a4] truncate">
+                        ให้ {activeCelebrateGiftTarget.avatar} {activeCelebrateGiftTarget.nickname}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                    {celebrateGiftRecipients.map((w) => {
+                      const selected = activeCelebrateGiftTarget?.id === w.id;
+                      return (
+                        <button
+                          key={w.id}
+                          type="button"
+                          onClick={() => setCelebrateGiftTargetId(w.id)}
+                          className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold cursor-pointer ${
+                            selected
+                              ? 'border-[#ff7597] bg-[#ff7597]/25 text-white'
+                              : 'border-[rgba(244,208,164,0.2)] bg-[#120713]/75 text-[#f8eff6]/80'
+                          }`}
+                        >
+                          <span className="font-mono-num text-[10px] text-[#f4d0a4]">#{w.rank}</span>
+                          <span>{w.avatar}</span>
+                          <span className="max-w-[84px] truncate">{w.nickname}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {CELEBRATE_GIFT_TYPES.map((gt) => {
+                      const meta = GIFT_META[gt];
+                      const active = lastCelebrateGift === gt;
+                      return (
+                        <button
+                          key={gt}
+                          type="button"
+                          onClick={() => handleCelebrateGift(gt)}
+                          className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border py-2 px-1 transition-all active:scale-90 cursor-pointer ${
+                            active
+                              ? 'scale-105 bg-[#ff7597]/20'
+                              : 'border-[rgba(244,208,164,0.2)] bg-[#120713]/80 hover:border-[#ff7597]/60'
+                          }`}
+                          style={active ? { borderColor: meta.color } : undefined}
+                        >
+                          <span className="text-xl leading-none">{meta.emoji}</span>
+                          <span className="font-mono-num text-[10px] font-extrabold" style={{ color: meta.color }}>
+                            +{meta.points}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+
             <div className="rounded-2xl border border-slate-200 dark:border-[rgba(244,208,164,0.14)] bg-white dark:bg-[#1d101d] p-5 text-center">
               {/* 1-Card Individual Characteristics Summary ("การ์ดสรุปคุณลักษณะเฉพาะตัว") */}
               <div className="mb-3 flex items-center justify-between gap-2 text-xs font-bold text-[#d49b6a] dark:text-[#f4d0a4]">

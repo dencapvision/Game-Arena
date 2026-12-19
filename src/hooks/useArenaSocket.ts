@@ -110,26 +110,34 @@ export function useArenaSocket(params: JoinParams | null) {
             ? current.playerToken ?? getSavedPlayerToken(current.roomId) ?? undefined
             : undefined;
 
-        ws.send(
-          JSON.stringify({
-            t: 'JOIN',
-            r: current.roomId,
-            role: current.role,
-            tk: storedToken,
-            n: current.nickname,
-            fn: current.fullName,
-            fullName: current.fullName,
-            eid: current.employeeId,
-            employeeId: current.employeeId,
-            tm: current.teamId ?? 'cyan',
-            av: current.avatar,
-          })
-        );
+        try {
+          ws.send(
+            JSON.stringify({
+              t: 'JOIN',
+              r: current.roomId,
+              role: current.role,
+              tk: storedToken,
+              n: current.nickname,
+              fn: current.fullName,
+              fullName: current.fullName,
+              eid: current.employeeId,
+              employeeId: current.employeeId,
+              tm: current.teamId ?? 'cyan',
+              av: current.avatar,
+            })
+          );
+        } catch {
+          // Socket closed before JOIN could flush; onclose will trigger reconnect
+        }
 
         if (heartbeatTimerRef.current) window.clearInterval(heartbeatTimerRef.current);
         heartbeatTimerRef.current = window.setInterval(() => {
           if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ t: 'PING' }));
+            try {
+              ws.send(JSON.stringify({ t: 'PING' }));
+            } catch {
+              // Ignore dead-socket heartbeat error; onclose will reconnect
+            }
           }
         }, 15000);
       };
