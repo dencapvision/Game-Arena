@@ -107,6 +107,74 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
   const prevPowerUpIdRef = useRef<string>('');
   const playedAudioQRef = useRef<string>('');
 
+  type FloatingGiftToast = NonNullable<typeof snapshot>['recentGifts'][number] & { expiresAt: number };
+  type FloatingCheerToast = NonNullable<typeof snapshot>['audienceCheers'][number] & { expiresAt: number };
+  const [floatingGifts, setFloatingGifts] = useState<FloatingGiftToast[]>([]);
+  const [floatingCheers, setFloatingCheers] = useState<FloatingCheerToast[]>([]);
+  const seenToastIdsRef = useRef<Set<string>>(new Set());
+  const lastToastPhaseRef = useRef<string>('');
+
+  // Clear floating toasts on phase change & enqueue only newly arrived gifts/cheers with 4.5s TTL
+  useEffect(() => {
+    if (!snapshot) return;
+    const now = Date.now();
+    const TOAST_TTL_MS = 4500;
+
+    if (lastToastPhaseRef.current && lastToastPhaseRef.current !== snapshot.phase) {
+      setFloatingGifts([]);
+      setFloatingCheers([]);
+    }
+    lastToastPhaseRef.current = snapshot.phase;
+
+    const newGifts: FloatingGiftToast[] = [];
+    for (const g of snapshot.recentGifts ?? []) {
+      const key = `g:${g.id}`;
+      if (!seenToastIdsRef.current.has(key)) {
+        seenToastIdsRef.current.add(key);
+        newGifts.push({ ...g, expiresAt: now + TOAST_TTL_MS });
+      }
+    }
+    if (newGifts.length > 0) {
+      setFloatingGifts((prev) => [...prev.filter((x) => x.expiresAt > now), ...newGifts].slice(-3));
+    }
+
+    const newCheers: FloatingCheerToast[] = [];
+    for (const c of snapshot.audienceCheers) {
+      const key = `c:${c.id}`;
+      if (!seenToastIdsRef.current.has(key)) {
+        seenToastIdsRef.current.add(key);
+        newCheers.push({ ...c, expiresAt: now + TOAST_TTL_MS });
+      }
+    }
+    if (newCheers.length > 0) {
+      setFloatingCheers((prev) => [...prev.filter((x) => x.expiresAt > now), ...newCheers].slice(-4));
+    }
+
+    if (seenToastIdsRef.current.size > 300) {
+      const activeKeys = new Set<string>();
+      for (const g of snapshot.recentGifts ?? []) activeKeys.add(`g:${g.id}`);
+      for (const c of snapshot.audienceCheers) activeKeys.add(`c:${c.id}`);
+      seenToastIdsRef.current = activeKeys;
+    }
+  }, [snapshot]);
+
+  // Auto-expire floating gift/cheer toasts cleanly without per-item timeout leaks
+  useEffect(() => {
+    if (floatingGifts.length === 0 && floatingCheers.length === 0) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setFloatingGifts((prev) => {
+        const next = prev.filter((x) => x.expiresAt > now);
+        return next.length === prev.length ? prev : next;
+      });
+      setFloatingCheers((prev) => {
+        const next = prev.filter((x) => x.expiresAt > now);
+        return next.length === prev.length ? prev : next;
+      });
+    }, 400);
+    return () => window.clearInterval(timer);
+  }, [floatingGifts.length, floatingCheers.length]);
+
   const joinUrl = useMemo(() => {
     if (typeof window === 'undefined') return '';
     return `${window.location.origin}/?join=${roomId}`;
@@ -339,7 +407,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
       </header>
 
       {/* Main Projector Stage Canvas */}
-      <main className="flex-1 mx-auto w-full max-w-[1440px] px-6 lg:px-10 py-8 flex flex-col justify-center">
+      <main className="flex-1 mx-auto w-full max-w-[1440px] px-6 lg:px-10 py-5 lg:py-6 flex flex-col justify-center">
         {/* ==================== STAGE: LOBBY (QR + PIN + SOLO CONTENDERS) ==================== */}
         {snapshot.phase === 'LOBBY' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
@@ -629,6 +697,13 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   })}
                 </div>
               </div>
+
+              {snapshot.subState === 'ACTIVE' && (
+                <ArenaInstinctPulseStrip
+                  discDistribution={snapshot.discDistribution}
+                  discPulse={snapshot.discPulse}
+                />
+              )}
             </div>
           );
         })()}
@@ -718,40 +793,215 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Dedicated 05B Pose Match Challenge Stage Guide Banner */}
-                  {snapshot.phase === 'POSE_GAME' && currentQuestion.imageUrl && (
-                    <div className="hero-prism-bg border-2 border-[#f4d0a4]/45 rounded-3xl p-4 sm:p-5 shadow-2xl">
-                      <div className="mb-3 flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4]/50 bg-[#4a1b3d] px-4 py-1 text-sm font-extrabold text-[#f4d0a4]">
-                          <Sparkles className="h-4 w-4" />
-                          05B · POSE MATCH CHALLENGE STAGE GUIDE
-                        </span>
-                        <span className="text-sm font-bold text-white">
-                          ทำท่าให้เหมือนภาพต้นแบบบนเวที!
-                        </span>
+                  {/* Dedicated 05B Pose Match Challenge: Compact 16:9 Side-by-Side Layout */}
+                  {snapshot.phase === 'POSE_GAME' ? (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                      {/* Left: Pose Match Challenge Stage Guide */}
+                      <div className="lg:col-span-5 hero-prism-bg border-2 border-[#f4d0a4]/45 rounded-3xl p-4 flex flex-col justify-between shadow-2xl">
+                        <div className="mb-2.5 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4]/50 bg-[#4a1b3d] px-3.5 py-1 text-xs font-extrabold text-[#f4d0a4]">
+                            <Sparkles className="h-3.5 w-3.5" />
+                            05B · POSE MATCH GUIDE
+                          </span>
+                          <span className="text-xs font-bold text-white">
+                            ทำท่าให้เหมือนภาพต้นแบบ!
+                          </span>
+                        </div>
+                        {currentQuestion.imageUrl ? (
+                          <img
+                            src={currentQuestion.imageUrl}
+                            alt={currentQuestion.prompt}
+                            className="mx-auto max-h-[290px] xl:max-h-[330px] w-full rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#110711] object-contain shadow-xl"
+                          />
+                        ) : (
+                          <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-dashed border-[#f4d0a4]/35 bg-[#110711] min-h-[220px] text-base font-bold text-slate-200">
+                            เตรียมโพสท่าตามโจทย์บนเวที!
+                          </div>
+                        )}
                       </div>
-                      <img
-                        src={currentQuestion.imageUrl}
-                        alt={currentQuestion.prompt}
-                        className="mx-auto max-h-[420px] w-full rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#110711] object-contain shadow-2xl"
-                      />
-                    </div>
-                  )}
 
-                  {/* Visual Scenes (Challenge Mode + Crazy Choice image/video questions) */}
-                  {snapshot.phase !== 'POSE_GAME' &&
-                    (snapshot.phase === 'CHALLENGE_MODE' ||
-                      Boolean(currentQuestion.visualSceneId) ||
-                      Boolean(currentQuestion.imageUrl) ||
-                      Boolean(currentQuestion.revealImageUrl) ||
-                      Boolean(currentQuestion.videoUrl)) && (
-                    <div className="py-2">
-                      <ChallengeVisuals question={currentQuestion} subState={snapshot.subState} />
-                    </div>
-                  )}
+                      {/* Right: Stage Contenders + Cheer/Gift Bar (top) & A/B/C/D Options (bottom) */}
+                      <div className="lg:col-span-7 flex flex-col gap-3 justify-between">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-3.5 space-y-2 shadow-xl">
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="font-display text-sm font-extrabold text-[#f4d0a4] flex items-center gap-1.5">
+                                <Crown className="h-4 w-4 text-[#f4d0a4]" />
+                                Stage Contenders
+                              </h3>
+                              <span className="rounded-full border border-[#f4d0a4]/45 bg-[#4a1b3d] px-2.5 py-0.5 font-mono-num tabular-nums text-xs font-extrabold text-[#f4d0a4]">
+                                {snapshot.stageContenders.length} คน
+                              </span>
+                            </div>
+                            {snapshot.stageContenders.length === 0 ? (
+                              <div className="rounded-xl border border-dashed border-[#f4d0a4]/30 bg-[#110711] py-3 text-center text-xs font-semibold text-slate-200">
+                                รอผู้เข้าแข่งขันขึ้นเวที...
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-2 gap-1.5 max-h-[118px] overflow-y-auto pr-1">
+                                {snapshot.stageContenders.map((c) => (
+                                  <div
+                                    key={c.id}
+                                    className="flex items-center justify-between gap-1.5 rounded-xl border border-[#f4d0a4]/30 bg-[#110711] px-2.5 py-1.5"
+                                  >
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <span className="font-mono-num tabular-nums text-xs font-extrabold text-[#f4d0a4] shrink-0">
+                                        #{c.rank}
+                                      </span>
+                                      <span className="text-base shrink-0">{c.avatar}</span>
+                                      <span className="font-display text-xs font-bold text-white truncate">
+                                        {c.fullName ? `${c.nickname} ${c.fullName}` : c.nickname}
+                                      </span>
+                                    </div>
+                                    {c.cheerCount > 0 && (
+                                      <span className="font-mono-num tabular-nums text-[11px] font-extrabold text-[#ff7597] shrink-0">
+                                        ♥{c.cheerCount}
+                                      </span>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
 
-                  {/* Stage Contenders + Live TikTok-Style Cheer & Gift Bar during 05A LUCKY_DRAW & 05B POSE_GAME */}
-                  {(snapshot.phase === 'LUCKY_DRAW' || snapshot.phase === 'POSE_GAME') && (
+                          <div className="rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-3.5 space-y-2 shadow-xl">
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="font-display text-sm font-extrabold text-[#ff7597] flex items-center gap-1.5">
+                                <Gift className="h-4 w-4 text-[#ff7597]" />
+                                Live Cheer &amp; Gift
+                              </h3>
+                              <span className="font-mono-num tabular-nums text-xs font-bold text-[#f4d0a4]">
+                                ♥ {snapshot.audienceCheers.length}
+                              </span>
+                            </div>
+                            <div className="space-y-1.5">
+                              {(() => {
+                                const topGifters = (snapshot.topGifters ?? []).slice(0, 3);
+                                const maxGift = Math.max(1, ...topGifters.map((x) => x.giftScoreSent));
+                                return topGifters.map((g, idx) => {
+                                  const giftPct = Math.max(10, Math.round((g.giftScoreSent / maxGift) * 100));
+                                  return (
+                                    <div
+                                      key={g.id}
+                                      className="rounded-lg border border-[#f4d0a4]/25 bg-[#110711] px-2.5 py-1.5 text-xs space-y-1"
+                                    >
+                                      <div className="flex items-center justify-between gap-1.5">
+                                        <span className="font-bold text-white truncate">
+                                          #{idx + 1} {g.avatar} {g.nickname}
+                                        </span>
+                                        <span className="font-mono-num tabular-nums font-extrabold text-[#f4d0a4] shrink-0">
+                                          💎 {g.giftScoreSent.toLocaleString()}
+                                        </span>
+                                      </div>
+                                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#2a1829]">
+                                        <div
+                                          className={`h-full rounded-full transition-all duration-500 ${
+                                            idx === 0 ? 'bar-gold-gradient' : 'bar-pink-gradient'
+                                          }`}
+                                          style={{ width: `${giftPct}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                  );
+                                });
+                              })()}
+                              {(snapshot.topGifters ?? []).length === 0 && (
+                                <div className="py-3 text-center text-xs font-medium text-slate-200">
+                                  ส่ง ❤️ 🔥 👏 และ 🌹 ☕ 💎 👑 ขึ้นจอสดได้เลย!
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {snapshot.subState !== 'MEMORY_PREVIEW' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {currentQuestion.options.map((opt, idx) => {
+                              const count = snapshot.questionStats.optionCounts[opt.id] ?? 0;
+                              const totalAns = Math.max(1, snapshot.questionStats.totalResponses);
+                              const pct = Math.round((count / totalAns) * 100);
+                              const isCorrect =
+                                snapshot.subState === 'REVEAL' &&
+                                currentQuestion.correctOptionId === opt.id;
+                              const dimmed =
+                                snapshot.subState === 'REVEAL' && !isCorrect;
+
+                              return (
+                                <div
+                                  key={opt.id}
+                                  className={`relative overflow-hidden rounded-2xl border-2 p-3.5 transition-all duration-300 shadow-lg ${
+                                    isCorrect
+                                      ? 'border-[#06D6A0] bg-[#0a2920] shadow-[0_0_25px_rgba(6,214,160,0.3)]'
+                                      : dimmed
+                                      ? 'border-slate-600 bg-[#150b15]'
+                                      : 'border-[#f4d0a4]/35 bg-[#1d101d]'
+                                  } ${dimmed ? 'opacity-75' : 'opacity-100'}`}
+                                >
+                                  {snapshot.subState === 'REVEAL' && (
+                                    <div
+                                      className="absolute inset-y-0 left-0 opacity-25 transition-all duration-700"
+                                      style={{
+                                        width: `${pct}%`,
+                                        backgroundColor: isCorrect
+                                          ? '#06D6A0'
+                                          : OPTION_COLORS[idx % OPTION_COLORS.length],
+                                      }}
+                                    />
+                                  )}
+                                  <div className="relative flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <span
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-display text-xl font-extrabold text-[#090D16] shadow-md"
+                                        style={{
+                                          backgroundColor: OPTION_COLORS[idx % OPTION_COLORS.length],
+                                        }}
+                                      >
+                                        {opt.emoji ?? OPTION_KEYS[idx]}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <div className="font-display text-lg lg:text-xl font-extrabold leading-snug text-white">
+                                          {opt.label}
+                                        </div>
+                                        {isCorrect && (
+                                          <div className="text-xs font-extrabold text-[#06D6A0]">
+                                            คำตอบที่ถูกต้อง!
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                    {snapshot.subState === 'REVEAL' && (
+                                      <div className="text-right shrink-0">
+                                        <div className="font-display text-2xl font-extrabold tabular-nums text-white">
+                                          {pct}%
+                                        </div>
+                                        <div className="font-mono-num tabular-nums text-xs font-bold text-slate-200">
+                                          {count} คน
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Visual Scenes (Challenge Mode + Crazy Choice image/video questions) */}
+                      {(snapshot.phase === 'CHALLENGE_MODE' ||
+                        Boolean(currentQuestion.visualSceneId) ||
+                        Boolean(currentQuestion.imageUrl) ||
+                        Boolean(currentQuestion.revealImageUrl) ||
+                        Boolean(currentQuestion.videoUrl)) && (
+                        <div className="py-2">
+                          <ChallengeVisuals question={currentQuestion} subState={snapshot.subState} />
+                        </div>
+                      )}
+
+                      {/* Stage Contenders + Live TikTok-Style Cheer & Gift Bar during 05A LUCKY_DRAW */}
+                      {snapshot.phase === 'LUCKY_DRAW' && (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                       <div className="lg:col-span-7 rounded-3xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-5 space-y-3 shadow-2xl">
                         <div className="flex items-center justify-between gap-2">
@@ -865,7 +1115,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                     </div>
                   )}
 
-                  {/* Live Slido-Style Word Cloud / Open Text Wall OR 4 Choices Grid */}
+                  {/* Live Slido-Style Word Cloud / Open Text Wall OR 4 Choices Grid (non-POSE_GAME) */}
                   {snapshot.subState !== 'MEMORY_PREVIEW' &&
                     (currentQuestion.inputMode === 'word_cloud' ? (
                       <WordCloudWall
@@ -1082,21 +1332,10 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                       })}
                       </div>
                     ))}
-                  {/* Live Arena 4-Direction Instinct Pulse between/during rounds */}
-                  {snapshot.subState === 'REVEAL' && (
-                    <ArenaInstinctPulseStrip
-                      discDistribution={snapshot.discDistribution}
-                      discPulse={snapshot.discPulse}
-                    />
+                    </>
                   )}
                 </>
               ) : null}
-              {snapshot.subState === 'INTRO' && (
-                <ArenaInstinctPulseStrip
-                  discDistribution={snapshot.discDistribution}
-                  discPulse={snapshot.discPulse}
-                />
-              )}
             </div>
           )}
 
@@ -1395,11 +1634,6 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 player={snapshot.moments.luckyPlayer}
               />
             </div>
-
-            <ArenaInstinctPulseStrip
-              discDistribution={snapshot.discDistribution}
-              discPulse={snapshot.discPulse}
-            />
           </div>
         )}
 
@@ -1716,10 +1950,10 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
         )}
       </main>
 
-      {/* Live Floating Gifts & Cheer Emojis Overlay */}
-      {((snapshot.recentGifts ?? []).length > 0 || snapshot.audienceCheers.length > 0) && (
+      {/* Live Floating Gifts & Cheer Emojis Overlay (TTL auto-dismiss) */}
+      {(floatingGifts.length > 0 || floatingCheers.length > 0) && (
         <div className="pointer-events-none fixed bottom-5 right-5 z-30 flex flex-col items-end gap-2 max-w-sm">
-          {(snapshot.recentGifts ?? []).slice(-3).map((gift) => {
+          {floatingGifts.map((gift) => {
             const gMeta = GIFT_META[gift.giftType];
             return (
               <div
@@ -1739,7 +1973,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               </div>
             );
           })}
-          {snapshot.audienceCheers.slice(-4).map((cheer) => (
+          {floatingCheers.map((cheer) => (
             <div
               key={cheer.id}
               className="inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4]/35 bg-[#1d101d] px-4 py-2 text-sm shadow-xl"
