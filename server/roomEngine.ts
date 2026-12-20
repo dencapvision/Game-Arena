@@ -137,13 +137,49 @@ function generateRoomPin(existing: Set<string>): string {
   return String(Date.now()).slice(-6);
 }
 
+export interface PersistedRoomState {
+  version: 1;
+  roomId: string;
+  roomName: string;
+  createdAt: number;
+  phase: ArenaPhase;
+  subState: QuestionSubState;
+  questionIndex: number;
+  soloMode: boolean;
+  stageCutoff: StageCutoff;
+  stageContenderIds: string[];
+  championBonusAwarded: boolean;
+  poseExecutiveOptionId: string | null;
+  championDrawWinnerId: string | null;
+  poseAwardedPlayerIds: string[];
+  savedByAudienceIds: string[];
+  playerShields: string[];
+  teamShields: Record<TeamId, boolean>;
+  teamBonusScore: Record<TeamId, number>;
+  playerBackedId: Array<[string, string]>;
+  playerSupporterScore: Array<[string, number]>;
+  playerCheersSent: Array<[string, number]>;
+  playerGiftScoreSent: Array<[string, number]>;
+  playerGiftScoreReceived: Array<[string, number]>;
+  playerLastGiftTargetName: Array<[string, string]>;
+  contenderCheerCounts: Array<[string, number]>;
+  tokenToPlayerId: Array<[string, string]>;
+  players: PlayerRecord[];
+}
+
 export class ArenaRoomManager {
   private rooms = new Map<string, ActiveRoom>();
   private socketIndex = new Map<SocketLike, ClientSocketMeta>();
   private broadcastInterval: ReturnType<typeof setInterval> | null = null;
   private timerInterval: ReturnType<typeof setInterval> | null = null;
+  private onRoomsDirtyFlushed?: (roomIds: string[]) => void;
 
-  constructor(options?: { autoStartTimers?: boolean; defaultRoomPin?: string | null }) {
+  constructor(options?: {
+    autoStartTimers?: boolean;
+    defaultRoomPin?: string | null;
+    onRoomsDirtyFlushed?: (roomIds: string[]) => void;
+  }) {
+    this.onRoomsDirtyFlushed = options?.onRoomsDirtyFlushed;
     const defaultPin =
       options?.defaultRoomPin === undefined ? '888888' : options.defaultRoomPin;
     if (defaultPin) {
@@ -2739,8 +2775,10 @@ export class ArenaRoomManager {
   }
 
   private flushDirtyRooms(): void {
+    const flushedRoomIds: string[] = [];
     for (const room of this.rooms.values()) {
       if (!room.dirty && room.dirtyPlayers.size === 0) continue;
+      flushedRoomIds.push(room.roomId);
 
       const snapshotStr = room.dirty
         ? JSON.stringify({ t: 'S', d: this.buildPublicSnapshot(room) })
@@ -2780,6 +2818,10 @@ export class ArenaRoomManager {
 
       room.dirty = false;
       room.dirtyPlayers.clear();
+    }
+
+    if (flushedRoomIds.length > 0 && this.onRoomsDirtyFlushed) {
+      this.onRoomsDirtyFlushed(flushedRoomIds);
     }
   }
 
@@ -2933,6 +2975,84 @@ export class ArenaRoomManager {
 
       room.botTimers.push(timer);
     }
+  }
+
+  public exportPersistedRoomState(roomId: string): PersistedRoomState | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    return {
+      version: 1,
+      roomId: room.roomId,
+      roomName: room.roomName,
+      createdAt: room.createdAt,
+      phase: room.phase,
+      subState: room.subState,
+      questionIndex: room.questionIndex,
+      soloMode: room.soloMode,
+      stageCutoff: room.stageCutoff,
+      stageContenderIds: [...room.stageContenderIds],
+      championBonusAwarded: room.championBonusAwarded,
+      poseExecutiveOptionId: room.poseExecutiveOptionId,
+      championDrawWinnerId: room.championDrawWinnerId,
+      poseAwardedPlayerIds: Array.from(room.poseAwardedPlayerIds),
+      savedByAudienceIds: Array.from(room.savedByAudienceIds),
+      playerShields: Array.from(room.playerShields),
+      teamShields: { ...room.teamShields },
+      teamBonusScore: { ...room.teamBonusScore },
+      playerBackedId: Array.from(room.playerBackedId.entries()),
+      playerSupporterScore: Array.from(room.playerSupporterScore.entries()),
+      playerCheersSent: Array.from(room.playerCheersSent.entries()),
+      playerGiftScoreSent: Array.from(room.playerGiftScoreSent.entries()),
+      playerGiftScoreReceived: Array.from(room.playerGiftScoreReceived.entries()),
+      playerLastGiftTargetName: Array.from(room.playerLastGiftTargetName.entries()),
+      contenderCheerCounts: Array.from(room.contenderCheerCounts.entries()),
+      tokenToPlayerId: Array.from(room.tokenToPlayerId.entries()),
+      players: Array.from(room.players.values()),
+    };
+  }
+
+  public importPersistedRoomState(data: PersistedRoomState): void {
+    if (!data || data.version !== 1 || !data.roomId) return;
+    if (!this.rooms.has(data.roomId)) {
+      this.createRoom(data.roomName || 'Electric Arena Workshop', data.roomId);
+    }
+    const room = this.rooms.get(data.roomId);
+    if (!room) return;
+    room.roomName = data.roomName || room.roomName;
+    room.createdAt = typeof data.createdAt === 'number' ? data.createdAt : room.createdAt;
+    room.phase = data.phase ?? room.phase;
+    room.subState = data.subState ?? room.subState;
+    room.questionIndex = typeof data.questionIndex === 'number' ? data.questionIndex : 0;
+    room.soloMode = typeof data.soloMode === 'boolean' ? data.soloMode : true;
+    room.stageCutoff = data.stageCutoff ?? 'ALL';
+    room.stageContenderIds = Array.isArray(data.stageContenderIds) ? [...data.stageContenderIds] : [];
+    room.championBonusAwarded = Boolean(data.championBonusAwarded);
+    room.poseExecutiveOptionId = data.poseExecutiveOptionId ?? null;
+    room.championDrawWinnerId = data.championDrawWinnerId ?? null;
+    room.poseAwardedPlayerIds = new Set(data.poseAwardedPlayerIds ?? []);
+    room.savedByAudienceIds = new Set(data.savedByAudienceIds ?? []);
+    room.playerShields = new Set(data.playerShields ?? []);
+    if (data.teamShields) room.teamShields = { ...data.teamShields };
+    if (data.teamBonusScore) room.teamBonusScore = { ...data.teamBonusScore };
+    room.playerBackedId = new Map(data.playerBackedId ?? []);
+    room.playerSupporterScore = new Map(data.playerSupporterScore ?? []);
+    room.playerCheersSent = new Map(data.playerCheersSent ?? []);
+    room.playerGiftScoreSent = new Map(data.playerGiftScoreSent ?? []);
+    room.playerGiftScoreReceived = new Map(data.playerGiftScoreReceived ?? []);
+    room.playerLastGiftTargetName = new Map(data.playerLastGiftTargetName ?? []);
+    room.contenderCheerCounts = new Map(data.contenderCheerCounts ?? []);
+    room.tokenToPlayerId = new Map(data.tokenToPlayerId ?? []);
+    room.players = new Map(
+      (data.players ?? []).map((p) => [
+        p.id,
+        {
+          ...p,
+          connected: false,
+        },
+      ])
+    );
+    this.recalculateRanks(room);
+    room.dirty = true;
   }
 
   private safeSend(ws: SocketLike, obj: unknown): void {

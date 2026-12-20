@@ -1,4 +1,4 @@
-import { ArenaRoomManager } from '../server/roomEngine.ts';
+import { ArenaRoomManager, type PersistedRoomState } from '../server/roomEngine.ts';
 import {
   DEFAULT_VOTE_TITLE,
   INITIAL_CONTESTANTS,
@@ -43,6 +43,13 @@ interface DOStorageAdapter extends StaffStorageAdapter {
 
 const CUSTOM_QUESTIONS_KEY = 'custom_questions';
 const VOTE_STATE_KEY = 'vote_state';
+const ROOM_META_KEY = 'persisted_room_meta_v1';
+const ROOM_PLAYERS_PREFIX = 'persisted_room_players_v1_';
+const PLAYERS_PER_CHUNK = 80;
+
+interface PersistedRoomMeta extends Omit<PersistedRoomState, 'players'> {
+  playerChunkCount: number;
+}
 
 export class GameRoomDO {
   private readonly roomManager: ArenaRoomManager;
@@ -50,7 +57,11 @@ export class GameRoomDO {
   private readonly env: WorkerEnv;
   private timersStarted = false;
   private customQuestionsLoaded = false;
+  private roomStateLoaded = false;
   private cachedCustomQuestions: ArenaQuestion[] | null = null;
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingPersistRoomIds = new Set<string>();
+  private persistInFlight = false;
 
   constructor(state: DurableObjectState, env: WorkerEnv) {
     this.state = state;
@@ -58,6 +69,11 @@ export class GameRoomDO {
     this.roomManager = new ArenaRoomManager({
       autoStartTimers: false,
       defaultRoomPin: null,
+      onRoomsDirtyFlushed: (roomIds) => {
+        for (const id of roomIds) {
+          this.schedulePersistRoomState(id);
+        }
+      },
     });
   }
 
@@ -131,6 +147,94 @@ export class GameRoomDO {
     }
 
     return normalized;
+  }
+
+  private schedulePersistRoomState(roomId: string): void {
+    this.pendingPersistRoomIds.add(roomId);
+    if (this.persistTimer) return;
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null;
+      const promise = this.flushPendingPersists();
+      if (typeof this.state.waitUntil === 'function') {
+        this.state.waitUntil(promise);
+      }
+    }, 1200);
+  }
+
+  private async flushPendingPersists(): Promise<void> {
+    if (this.persistInFlight || this.pendingPersistRoomIds.size === 0) return;
+    this.persistInFlight = true;
+    try {
+      while (this.pendingPersistRoomIds.size > 0) {
+        const ids = Array.from(this.pendingPersistRoomIds);
+        this.pendingPersistRoomIds.clear();
+        for (const roomId of ids) {
+          await this.persistRoomState(roomId);
+        }
+      }
+    } finally {
+      this.persistInFlight = false;
+    }
+  }
+
+  private async persistRoomState(roomId: string): Promise<void> {
+    const storage = this.getDOStorage();
+    if (!storage || typeof storage.put !== 'function') return;
+    const exported = this.roomManager.exportPersistedRoomState(roomId);
+    if (!exported) return;
+
+    const { players, ...rest } = exported;
+    const prevMeta =
+      typeof storage.get === 'function'
+        ? await storage.get<PersistedRoomMeta>(ROOM_META_KEY).catch(() => null)
+        : null;
+    const prevChunkCount = prevMeta?.playerChunkCount ?? 0;
+
+    const chunkCount = Math.ceil(players.length / PLAYERS_PER_CHUNK);
+    for (let i = 0; i < chunkCount; i++) {
+      const slice = players.slice(i * PLAYERS_PER_CHUNK, (i + 1) * PLAYERS_PER_CHUNK);
+      await storage.put(`${ROOM_PLAYERS_PREFIX}${i}`, slice);
+    }
+
+    if (typeof storage.delete === 'function' && prevChunkCount > chunkCount) {
+      for (let i = chunkCount; i < prevChunkCount; i++) {
+        await storage.delete(`${ROOM_PLAYERS_PREFIX}${i}`);
+      }
+    }
+
+    const meta: PersistedRoomMeta = {
+      ...rest,
+      playerChunkCount: chunkCount,
+    };
+    await storage.put(ROOM_META_KEY, meta);
+  }
+
+  private async ensureRoomStateLoaded(): Promise<void> {
+    if (this.roomStateLoaded) return;
+    this.roomStateLoaded = true;
+    const storage = this.getDOStorage();
+    if (!storage || typeof storage.get !== 'function') return;
+
+    const meta = await storage.get<PersistedRoomMeta>(ROOM_META_KEY);
+    if (!meta || meta.version !== 1 || !meta.roomId) return;
+
+    const players: PlayerRecord[] = [];
+    const chunkCount = Math.max(0, Number(meta.playerChunkCount ?? 0));
+    for (let i = 0; i < chunkCount; i++) {
+      const chunk = await storage.get<PlayerRecord[]>(`${ROOM_PLAYERS_PREFIX}${i}`);
+      if (Array.isArray(chunk)) {
+        players.push(...chunk);
+      }
+    }
+
+    const fullState: PersistedRoomState = {
+      ...meta,
+      players,
+    };
+    this.roomManager.importPersistedRoomState(fullState);
+    if (this.cachedCustomQuestions && this.cachedCustomQuestions.length > 0) {
+      this.roomManager.updateRoomQuestions(meta.roomId, this.cachedCustomQuestions);
+    }
   }
 
   private async ensureCustomQuestionsLoaded(): Promise<void> {
@@ -375,6 +479,7 @@ export class GameRoomDO {
     }
 
     await this.ensureCustomQuestionsLoaded();
+    await this.ensureRoomStateLoaded();
     this.ensureTimers();
 
     // WebSocket upgrade
