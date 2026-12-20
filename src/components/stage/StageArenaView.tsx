@@ -1030,7 +1030,18 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                           </span>
                         </div>
 
-                        {currentQuestion.imageUrl ? (
+                        {snapshot.subState === 'REVEAL' && currentQuestion.revealImageUrl ? (
+                          <div className="relative">
+                            <img
+                              src={currentQuestion.revealImageUrl}
+                              alt="ภาพเฉลยจากผู้บริหาร"
+                              className="mx-auto max-h-[265px] xl:max-h-[305px] w-full rounded-2xl border-2 border-[#06D6A0] bg-[#110711] object-contain shadow-[0_0_25px_rgba(6,214,160,0.35)]"
+                            />
+                            <span className="absolute top-2.5 left-2.5 rounded-full bg-[#06D6A0] px-3 py-1 text-xs font-extrabold text-[#090D16] shadow-md">
+                              📸 ภาพเฉลยจากผู้บริหาร
+                            </span>
+                          </div>
+                        ) : currentQuestion.imageUrl ? (
                           <img
                             src={currentQuestion.imageUrl}
                             alt={currentQuestion.prompt}
