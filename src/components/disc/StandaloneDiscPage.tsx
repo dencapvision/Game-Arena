@@ -624,7 +624,7 @@ const HrDiscDashboardView: React.FC<{
       'ชื่อ-นามสกุล',
       'แผนก/สาขา',
       'สไตล์หลัก (Primary)',
-      'สัตว์ประจำตัว',
+      'คำอธิบายสไตล์',
       'สไตล์รอง (Secondary)',
       'D (ข้อ)',
       'I (ข้อ)',
@@ -634,26 +634,37 @@ const HrDiscDashboardView: React.FC<{
       'I (%)',
       'S (%)',
       'C (%)',
+      'จุดเด่น (Strengths)',
+      'จุดพัฒนา (Development Areas)',
+      'แนวทางการสื่อสารและโค้ช (HR Guide)',
+      'คุณค่าหลัก (Core Value)',
       'เวลาที่ส่ง',
     ];
-    const rows = records.map((r, idx) => [
-      idx + 1,
-      r.employeeId,
-      r.fullName,
-      r.department,
-      r.primaryStyle,
-      DISC_STYLE_INFO[r.primaryStyle].title,
-      r.secondaryStyle,
-      r.discCounts.D,
-      r.discCounts.I,
-      r.discCounts.S,
-      r.discCounts.C,
-      r.discPercent.D,
-      r.discPercent.I,
-      r.discPercent.S,
-      r.discPercent.C,
-      formatThaiDateTime(r.submittedAt),
-    ]);
+    const rows = records.map((r, idx) => {
+      const pInfo = DISC_STYLE_INFO[r.primaryStyle];
+      return [
+        idx + 1,
+        r.employeeId,
+        r.fullName,
+        r.department,
+        r.primaryStyle,
+        pInfo.title,
+        r.secondaryStyle,
+        r.discCounts.D,
+        r.discCounts.I,
+        r.discCounts.S,
+        r.discCounts.C,
+        `${r.discPercent.D}%`,
+        `${r.discPercent.I}%`,
+        `${r.discPercent.S}%`,
+        `${r.discPercent.C}%`,
+        pInfo.baseStrengths.map((s) => `• ${s}`).join(' | '),
+        pInfo.limitations.map((l) => `• ${l}`).join(' | '),
+        pInfo.communicationGuide.map((c) => `• ${c}`).join(' | '),
+        pInfo.coreValue,
+        formatThaiDateTime(r.submittedAt),
+      ];
+    });
     const csvContent =
       '\uFEFF' +
       [headers.map(escapeCsvCell).join(','), ...rows.map((row) => row.map(escapeCsvCell).join(','))].join(
@@ -671,41 +682,76 @@ const HrDiscDashboardView: React.FC<{
   const handleExportExcel = () => {
     const records = data?.records ?? [];
     const tableRows = records
-      .map(
-        (r, idx) => `<tr>
-          <td>${idx + 1}</td>
-          <td style="mso-number-format:'\\@'">${escapeHtml(r.employeeId)}</td>
-          <td>${escapeHtml(r.fullName)}</td>
+      .map((r, idx) => {
+        const pInfo = DISC_STYLE_INFO[r.primaryStyle];
+        const strengthsHtml = pInfo.baseStrengths
+          .map((s) => `• ${escapeHtml(s)}`)
+          .join('<br/>');
+        const devHtml = pInfo.limitations
+          .map((l) => `• ${escapeHtml(l)}`)
+          .join('<br/>');
+        const guideHtml = pInfo.communicationGuide
+          .map((c) => `• ${escapeHtml(c)}`)
+          .join('<br/>');
+        return `<tr>
+          <td style="text-align:center;">${idx + 1}</td>
+          <td style="mso-number-format:'\\@';text-align:center;">${escapeHtml(r.employeeId)}</td>
+          <td><b>${escapeHtml(r.fullName)}</b></td>
           <td>${escapeHtml(r.department)}</td>
-          <td><b>${escapeHtml(r.primaryStyle)}</b></td>
-          <td>${escapeHtml(DISC_STYLE_INFO[r.primaryStyle].title)}</td>
-          <td>${escapeHtml(r.secondaryStyle)}</td>
-          <td>${r.discCounts.D}</td>
-          <td>${r.discCounts.I}</td>
-          <td>${r.discCounts.S}</td>
-          <td>${r.discCounts.C}</td>
-          <td>${r.discPercent.D}%</td>
-          <td>${r.discPercent.I}%</td>
-          <td>${r.discPercent.S}%</td>
-          <td>${r.discPercent.C}%</td>
-          <td>${escapeHtml(formatThaiDateTime(r.submittedAt))}</td>
-        </tr>`
-      )
+          <td style="text-align:center;font-weight:bold;background:${pInfo.color}22;">${escapeHtml(r.primaryStyle)}</td>
+          <td>${escapeHtml(pInfo.title)}</td>
+          <td style="text-align:center;">${escapeHtml(r.secondaryStyle)}</td>
+          <td style="text-align:center;">${r.discCounts.D}</td>
+          <td style="text-align:center;">${r.discCounts.I}</td>
+          <td style="text-align:center;">${r.discCounts.S}</td>
+          <td style="text-align:center;">${r.discCounts.C}</td>
+          <td style="text-align:center;">${r.discPercent.D}%</td>
+          <td style="text-align:center;">${r.discPercent.I}%</td>
+          <td style="text-align:center;">${r.discPercent.S}%</td>
+          <td style="text-align:center;">${r.discPercent.C}%</td>
+          <td style="background:#f0fdf4;">${strengthsHtml}</td>
+          <td style="background:#fffbeb;">${devHtml}</td>
+          <td style="background:#f0f9ff;">${guideHtml}</td>
+          <td>${escapeHtml(pInfo.coreValue)}</td>
+          <td style="mso-number-format:'\\@';white-space:nowrap;">${escapeHtml(formatThaiDateTime(r.submittedAt))}</td>
+        </tr>`;
+      })
       .join('');
 
-    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8" /></head><body>
-      <table border="1">
-        <thead>
-          <tr style="background:#190c1a;color:#fff;font-weight:bold;">
-            <th>ลำดับ</th><th>รหัสพนักงาน</th><th>ชื่อ-นามสกุล</th><th>แผนก/สาขา</th>
-            <th>สไตล์หลัก</th><th>คำอธิบายสไตล์</th><th>สไตล์รอง</th>
-            <th>D</th><th>I</th><th>S</th><th>C</th>
-            <th>D%</th><th>I%</th><th>S%</th><th>C%</th><th>เวลาที่ส่ง</th>
-          </tr>
-        </thead>
-        <tbody>${tableRows}</tbody>
-      </table>
-    </body></html>`;
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+        <meta charset="UTF-8" />
+        <style>
+          body { font-family: 'Sarabun', 'Noto Sans Thai', Tahoma, sans-serif; font-size: 11pt; }
+          table { border-collapse: collapse; width: 100%; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; }
+          th { background: #190c1a; color: #ffffff; font-weight: bold; text-align: center; white-space: nowrap; }
+        </style>
+      </head>
+      <body>
+        <h2 style="margin:0 0 6px 0;">${isTjk ? 'รายงานผลแบบทดสอบบุคลิกภาพ DISC 4 ทิศ — บริษัท ตั้งใจ กลการ (TJK)' : 'รายงานผลแบบทดสอบบุคลิกภาพ DISC 4 ทิศ (HR Analytics)'}</h2>
+        <p style="margin:0 0 12px 0;color:#475569;">จำนวนผู้ส่งแบบทดสอบทั้งหมด: ${records.length} คน | ออกรายงานเมื่อ: ${escapeHtml(formatThaiDateTime(new Date().toISOString()))}</p>
+        <table>
+          <colgroup>
+            <col style="width:45px;" /><col style="width:110px;" /><col style="width:180px;" /><col style="width:130px;" />
+            <col style="width:70px;" /><col style="width:220px;" /><col style="width:70px;" />
+            <col style="width:45px;" /><col style="width:45px;" /><col style="width:45px;" /><col style="width:45px;" />
+            <col style="width:55px;" /><col style="width:55px;" /><col style="width:55px;" /><col style="width:55px;" />
+            <col style="width:280px;" /><col style="width:280px;" /><col style="width:260px;" /><col style="width:180px;" /><col style="width:150px;" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>ลำดับ</th><th>รหัสพนักงาน</th><th>ชื่อ-นามสกุล</th><th>แผนก/สาขา</th>
+              <th>สไตล์หลัก</th><th>คำอธิบายสไตล์</th><th>สไตล์รอง</th>
+              <th>D</th><th>I</th><th>S</th><th>C</th>
+              <th>D%</th><th>I%</th><th>S%</th><th>C%</th>
+              <th>จุดเด่น (Strengths)</th><th>จุดพัฒนา (Development Areas)</th><th>แนวทางการสื่อสาร / โค้ช</th><th>คุณค่าหลัก</th><th>เวลาที่ส่ง</th>
+            </tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </body>
+    </html>`;
 
     const blob = new Blob(['\uFEFF', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -714,6 +760,210 @@ const HrDiscDashboardView: React.FC<{
     a.download = `${isTjk ? 'TJK-HR-DISC-Results' : 'HR-DISC-Results'}-${new Date().toISOString().slice(0, 10)}.xls`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handlePrintPdf = () => {
+    const records = filteredRecords;
+    const printWin = window.open('', '_blank', 'width=1200,height=850');
+    if (!printWin) {
+      window.print();
+      return;
+    }
+
+    const origin = window.location.origin;
+    const summaryCards = DISC_DIMS.map((dim) => {
+      const info = DISC_STYLE_INFO[dim];
+      const cnt = dist[dim] ?? 0;
+      const pct = totalCount > 0 ? Math.round((cnt / totalCount) * 100) : 0;
+      return `<div class="kpi" style="border-top:4px solid ${info.color};">
+        <div class="kpi-title" style="color:${info.color};">${info.animalEmoji} ${dim} · ${escapeHtml(info.animalThai)}</div>
+        <div class="kpi-val">${cnt} <span class="kpi-sub">คน (${pct}%)</span></div>
+      </div>`;
+    }).join('');
+
+    const rowsHtml = records
+      .map((r, idx) => {
+        const pInfo = DISC_STYLE_INFO[r.primaryStyle];
+        const sInfo = DISC_STYLE_INFO[r.secondaryStyle];
+        const strengthsList = pInfo.baseStrengths
+          .map((s) => `<li>${escapeHtml(s)}</li>`)
+          .join('');
+        const devList = pInfo.limitations
+          .map((l) => `<li>${escapeHtml(l)}</li>`)
+          .join('');
+        const guideList = pInfo.communicationGuide
+          .slice(0, 3)
+          .map((c) => `<li>${escapeHtml(c)}</li>`)
+          .join('');
+        return `<tr>
+          <td class="num">${idx + 1}</td>
+          <td class="emp">
+            <div class="emp-name">${escapeHtml(r.fullName)}</div>
+            <div class="emp-meta">รหัส: ${escapeHtml(r.employeeId || '-')} · ${escapeHtml(r.department || 'ไม่ระบุแผนก')}</div>
+            <div class="emp-time">${escapeHtml(formatThaiDateTime(r.submittedAt))}</div>
+          </td>
+          <td class="style-cell">
+            <span class="badge" style="background:${pInfo.color};">${pInfo.animalEmoji} ${r.primaryStyle} · ${escapeHtml(pInfo.animalThai)}</span>
+            <div class="sec-style">รอง: ${sInfo.animalEmoji} ${r.secondaryStyle} (${escapeHtml(sInfo.animalThai)})</div>
+            <div class="scores">D:${r.discPercent.D}% · I:${r.discPercent.I}% · S:${r.discPercent.S}% · C:${r.discPercent.C}%</div>
+          </td>
+          <td class="list-cell strengths"><ul>${strengthsList}</ul></td>
+          <td class="list-cell dev"><ul>${devList}</ul></td>
+          <td class="list-cell guide"><ul>${guideList}</ul></td>
+        </tr>`;
+      })
+      .join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>${isTjk ? 'รายงานผล DISC 4 ทิศ — ตั้งใจ กลการ (TJK)' : 'รายงานผล DISC 4 ทิศ (HR Report)'}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Noto Sans Thai', 'Sarabun', sans-serif;
+      color: #0f172a;
+      background: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid #190c1a;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img.tjk { height: 52px; width: 52px; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 10px; padding: 3px; background: #fff; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 800; color: #190c1a; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: #475569; }
+    .meta { text-align: right; font-size: 11px; color: #475569; }
+    .meta strong { color: #0f172a; font-size: 13px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+    .kpi { border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 10px; background: #f8fafc; }
+    .kpi-title { font-size: 11px; font-weight: 800; }
+    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 2px; color: #0f172a; }
+    .kpi-sub { font-size: 11px; font-weight: 600; color: #475569; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    thead th {
+      background: #190c1a;
+      color: #ffffff;
+      padding: 8px 7px;
+      text-align: left;
+      font-weight: 700;
+      border: 1px solid #190c1a;
+    }
+    tbody td {
+      border: 1px solid #cbd5e1;
+      padding: 7px;
+      vertical-align: top;
+    }
+    tbody tr { page-break-inside: avoid; }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    .num { text-align: center; font-weight: 700; width: 28px; color: #64748b; }
+    .emp { width: 16%; }
+    .emp-name { font-weight: 800; font-size: 12px; color: #0f172a; }
+    .emp-meta { font-size: 10.5px; color: #334155; margin-top: 2px; }
+    .emp-time { font-size: 9.5px; color: #64748b; margin-top: 2px; }
+    .style-cell { width: 16%; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #090d16;
+      font-weight: 800;
+      font-size: 11px;
+    }
+    .sec-style { font-size: 10.5px; font-weight: 700; color: #334155; margin-top: 4px; }
+    .scores { font-size: 10px; color: #475569; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .list-cell ul { margin: 0; padding-left: 15px; line-height: 1.45; }
+    .list-cell li { margin-bottom: 2px; }
+    .strengths { width: 23%; background: #f0fdf4 !important; }
+    .dev { width: 22%; background: #fffbeb !important; }
+    .guide { width: 20%; background: #f0f9ff !important; }
+    .no-print-bar {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      background: #190c1a;
+      color: #fff;
+      border-radius: 10px;
+    }
+    .no-print-bar button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-print { background: #06D6A0; color: #090D16; }
+    .btn-close { background: #334155; color: #fff; }
+    @media print { .no-print-bar { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print-bar">
+    <button class="btn-print" onclick="window.print()">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
+    <button class="btn-close" onclick="window.close()">ปิดหน้าต่าง</button>
+  </div>
+  <div class="header">
+    <div class="brand">
+      ${isTjk ? `<img class="tjk" src="${origin}/assets/tjk-logo.png" alt="ตั้งใจ กลการ" />` : ''}
+      <div>
+        <h1>${isTjk ? 'รายงานสรุปผลแบบทดสอบ DISC 4 ทิศ (จุดเด่น & จุดพัฒนา) — บริษัท ตั้งใจ กลการ (TJK)' : 'รายงานสรุปผลแบบทดสอบ DISC 4 ทิศ (จุดเด่น & จุดพัฒนา) — ฝ่าย HR'}</h1>
+        <p>ข้อมูลวิเคราะห์รายบุคคลสำหรับการพัฒนาบุคลากรและการสื่อสารในองค์กร · Powered by GI Intention</p>
+      </div>
+    </div>
+    <div class="meta">
+      <div><strong>ทั้งหมด ${records.length} คน</strong>${styleFilter !== 'ALL' ? ` (กรองสไตล์ ${styleFilter})` : ''}</div>
+      <div>ออกรายงานเมื่อ: ${escapeHtml(formatThaiDateTime(new Date().toISOString()))}</div>
+    </div>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi" style="border-top:4px solid #190c1a;">
+      <div class="kpi-title" style="color:#190c1a;">👥 ผู้ทำแบบทดสอบทั้งหมด</div>
+      <div class="kpi-val">${totalCount} <span class="kpi-sub">คน</span></div>
+    </div>
+    ${summaryCards}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="text-align:center;">#</th>
+        <th>พนักงาน / แผนก</th>
+        <th>สไตล์ DISC หลัก &amp; รอง</th>
+        <th>จุดเด่น (Strengths)</th>
+        <th>จุดพัฒนา (Development Areas)</th>
+        <th>แนวทางการสื่อสาร &amp; โค้ช</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml || '<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">ยังไม่มีข้อมูลผู้ส่งแบบทดสอบ</td></tr>'}
+    </tbody>
+  </table>
+  <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() { window.print(); }, 400);
+    });
+  </script>
+</body>
+</html>`;
+
+    printWin.document.open();
+    printWin.document.write(html);
+    printWin.document.close();
   };
 
   const totalCount = data?.totalCount ?? 0;
@@ -807,11 +1057,12 @@ const HrDiscDashboardView: React.FC<{
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-[#110711] px-4 py-2.5 text-sm font-bold text-white hover:bg-white/10 cursor-pointer"
+              onClick={handlePrintPdf}
+              disabled={totalCount === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-[#110711] px-4 py-2.5 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-40 cursor-pointer"
             >
               <Printer className="h-4 w-4" />
-              Print / PDF
+              รายงาน PDF (จุดเด่น/จุดพัฒนา)
             </button>
           </div>
         </div>
@@ -919,9 +1170,10 @@ const HrDiscDashboardView: React.FC<{
                   <th className="py-3 px-2">รหัสพนักงาน</th>
                   <th className="py-3 px-2">ชื่อ-นามสกุล</th>
                   <th className="py-3 px-2">แผนก/สาขา</th>
-                  <th className="py-3 px-2">สไตล์หลัก</th>
-                  <th className="py-3 px-2">สไตล์รอง</th>
+                  <th className="py-3 px-2">สไตล์หลัก / รอง</th>
                   <th className="py-3 px-2 text-center">D / I / S / C</th>
+                  <th className="py-3 px-2">จุดเด่น (Strengths)</th>
+                  <th className="py-3 px-2">จุดพัฒนา (Development)</th>
                   <th className="py-3 px-2">เวลาที่ส่ง</th>
                   <th className="py-3 px-2 text-right print:hidden">จัดการ</th>
                 </tr>
@@ -929,7 +1181,7 @@ const HrDiscDashboardView: React.FC<{
               <tbody className="divide-y divide-white/10">
                 {filteredRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-10 text-center text-slate-400">
+                    <td colSpan={10} className="py-10 text-center text-slate-400">
                       {loading ? 'กำลังโหลดข้อมูล...' : 'ยังไม่มีข้อมูลผู้ส่งแบบทดสอบ'}
                     </td>
                   </tr>
@@ -937,26 +1189,40 @@ const HrDiscDashboardView: React.FC<{
                   filteredRecords.map((r, idx) => {
                     const pInfo = DISC_STYLE_INFO[r.primaryStyle];
                     return (
-                      <tr key={r.id} className="hover:bg-white/5">
+                      <tr key={r.id} className="hover:bg-white/5 align-top">
                         <td className="py-3 px-2 tabular-nums text-slate-400">{idx + 1}</td>
-                        <td className="py-3 px-2 font-mono font-bold text-slate-200">
+                        <td className="py-3 px-2 font-mono font-bold text-slate-200 whitespace-nowrap">
                           {r.employeeId || '-'}
                         </td>
-                        <td className="py-3 px-2 font-bold text-white">{r.fullName}</td>
-                        <td className="py-3 px-2 text-slate-300">{r.department || '-'}</td>
-                        <td className="py-3 px-2">
+                        <td className="py-3 px-2 font-bold text-white whitespace-nowrap">{r.fullName}</td>
+                        <td className="py-3 px-2 text-slate-300 whitespace-nowrap">{r.department || '-'}</td>
+                        <td className="py-3 px-2 whitespace-nowrap">
                           <span
                             className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold text-[#090D16]"
                             style={{ backgroundColor: pInfo.color }}
                           >
                             {pInfo.animalEmoji} {r.primaryStyle} · {pInfo.animalThai}
                           </span>
+                          <div className="mt-1 text-xs font-semibold text-slate-300">
+                            รอง: {DISC_STYLE_INFO[r.secondaryStyle].animalEmoji} {r.secondaryStyle}
+                          </div>
                         </td>
-                        <td className="py-3 px-2 font-bold text-slate-200">
-                          {DISC_STYLE_INFO[r.secondaryStyle].animalEmoji} {r.secondaryStyle}
-                        </td>
-                        <td className="py-3 px-2 text-center font-mono text-xs tabular-nums text-slate-200">
+                        <td className="py-3 px-2 text-center font-mono text-xs tabular-nums text-slate-200 whitespace-nowrap">
                           {r.discCounts.D} / {r.discCounts.I} / {r.discCounts.S} / {r.discCounts.C}
+                        </td>
+                        <td className="py-3 px-2 min-w-[200px] max-w-[260px]">
+                          <ul className="space-y-0.5 text-xs text-[#a7f3d0] list-disc pl-4">
+                            {pInfo.baseStrengths.slice(0, 3).map((s) => (
+                              <li key={s}>{s}</li>
+                            ))}
+                          </ul>
+                        </td>
+                        <td className="py-3 px-2 min-w-[200px] max-w-[260px]">
+                          <ul className="space-y-0.5 text-xs text-[#fde68a] list-disc pl-4">
+                            {pInfo.limitations.slice(0, 3).map((l) => (
+                              <li key={l}>{l}</li>
+                            ))}
+                          </ul>
                         </td>
                         <td className="py-3 px-2 text-xs text-slate-300 whitespace-nowrap">
                           {formatThaiDateTime(r.submittedAt)}
