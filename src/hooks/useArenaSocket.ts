@@ -237,6 +237,33 @@ export function useArenaSocket(params: JoinParams | null) {
     [sendRaw]
   );
 
+  const setPoseAnswer = useCallback(
+    (optionId: string) => {
+      return sendHostCommand('host_set_pose_answer', { optionId });
+    },
+    [sendHostCommand]
+  );
+
+  const awardPoseCorrect = useCallback(
+    (playerId: string, points?: number) => {
+      return sendHostCommand(
+        'host_award_pose_correct',
+        points !== undefined ? { playerId, points } : { playerId }
+      );
+    },
+    [sendHostCommand]
+  );
+
+  const triggerChampionDraw = useCallback(
+    (action?: 'START' | 'REVEAL') => {
+      return sendHostCommand(
+        'host_trigger_champion_draw',
+        action ? { action } : undefined
+      );
+    },
+    [sendHostCommand]
+  );
+
   const sendAudienceAction = useCallback(
     (
       type: 'audience_back_player' | 'audience_cheer' | 'audience_vote' | 'audience_send_gift',
@@ -302,6 +329,9 @@ export function useArenaSocket(params: JoinParams | null) {
     sendAnswer,
     sendDiscAnswer,
     sendHostCommand,
+    setPoseAnswer,
+    awardPoseCorrect,
+    triggerChampionDraw,
     sendAudienceAction,
     backPlayer,
     sendCheer,

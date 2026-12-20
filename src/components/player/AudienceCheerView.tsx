@@ -8,6 +8,7 @@ import {
   Gift,
   Shield,
   Sparkles,
+  Trophy,
   Vote,
 } from 'lucide-react';
 import {
@@ -36,10 +37,16 @@ const CHEER_EMOJIS = [
   { emoji: '🎉', label: 'เชียร์!' },
 ];
 
+type FinalsSnapshotExt = RoomPublicSnapshot & {
+  poseExecutiveOptionId?: string | null;
+  poseAwardedPlayerIds?: string[];
+  championDrawWinnerId?: string | null;
+};
+
 const CUTOFF_LABEL: Record<StageCutoff, string> = {
   ALL: 'ทุกคนบนเวที',
   TOP_10: 'รอบแรก Top 10 บนเวที',
-  TOP_5: 'รอบรอง Top 5 บนเวที',
+  TOP_5: 'รอบตัดสิน Top 5 บนเวที',
   TOP_3: 'รอบชิง Top 3 บนเวที',
 };
 
@@ -179,16 +186,52 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
     }
   };
 
+  const extSnapshot = snapshot as FinalsSnapshotExt;
+  const isChampionDraw = (snapshot.phase as string) === 'CHAMPION_DRAW';
+  const isPoseGame = snapshot.phase === 'POSE_GAME';
   const isHighStakesAudiencePhase =
-    snapshot.phase === 'LUCKY_DRAW' ||
-    snapshot.phase === 'POSE_GAME' ||
-    snapshot.phase === 'FINAL_BATTLE';
+    snapshot.phase === 'LUCKY_DRAW' || isPoseGame || isChampionDraw;
+
+  const championWinner = useMemo(() => {
+    const winnerId = extSnapshot.championDrawWinnerId;
+    if (winnerId) {
+      const fromTop10 = snapshot.top10Winners.find((w) => w.id === winnerId);
+      if (fromTop10) return fromTop10;
+      const fromContenders = snapshot.stageContenders.find((c) => c.id === winnerId);
+      if (fromContenders) return fromContenders;
+      const fromTopPlayers = snapshot.topPlayers.find((p) => p.id === winnerId);
+      if (fromTopPlayers) return fromTopPlayers;
+    }
+    return snapshot.top10Winners[0] ?? snapshot.stageContenders[0] ?? snapshot.topPlayers[0] ?? null;
+  }, [
+    extSnapshot.championDrawWinnerId,
+    snapshot.top10Winners,
+    snapshot.stageContenders,
+    snapshot.topPlayers,
+  ]);
+
+  const championPodium = useMemo(() => {
+    if (snapshot.top10Winners.length > 0) return snapshot.top10Winners.slice(0, 3);
+    if (snapshot.stageContenders.length > 0) return snapshot.stageContenders.slice(0, 3);
+    return snapshot.topPlayers.slice(0, 3);
+  }, [snapshot.top10Winners, snapshot.stageContenders, snapshot.topPlayers]);
+
+  const backedChampionWon =
+    Boolean(championWinner) &&
+    Boolean(playerState.backedPlayerId) &&
+    playerState.backedPlayerId === championWinner?.id;
+
+  const phaseBadgeText = isChampionDraw
+    ? '06 ลุ้นผู้ชนะเลิศ · โหมดกองเชียร์'
+    : isPoseGame
+    ? '05B เกมตัดสิน (Strike a Pose) · โหมดกองเชียร์'
+    : `โหมดกองเชียร์ด้านล่างเวที · ${CUTOFF_LABEL[snapshot.stageCutoff]}`;
 
   return (
     <div className="space-y-4 pb-6">
       {/* Audience Status Banner (Plum Luxury + GeniMascot) */}
       <HeroBannerCard
-        badge={`โหมดกองเชียร์ด้านล่างเวที · ${CUTOFF_LABEL[snapshot.stageCutoff]}`}
+        badge={phaseBadgeText}
         title="ส่งของขวัญ · ทายแชมป์ · ชิง 2 รางวัลพิเศษ!"
         subtitle="ลุ้นรางวัลทายแชมป์แม่นยำ และรางวัลสายเปย์ยอดเยี่ยม (MVP) บนจอใหญ่"
         rightSlot={
@@ -262,15 +305,107 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
         </section>
       )}
 
+      {/* Dedicated 06 Champion Suspense / Reveal Card for Audience */}
+      {isChampionDraw && (
+        <section className="hero-prism-bg rounded-2xl border-2 border-[#f4d0a4]/65 p-4 sm:p-5 text-center space-y-3 shadow-lg">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f4d0a4]/60 bg-[#2d112b] px-3.5 py-1 text-[11px] font-extrabold text-[#FFE4B5]">
+            <Trophy className="h-3.5 w-3.5 text-[#FFB703]" />
+            <span>06 CHAMPION DRAW · ช่วงลุ้นผู้ชนะเลิศ</span>
+          </div>
+
+          {snapshot.subState === 'REVEAL' ? (
+            <>
+              <h3 className="font-display text-xl sm:text-2xl font-extrabold text-white">
+                🏆 ประกาศผลแชมป์เปี้ยนอันดับ 1!
+              </h3>
+              {championWinner && (
+                <div className="rounded-2xl border-2 border-[#FFB703]/70 bg-[#120713]/90 p-4 space-y-1.5">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#FFB703]">
+                    👑 #1 CHAMPION
+                  </div>
+                  <div className="font-display text-2xl font-extrabold text-white">
+                    {championWinner.avatar} {championWinner.nickname}
+                  </div>
+                  <div className="font-mono-num text-sm font-bold text-[#06D6A0]">
+                    {championWinner.score.toLocaleString()} คะแนน
+                  </div>
+                </div>
+              )}
+
+              {backedChampionWon && (
+                <div className="rounded-xl border border-[#06D6A0]/60 bg-[#06D6A0]/15 px-3.5 py-2 text-xs font-extrabold text-[#06D6A0]">
+                  🎉 ยินดีด้วย! คนที่คุณเชียร์คว้าแชมป์! (+500 คะแนนทายแชมป์)
+                </div>
+              )}
+
+              {championPodium.length > 1 && (
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  {championPodium.map((entry, idx) => (
+                    <div
+                      key={entry.id}
+                      className={`rounded-xl border px-2 py-2 text-center ${
+                        idx === 0
+                          ? 'border-[#FFB703]/65 bg-[#FFB703]/15'
+                          : 'border-[rgba(244,208,164,0.2)] bg-[#120713]/75'
+                      }`}
+                    >
+                      <div className="text-[10px] font-extrabold text-[#f4d0a4]">
+                        {idx === 0 ? '🥇 #1' : idx === 1 ? '🥈 #2' : '🥉 #3'}
+                      </div>
+                      <div className="mt-0.5 text-lg leading-none">{entry.avatar}</div>
+                      <div className="mt-1 truncate text-[11px] font-bold text-white">
+                        {entry.nickname}
+                      </div>
+                      <div className="font-mono-num text-[10px] font-semibold text-[#f4d0a4]/85">
+                        {entry.score.toLocaleString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <p className="text-xs text-[#f8eff6]/80">
+                กดส่งของขวัญและปรบมือฉลองให้แชมป์ด้านล่างได้เลย!
+              </p>
+            </>
+          ) : snapshot.subState === 'ACTIVE' ? (
+            <>
+              <div className="mx-auto inline-flex items-center gap-2 rounded-full bg-[#FF4D6D]/25 border border-[#FF4D6D]/60 px-4 py-1.5 text-xs font-extrabold text-[#FFE4B5] animate-pulse">
+                <span>🥁 กำลังสุ่มลุ้นแชมป์...</span>
+              </div>
+              <h3 className="font-display text-xl sm:text-2xl font-extrabold text-white">
+                จับตาดูจอใหญ่! ใครจะเป็นผู้ชนะเลิศ?!
+              </h3>
+              <p className="text-xs sm:text-sm text-[#f8eff6]/85">
+                กดส่งพลังเชียร์และของขวัญโค้งสุดท้ายให้คนที่คุณลุ้นอยู่ด้านล่างได้เลย!
+              </p>
+            </>
+          ) : (
+            <>
+              <h3 className="font-display text-xl sm:text-2xl font-extrabold text-white">
+                🎯 เตรียมลุ้นผู้ชนะเลิศบนจอใหญ่!
+              </h3>
+              <p className="text-xs sm:text-sm text-[#f8eff6]/85">
+                โค้งสุดท้าย! รีบเลือก Vote 1 แชมป์ในใจและกดเปย์ส่งพลัง ก่อนวิทยากรกดลุ้นผู้ชนะเลิศ
+              </p>
+            </>
+          )}
+        </section>
+      )}
+
       {isHighStakesAudiencePhase && (
         <div className="rounded-2xl border border-[#f4d0a4]/30 bg-gradient-to-r from-[#5c244c]/60 via-[#281628] to-[#5c244c]/40 p-3.5 space-y-1.5">
           <div className="text-xs font-extrabold text-[#f4d0a4]">
-            🎯 ภารกิจกองเชียร์ 2 ต่อ (รอบวัดใจบนเวที!)
+            {isChampionDraw
+              ? '🥁 ภารกิจกองเชียร์ · 06 ลุ้นผู้ชนะเลิศ (โค้งสุดท้าย!)'
+              : isPoseGame
+              ? '🏆 ภารกิจกองเชียร์ · 05B เกมตัดสิน (Strike a Pose ตามผู้บริหาร!)'
+              : '🎯 ภารกิจกองเชียร์ 2 ต่อ (05A เกมวัดดวงบนเวที!)'}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-[#f8eff6]/90">
             <div className="rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/70 px-3 py-2">
               <strong className="text-[#06D6A0]">1) Vote 1 ผู้เล่นบนเวที:</strong>{' '}
-              รับ <span className="font-bold text-[#f4d0a4]">โบนัสคะแนนสะสมทันทีเมื่อคนที่เลือกตอบถูก/เข้ารอบ!</span>
+              รับ <span className="font-bold text-[#f4d0a4]">โบนัสคะแนนสะสมทันทีเมื่อคนที่เลือกทำท่าตรงผู้บริหาร/คว้าแชมป์!</span>
             </div>
             <div className="rounded-xl border border-[rgba(244,208,164,0.14)] bg-[#110711]/70 px-3 py-2">
               <strong className="text-[#ff7597]">2) กดเปย์ / ส่งของขวัญ Live TikTok:</strong>{' '}
@@ -292,10 +427,10 @@ export const AudienceCheerView: React.FC<AudienceCheerViewProps> = ({
           <span className="shrink-0 rounded-full bg-[#06D6A0]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#06D6A0]">
             {snapshot.phase === 'LUCKY_DRAW'
               ? 'ใบแดงรับ +200 pts'
-              : snapshot.phase === 'POSE_GAME'
-              ? 'ท่าใช่รับ +250 pts'
-              : snapshot.phase === 'FINAL_BATTLE'
-              ? 'ตอบถูกรับ +300 pts/ข้อ'
+              : isPoseGame
+              ? 'ท่าเหมือนผู้บริหาร +250 pts'
+              : isChampionDraw
+              ? 'ทายแชมป์ถูกรับ +500 pts'
               : 'เข้ารอบรับ +100 pts'}
           </span>
         </div>
