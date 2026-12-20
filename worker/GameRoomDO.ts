@@ -1087,6 +1087,22 @@ ${topPerformers || '- ยังไม่มีข้อมูลผู้เล�
       });
     }
 
+    const deleteMatch = pathname.match(/^\/internal\/disc-survey\/results\/([^/]+)$/);
+    if (deleteMatch && request.method === 'DELETE') {
+      const targetId = decodeURIComponent(deleteMatch[1]);
+      const { records } = await this.loadDiscSurveyRecords();
+      const remaining = records.filter((r) => r.id !== targetId);
+      if (remaining.length === records.length) {
+        return jsonResponse({ error: 'ไม่พบรายการที่ต้องการลบ' }, 404);
+      }
+      const meta = await this.saveDiscSurveyRecords(remaining);
+      return jsonResponse({
+        ok: true,
+        deletedId: targetId,
+        totalCount: meta.count,
+      });
+    }
+
     if (pathname === '/internal/disc-survey/submit' && request.method === 'POST') {
       try {
         const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;

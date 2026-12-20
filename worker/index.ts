@@ -105,7 +105,8 @@ export default {
     // 1.7. Standalone HR DISC Survey -> route to dedicated __DISC_SURVEY_STORE__ DO
     if (
       pathname === '/api/disc-survey/submit' ||
-      pathname === '/api/disc-survey/results'
+      pathname === '/api/disc-survey/results' ||
+      pathname.startsWith('/api/disc-survey/results/')
     ) {
       const internalUrl = new URL(request.url);
       internalUrl.pathname = pathname.replace(/^\/api\/disc-survey/, '/internal/disc-survey');

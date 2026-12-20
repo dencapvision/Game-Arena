@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { createDefaultQuestionBank } from '../../shared/defaultContent';
@@ -533,6 +534,7 @@ const HrDiscDashboardView: React.FC<{
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const testUrl = useMemo(() => {
     const path = isTjk ? '/disc-test_TJK' : '/disc-test';
@@ -588,6 +590,29 @@ const HrDiscDashboardView: React.FC<{
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // ignore
+    }
+  };
+
+  const handleDeleteRecord = async (record: DiscSurveyRecord) => {
+    const label = `${record.fullName}${record.employeeId ? ` (${record.employeeId})` : ''}`;
+    if (!window.confirm(`ยืนยันลบรายการของ "${label}" ออกจากฐานข้อมูล HR?`)) {
+      return;
+    }
+    setDeletingId(record.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/disc-survey/results/${encodeURIComponent(record.id)}`, {
+        method: 'DELETE',
+      });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error || 'ไม่สามารถลบรายการได้');
+      }
+      await fetchResults();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการลบรายการ');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -898,12 +923,13 @@ const HrDiscDashboardView: React.FC<{
                   <th className="py-3 px-2">สไตล์รอง</th>
                   <th className="py-3 px-2 text-center">D / I / S / C</th>
                   <th className="py-3 px-2">เวลาที่ส่ง</th>
+                  <th className="py-3 px-2 text-right print:hidden">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
                 {filteredRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-slate-400">
+                    <td colSpan={9} className="py-10 text-center text-slate-400">
                       {loading ? 'กำลังโหลดข้อมูล...' : 'ยังไม่มีข้อมูลผู้ส่งแบบทดสอบ'}
                     </td>
                   </tr>
@@ -934,6 +960,18 @@ const HrDiscDashboardView: React.FC<{
                         </td>
                         <td className="py-3 px-2 text-xs text-slate-300 whitespace-nowrap">
                           {formatThaiDateTime(r.submittedAt)}
+                        </td>
+                        <td className="py-3 px-2 text-right print:hidden">
+                          <button
+                            type="button"
+                            disabled={deletingId === r.id}
+                            onClick={() => void handleDeleteRecord(r)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#FF4D6D]/50 bg-[#3a0d19] px-2.5 py-1.5 text-xs font-extrabold text-[#ffb3c1] hover:bg-[#FF4D6D] hover:text-white disabled:opacity-40 transition cursor-pointer"
+                            title="ลบรายการนี้"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            {deletingId === r.id ? 'กำลังลบ...' : 'ลบ'}
+                          </button>
                         </td>
                       </tr>
                     );
