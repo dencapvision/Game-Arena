@@ -41,6 +41,7 @@ import {
   type ArenaQuestion,
   type DiscDimension,
   type HrDiscPlayerReport,
+  type RoomPublicSnapshot,
   type StageCutoff,
   type TeamDynamicsReport,
 } from '../../shared/types';
@@ -68,7 +69,28 @@ interface HostConsoleViewProps {
   onLogout?: () => void;
 }
 
-const ORDERED_PHASES: ArenaPhase[] = [
+type ExtendedArenaPhase = ArenaPhase | 'CHAMPION_DRAW';
+
+type ExtendedSnapshot = RoomPublicSnapshot & {
+  poseExecutiveOptionId?: string | null;
+  poseAwardedPlayerIds?: string[];
+  championDrawWinnerId?: string | null;
+};
+
+const CHAMPION_DRAW_META = {
+  step: '06',
+  label: 'Champion Draw',
+  thaiLabel: 'ลุ้นผู้ชนะเลิศ! กดลุ้นแชมป์ตัวจริง',
+  duration: '3 นาที',
+  accent: '#FF4D6D',
+};
+
+function getPhaseMeta(phase: ExtendedArenaPhase) {
+  const record = PHASE_META as Record<string, typeof CHAMPION_DRAW_META | undefined>;
+  return record[phase] ?? CHAMPION_DRAW_META;
+}
+
+const ORDERED_PHASES: ExtendedArenaPhase[] = [
   'LOBBY',
   'WARMUP',
   'DISC_TEST',
@@ -77,7 +99,7 @@ const ORDERED_PHASES: ArenaPhase[] = [
   'CHALLENGE_MODE',
   'LUCKY_DRAW',
   'POSE_GAME',
-  'FINAL_BATTLE',
+  'CHAMPION_DRAW',
   'CELEBRATE_REVEAL',
 ];
 
@@ -338,9 +360,15 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
     );
   }
 
-  const phaseMeta = PHASE_META[snapshot.phase];
+  const extSnapshot = snapshot as ExtendedSnapshot;
+  const currentPhase = extSnapshot.phase as ExtendedArenaPhase;
+  const poseExecutiveOptionId = extSnapshot.poseExecutiveOptionId ?? null;
+  const poseAwardedPlayerIds = extSnapshot.poseAwardedPlayerIds ?? [];
+  const championDrawWinnerId = extSnapshot.championDrawWinnerId ?? null;
+
+  const phaseMeta = getPhaseMeta(currentPhase);
   const isStageRestricted =
-    snapshot.stageCutoff !== 'ALL' && snapshot.phase !== 'DISC_TEST';
+    snapshot.stageCutoff !== 'ALL' && currentPhase !== 'DISC_TEST';
   const eligibleAnswerCount = isStageRestricted
     ? snapshot.stageContenders.length
     : snapshot.playerCount;
@@ -348,16 +376,17 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
     eligibleAnswerCount > 0
       ? Math.min(100, Math.round((snapshot.questionStats.totalResponses / eligibleAnswerCount) * 100))
       : 0;
-  const currentPhaseIdx = ORDERED_PHASES.indexOf(snapshot.phase);
+  const currentPhaseIdx = ORDERED_PHASES.indexOf(currentPhase);
   const nextPhase =
     currentPhaseIdx >= 0 && currentPhaseIdx < ORDERED_PHASES.length - 1
       ? ORDERED_PHASES[currentPhaseIdx + 1]
       : null;
-  const nextPhaseMeta = nextPhase ? PHASE_META[nextPhase] : null;
+  const nextPhaseMeta = nextPhase ? getPhaseMeta(nextPhase) : null;
   const hasMoreQuestionsInPhase =
-    snapshot.phase !== 'LOBBY' &&
-    snapshot.phase !== 'DISC_TEST' &&
-    snapshot.phase !== 'CELEBRATE_REVEAL' &&
+    currentPhase !== 'LOBBY' &&
+    currentPhase !== 'DISC_TEST' &&
+    currentPhase !== 'CHAMPION_DRAW' &&
+    currentPhase !== 'CELEBRATE_REVEAL' &&
     snapshot.questionIndex + 1 < snapshot.totalPhaseQuestions;
 
   // Live 4-Direction Behavioral Telemetry (uses server discPulse when available, with graceful fallback)
@@ -571,8 +600,8 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
                 {ORDERED_PHASES.map((phase) => {
-                  const meta = PHASE_META[phase];
-                  const active = snapshot.phase === phase;
+                  const meta = getPhaseMeta(phase);
+                  const active = currentPhase === phase;
                   return (
                     <button
                       key={phase}
@@ -650,16 +679,24 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       type="button"
                       disabled={
                         status !== 'connected' ||
-                        snapshot.phase === 'LOBBY' ||
-                        snapshot.phase === 'CELEBRATE_REVEAL' ||
+                        currentPhase === 'LOBBY' ||
+                        currentPhase === 'CELEBRATE_REVEAL' ||
                         snapshot.subState === 'ACTIVE' ||
                         snapshot.subState === 'MEMORY_PREVIEW'
                       }
-                      onClick={() => sendHostCommand('START_QUESTION')}
+                      onClick={() =>
+                        currentPhase === 'CHAMPION_DRAW'
+                          ? sendHostCommand('host_trigger_champion_draw', { action: 'START' })
+                          : sendHostCommand('START_QUESTION')
+                      }
                       className="min-h-[52px] rounded-xl bg-[#06D6A0] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-35 whitespace-nowrap"
                     >
                       <Play className="h-4 w-4" />
-                      {snapshot.subState === 'ACTIVE' || snapshot.subState === 'MEMORY_PREVIEW'
+                      {currentPhase === 'CHAMPION_DRAW'
+                        ? snapshot.subState === 'ACTIVE'
+                          ? 'กำลังลุ้นแชมป์...'
+                          : '🎰 เริ่มกดลุ้น!'
+                        : snapshot.subState === 'ACTIVE' || snapshot.subState === 'MEMORY_PREVIEW'
                         ? 'กำลังเปิดตอบ'
                         : 'เริ่มข้อนี้'}
                     </button>
@@ -668,17 +705,21 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                       type="button"
                       disabled={
                         status !== 'connected' ||
-                        snapshot.phase === 'LOBBY' ||
-                        snapshot.phase === 'CELEBRATE_REVEAL' ||
+                        currentPhase === 'LOBBY' ||
+                        currentPhase === 'CELEBRATE_REVEAL' ||
                         (snapshot.subState !== 'ACTIVE' &&
                           snapshot.subState !== 'MEMORY_PREVIEW' &&
                           snapshot.subState !== 'LOCKED')
                       }
-                      onClick={() => sendHostCommand('LOCK_AND_REVEAL')}
+                      onClick={() =>
+                        currentPhase === 'CHAMPION_DRAW'
+                          ? sendHostCommand('host_trigger_champion_draw', { action: 'REVEAL' })
+                          : sendHostCommand('LOCK_AND_REVEAL')
+                      }
                       className="min-h-[52px] rounded-xl bg-[#FFB703] px-4 py-3 text-sm font-bold text-[#090D16] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-35 whitespace-nowrap"
                     >
                       <Eye className="h-4 w-4" />
-                      เฉลยคำตอบ
+                      {currentPhase === 'CHAMPION_DRAW' ? '🏆 เฉลยแชมป์ #1' : 'เฉลยคำตอบ'}
                     </button>
 
                     <button
@@ -778,6 +819,321 @@ export const HostConsoleView: React.FC<HostConsoleViewProps> = ({
                     </button>
                   </div>
                 </section>
+
+                {/* ==================== 05B POSE GAME: EXECUTIVE ANSWER & GM SCORE PANEL ==================== */}
+                {currentPhase === 'POSE_GAME' && (
+                  <section className="rounded-2xl border-2 border-[#FFB703]/50 bg-gradient-to-br from-[#2a1628] via-[#1d101d] to-[#150b15] p-6 space-y-5 shadow-xl">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#FFB703]/45 bg-[#FFB703]/15 px-3 py-0.5 text-[11px] font-extrabold text-[#FFB703]">
+                          <Crown className="h-3.5 w-3.5" />
+                          05B เกมตัดสินแชมป์ · STRIKE A POSE
+                        </div>
+                        <h3 className="mt-1.5 font-display text-xl font-extrabold text-white">
+                          คำเฉลยจากผู้บริหาร &amp; ให้คะแนนผู้ตอบถูกบนเวที
+                        </h3>
+                      </div>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                          poseExecutiveOptionId
+                            ? 'border border-[#06D6A0]/50 bg-[#06D6A0]/15 text-[#06D6A0]'
+                            : 'border border-[#FFB703]/45 bg-[#FFB703]/15 text-[#FFB703]'
+                        }`}
+                      >
+                        {poseExecutiveOptionId
+                          ? '✓ เลือกคำเฉลยผู้บริหารแล้ว'
+                          : 'รอเลือกคำเฉลยจากผู้บริหาร'}
+                      </span>
+                    </div>
+
+                    {/* Part 1: Executive Pose Answer Selector */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between text-xs font-bold text-[#f4d0a4]">
+                        <span>1. คำเฉลยจากผู้บริหาร (Executive Pose Answer)</span>
+                        <span className="text-slate-400 font-normal">
+                          กดเลือกท่าที่ผู้บริหารเลือกสดบนเวที
+                        </span>
+                      </div>
+                      {(() => {
+                        const poseOptions = snapshot.currentQuestion?.options ?? [
+                          { id: 'a', label: 'ท่า A' },
+                          { id: 'b', label: 'ท่า B' },
+                          { id: 'c', label: 'ท่า C' },
+                          { id: 'd', label: 'ท่า D' },
+                        ];
+                        const optionKeys = ['A', 'B', 'C', 'D'];
+                        const activeExecId =
+                          poseExecutiveOptionId ?? snapshot.currentQuestion?.correctOptionId ?? null;
+
+                        return (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {poseOptions.map((opt, idx) => {
+                              const isSelected = activeExecId === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  disabled={status !== 'connected'}
+                                  onClick={() =>
+                                    sendHostCommand('host_set_pose_answer', { optionId: opt.id })
+                                  }
+                                  className={`flex items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left transition-all cursor-pointer disabled:opacity-45 ${
+                                    isSelected
+                                      ? 'border-[#06D6A0] bg-[#06D6A0]/20 text-white shadow-[0_0_20px_rgba(6,214,160,0.25)]'
+                                      : 'border-[rgba(244,208,164,0.18)] bg-[#110711] text-slate-200 hover:border-[#FFB703] hover:bg-[#241324]'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <span
+                                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-display text-base font-extrabold ${
+                                        isSelected
+                                          ? 'bg-[#06D6A0] text-[#090D16]'
+                                          : 'bg-[#2a1829] text-[#f4d0a4]'
+                                      }`}
+                                    >
+                                      {opt.emoji ?? optionKeys[idx] ?? idx + 1}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <div className="font-display text-sm font-extrabold truncate">
+                                        {opt.label}
+                                      </div>
+                                      <div className="text-[11px] text-slate-400">
+                                        {isSelected ? '✓ คำเฉลยจากผู้บริหาร' : `กดเพื่อตั้งเป็นคำเฉลย (${optionKeys[idx] ?? idx + 1})`}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  {isSelected && (
+                                    <Check className="h-5 w-5 shrink-0 text-[#06D6A0]" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Part 2: GM Score Panel for Active Stage Finalists */}
+                    <div className="border-t border-white/10 pt-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-[#06D6A0]">
+                          2. ให้คะแนนผู้ตอบถูก (GM Score Panel)
+                        </span>
+                        <span className="font-mono-num text-slate-400">
+                          ให้คะแนนแล้ว {poseAwardedPlayerIds.length} คนในรอบนี้
+                        </span>
+                      </div>
+                      {(() => {
+                        const finalists =
+                          snapshot.stageContenders.length > 0
+                            ? snapshot.stageContenders
+                            : snapshot.topPlayers.slice(0, 5);
+                        if (finalists.length === 0) {
+                          return (
+                            <div className="rounded-xl border border-dashed border-white/15 bg-[#110711] py-4 text-center text-xs text-slate-400">
+                              ยังไม่มีผู้เข้าแข่งขันบนเวที
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="space-y-2">
+                            {finalists.map((c) => {
+                              const awarded = poseAwardedPlayerIds.includes(c.id);
+                              return (
+                                <div
+                                  key={c.id}
+                                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+                                    awarded
+                                      ? 'border-[#06D6A0]/55 bg-[#0a2920]/70'
+                                      : 'border-[rgba(244,208,164,0.14)] bg-[#110711]'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <span className="font-mono-num text-xs font-extrabold text-[#FFB703] w-6 shrink-0">
+                                      #{c.rank}
+                                    </span>
+                                    <span className="text-xl shrink-0">{c.avatar}</span>
+                                    <div className="min-w-0">
+                                      <div className="font-display text-sm font-extrabold text-white truncate">
+                                        {c.nickname}
+                                        {c.fullName ? ` ${c.fullName}` : ''}
+                                      </div>
+                                      <div className="font-mono-num text-[11px] font-bold text-[#00E5FF]">
+                                        {c.score.toLocaleString()} แต้ม
+                                        {awarded && (
+                                          <span className="ml-2 text-[#06D6A0]">
+                                            · ✓ ได้แต้มรอบนี้แล้ว
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                      type="button"
+                                      disabled={status !== 'connected' || awarded}
+                                      onClick={() =>
+                                        sendHostCommand('host_award_pose_correct', {
+                                          playerId: c.id,
+                                          points: 1000,
+                                        })
+                                      }
+                                      className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                                        awarded
+                                          ? 'border border-[#06D6A0]/40 bg-[#06D6A0]/15 text-[#06D6A0] opacity-75 cursor-default'
+                                          : 'bg-[#06D6A0] text-[#090D16] hover:opacity-90 active:scale-[0.97]'
+                                      }`}
+                                    >
+                                      {awarded ? (
+                                        <>
+                                          <Check className="h-3.5 w-3.5" />
+                                          ตอบถูกแล้ว
+                                        </>
+                                      ) : (
+                                        <>+1,000 ตอบถูก</>
+                                      )}
+                                    </button>
+                                    {awarded && (
+                                      <button
+                                        type="button"
+                                        disabled={scoreBusy}
+                                        onClick={() =>
+                                          handleAdjustPlayerScore(c.id, -1000, 'Pose Game Undo')
+                                        }
+                                        className="rounded-xl border border-[#FF4D6D]/40 bg-[#FF4D6D]/15 px-2.5 py-2 text-[11px] font-bold text-[#FF8FA3] hover:bg-[#FF4D6D]/25 cursor-pointer whitespace-nowrap"
+                                        title="หักคืน 1,000 แต้มกรณีให้ผิดคน"
+                                      >
+                                        -1,000
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </section>
+                )}
+
+                {/* ==================== 06 CHAMPION DRAW: LIVE SUSPENSE CONTROL ==================== */}
+                {currentPhase === 'CHAMPION_DRAW' && (
+                  <section className="rounded-2xl border-2 border-[#FF4D6D]/60 bg-gradient-to-br from-[#3b1228] via-[#1d101d] to-[#110711] p-6 space-y-5 shadow-2xl">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#FF4D6D]/50 bg-[#FF4D6D]/20 px-3 py-0.5 text-[11px] font-extrabold text-[#ff7597]">
+                          <Trophy className="h-3.5 w-3.5" />
+                          06 CHAMPION SUSPENSE · ช่วงลุ้นผู้ชนะเลิศ
+                        </div>
+                        <h3 className="mt-1.5 font-display text-xl font-extrabold text-white">
+                          ควบคุมจังหวะกดลุ้นแชมป์สดบนจอใหญ่
+                        </h3>
+                      </div>
+                      <span className="rounded-full border border-[#f4d0a4]/40 bg-[#110711] px-3 py-1 font-mono-num text-xs font-extrabold text-[#f4d0a4]">
+                        สถานะ: {snapshot.subState}
+                      </span>
+                    </div>
+
+                    {/* 3-Step Visual Progress */}
+                    <div className="grid grid-cols-3 gap-2 text-center text-xs font-bold">
+                      {[
+                        { key: 'INTRO', label: '1. เตรียมลุ้น (ปิดชื่อแชมป์)' },
+                        { key: 'ACTIVE', label: '2. Drumroll สุ่มไฟสปอตไลท์' },
+                        { key: 'REVEAL', label: '3. ประกาศแชมป์ #1!' },
+                      ].map((step) => {
+                        const isCur = snapshot.subState === step.key;
+                        return (
+                          <div
+                            key={step.key}
+                            className={`rounded-xl border px-3 py-2 ${
+                              isCur
+                                ? 'border-[#FFB703] bg-[#FFB703]/20 text-[#FFB703]'
+                                : 'border-white/10 bg-[#110711]/60 text-slate-400'
+                            }`}
+                          >
+                            {step.label}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Giant Primary Action Button */}
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      {snapshot.subState === 'INTRO' || snapshot.subState === 'LEADERBOARD' ? (
+                        <button
+                          type="button"
+                          disabled={status !== 'connected'}
+                          onClick={() =>
+                            sendHostCommand('host_trigger_champion_draw', { action: 'START' })
+                          }
+                          className="flex-1 min-h-[64px] rounded-2xl bar-gold-gradient px-6 py-4 font-display text-lg font-extrabold text-[#110711] shadow-[0_0_30px_rgba(244,208,164,0.4)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-45"
+                        >
+                          🎰 กดลุ้นผู้ชนะเลิศ! (เริ่ม Drumroll)
+                        </button>
+                      ) : snapshot.subState === 'ACTIVE' ? (
+                        <button
+                          type="button"
+                          disabled={status !== 'connected'}
+                          onClick={() =>
+                            sendHostCommand('host_trigger_champion_draw', { action: 'REVEAL' })
+                          }
+                          className="flex-1 min-h-[64px] rounded-2xl bg-gradient-to-r from-[#FF4D6D] via-[#FFB703] to-[#FF4D6D] px-6 py-4 font-display text-lg font-extrabold text-[#110711] shadow-[0_0_35px_rgba(255,77,109,0.5)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-45 animate-pulse"
+                        >
+                          🏆 กดเปิดเผยแชมป์ตัวจริง! (REVEAL #1)
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={status !== 'connected'}
+                          onClick={() =>
+                            sendHostCommand('SET_PHASE', { phase: 'CELEBRATE_REVEAL' })
+                          }
+                          className="flex-1 min-h-[64px] rounded-2xl bg-[#06D6A0] px-6 py-4 font-display text-lg font-extrabold text-[#090D16] shadow-xl hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-45"
+                        >
+                          🎉 ไปหน้า 07 ฉลองแชมป์ &amp; DISC Reveal
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Host-only preview of Top 5 Finalists */}
+                    <div className="rounded-xl border border-white/10 bg-[#110711]/80 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-400">
+                        <span>ผู้เข้าชิงบนจอใหญ่ (Host เห็นคะแนน · จอใหญ่ซ่อนจนกว่าจะกดเฉลย)</span>
+                        {championDrawWinnerId && (
+                          <span className="text-[#FFB703]">🏆 ประกาศแชมป์แล้ว</span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {(snapshot.stageContenders.length > 0
+                          ? snapshot.stageContenders
+                          : snapshot.topPlayers.slice(0, 5)
+                        ).map((c) => {
+                          const isChamp = championDrawWinnerId === c.id;
+                          return (
+                            <div
+                              key={c.id}
+                              className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs ${
+                                isChamp
+                                  ? 'border-[#FFB703] bg-[#FFB703]/15 text-white'
+                                  : 'border-white/10 bg-[#1d101d]/60 text-slate-200'
+                              }`}
+                            >
+                              <span className="font-bold truncate">
+                                {isChamp ? '🏆 ' : `#${c.rank} `}
+                                {c.avatar} {c.nickname}
+                              </span>
+                              <span className="font-mono-num font-extrabold text-[#00E5FF] shrink-0">
+                                {c.score.toLocaleString()}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </section>
+                )}
 
                 {/* Bot Swarm Simulator for 500-User Load & Solo Demo Testing */}
                 <section className="rounded-2xl border border-[rgba(244,208,164,0.14)] bg-[#1d101d] p-6 space-y-4">

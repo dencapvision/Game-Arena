@@ -31,6 +31,7 @@ import {
   playMelodyNotes,
   playPowerUpSound,
   playRevealChime,
+  playTone,
   playVictoryFanfare,
 } from '../../lib/soundFx';
 import { DISC_STYLE_INFO } from '../../shared/personalityEngine';
@@ -38,8 +39,10 @@ import {
   GIFT_META,
   PHASE_META,
   POWER_UP_META,
+  type ArenaPhase,
   type DiscDimension,
   type LiveRoomDiscPulse,
+  type RoomPublicSnapshot,
   type StageCutoff,
 } from '../../shared/types';
 import { ChallengeVisuals } from '../shared/ChallengeVisuals';
@@ -50,6 +53,27 @@ interface StageArenaViewProps {
   roomId: string;
   onExit: () => void;
   onSwitchToHost: () => void;
+}
+
+type ExtendedArenaPhase = ArenaPhase | 'CHAMPION_DRAW';
+
+type ExtendedSnapshot = RoomPublicSnapshot & {
+  poseExecutiveOptionId?: string | null;
+  poseAwardedPlayerIds?: string[];
+  championDrawWinnerId?: string | null;
+};
+
+const CHAMPION_DRAW_META = {
+  step: '06',
+  label: 'Champion Draw',
+  thaiLabel: 'ลุ้นผู้ชนะเลิศ! กดลุ้นแชมป์ตัวจริง',
+  duration: '3 นาที',
+  accent: '#FF4D6D',
+};
+
+function getPhaseMeta(phase: ExtendedArenaPhase) {
+  const record = PHASE_META as Record<string, typeof CHAMPION_DRAW_META | undefined>;
+  return record[phase] ?? CHAMPION_DRAW_META;
 }
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D'];
@@ -80,6 +104,8 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [dockVisible, setDockVisible] = useState<boolean>(true);
+  const [spotlightIdx, setSpotlightIdx] = useState<number>(0);
+  const championRevealPlayedRef = useRef<boolean>(false);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -251,6 +277,58 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
     prevPhaseRef.current = snapshot.phase;
   }, [snapshot, soundEnabled]);
 
+  // Champion Draw (06) rapid spotlight drumroll & dramatic reveal celebration
+  useEffect(() => {
+    const phase = (snapshot?.phase ?? '') as ExtendedArenaPhase;
+    const subState = snapshot?.subState;
+
+    if (phase === 'CHAMPION_DRAW' && subState === 'ACTIVE') {
+      championRevealPlayedRef.current = false;
+      let step = 0;
+      const timer = window.setInterval(() => {
+        step += 1;
+        setSpotlightIdx(step);
+        if (soundEnabled) {
+          const freqs = [330, 392, 440, 494, 523];
+          playTone(freqs[step % freqs.length], 0.06, 'triangle', 0.11);
+        }
+      }, 115);
+      return () => window.clearInterval(timer);
+    }
+
+    if (phase === 'CHAMPION_DRAW' && subState === 'REVEAL' && !championRevealPlayedRef.current) {
+      championRevealPlayedRef.current = true;
+      if (soundEnabled) playVictoryFanfare();
+      const colors = ['#f4d0a4', '#FFB703', '#FF4D6D', '#00E5FF', '#06D6A0'];
+      confetti({
+        particleCount: 120,
+        angle: 60,
+        spread: 70,
+        origin: { x: 0.08, y: 0.65 },
+        colors,
+      });
+      confetti({
+        particleCount: 120,
+        angle: 120,
+        spread: 70,
+        origin: { x: 0.92, y: 0.65 },
+        colors,
+      });
+      window.setTimeout(() => {
+        confetti({
+          particleCount: 95,
+          spread: 100,
+          origin: { x: 0.5, y: 0.45 },
+          colors,
+        });
+      }, 320);
+    }
+
+    if (phase !== 'CHAMPION_DRAW') {
+      championRevealPlayedRef.current = false;
+    }
+  }, [snapshot?.phase, snapshot?.subState, soundEnabled]);
+
   if (errorMessage) {
     return (
       <div className="min-h-screen bg-[#110711] text-white flex flex-col items-center justify-center p-8 text-center">
@@ -282,7 +360,13 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
     );
   }
 
-  const phaseMeta = PHASE_META[snapshot.phase];
+  const extSnapshot = snapshot as ExtendedSnapshot;
+  const currentPhase = extSnapshot.phase as ExtendedArenaPhase;
+  const poseExecutiveOptionId = extSnapshot.poseExecutiveOptionId ?? null;
+  const poseAwardedPlayerIds = extSnapshot.poseAwardedPlayerIds ?? [];
+  const championDrawWinnerId = extSnapshot.championDrawWinnerId ?? null;
+
+  const phaseMeta = getPhaseMeta(currentPhase);
   const stageCutoffLabel: Record<StageCutoff, string> = {
     ALL: 'SOLO ARENA · ทุกคนบนเวที',
     TOP_10: 'STAGE KNOCKOUT · TOP 10',
@@ -314,7 +398,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
         }));
   const maxContenderScore = Math.max(100, ...stageList.map((c) => c.score));
   const isStageRestricted =
-    snapshot.stageCutoff !== 'ALL' && snapshot.phase !== 'DISC_TEST';
+    snapshot.stageCutoff !== 'ALL' && currentPhase !== 'DISC_TEST';
   const eligibleVoterCount = isStageRestricted
     ? snapshot.stageContenders.length
     : snapshot.playerCount;
@@ -323,9 +407,10 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
       ? Math.min(100, Math.round((snapshot.questionStats.totalResponses / eligibleVoterCount) * 100))
       : 0;
   const isFinalsPhase =
-    snapshot.phase === 'LUCKY_DRAW' ||
-    snapshot.phase === 'POSE_GAME' ||
-    snapshot.phase === 'FINAL_BATTLE';
+    currentPhase === 'LUCKY_DRAW' ||
+    currentPhase === 'POSE_GAME' ||
+    currentPhase === 'CHAMPION_DRAW' ||
+    currentPhase === 'FINAL_BATTLE';
   const currentQuestion = snapshot.currentQuestion;
   const totalDisc =
     snapshot.discDistribution.D +
@@ -721,9 +806,10 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
         })()}
 
         {/* ==================== STAGE: ACTIVE GAMEPLAY / REVEAL ==================== */}
-        {snapshot.phase !== 'LOBBY' &&
-          snapshot.phase !== 'DISC_TEST' &&
-          snapshot.phase !== 'CELEBRATE_REVEAL' &&
+        {currentPhase !== 'LOBBY' &&
+          currentPhase !== 'DISC_TEST' &&
+          currentPhase !== 'CHAMPION_DRAW' &&
+          currentPhase !== 'CELEBRATE_REVEAL' &&
           snapshot.subState !== 'LEADERBOARD' && (
             <div className="space-y-6">
               {snapshot.subState === 'INTRO' ? (
@@ -739,7 +825,9 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                             color: phaseMeta.accent,
                           }}
                         >
-                          {phaseMeta.step}. {phaseMeta.label}
+                          {currentPhase === 'POSE_GAME'
+                            ? '🏆 เกมตัดสินแชมป์ · 05B STRIKE A POSE'
+                            : `${phaseMeta.step}. ${phaseMeta.label}`}
                         </span>
                         <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#f4d0a4]/55 bg-[#4a1b3d] px-4 py-1 text-sm font-extrabold text-[#f4d0a4] tabular-nums">
                           <Crown className="h-4 w-4" />
@@ -747,13 +835,25 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         </span>
                       </div>
                       <h1 className="mt-3 font-display text-4xl lg:text-5xl font-extrabold text-balance text-white leading-tight">
-                        {phaseMeta.thaiLabel}
+                        {currentPhase === 'POSE_GAME'
+                          ? 'เกมตัดสินแชมป์ · คำเฉลยจากผู้บริหาร!'
+                          : phaseMeta.thaiLabel}
                       </h1>
                       <p className="mt-2.5 text-lg font-medium text-slate-100 max-w-3xl mx-auto">
-                        ผู้เข้ารอบบนเวทีเตรียมพร้อม! กองเชียร์ด้านล่างเวทีสามารถ{' '}
-                        <span className="font-extrabold text-[#06D6A0]">โหวตเชียร์ 1 ผู้เล่นเพื่อสะสมแต้มโบนัส</span>{' '}
-                        และ <span className="font-extrabold text-[#f4d0a4]">ส่งของขวัญเปย์ 🌹 ☕ 💎 👑</span>{' '}
-                        ได้ทันทีบนมือถือ!
+                        {currentPhase === 'POSE_GAME' ? (
+                          <>
+                            ผู้เข้ารอบบนเวทีเตรียมโพสท่าให้ตรงกับ{' '}
+                            <span className="font-extrabold text-[#FFB703]">คำเฉลยสดจากผู้บริหาร</span>{' '}
+                            เพื่อคว้าแต้มตัดสิน <span className="font-extrabold text-[#06D6A0]">+1,000 คะแนน</span>! กองเชียร์โหวตและส่งของขวัญได้สดๆ!
+                          </>
+                        ) : (
+                          <>
+                            ผู้เข้ารอบบนเวทีเตรียมพร้อม! กองเชียร์ด้านล่างเวทีสามารถ{' '}
+                            <span className="font-extrabold text-[#06D6A0]">โหวตเชียร์ 1 ผู้เล่นเพื่อสะสมแต้มโบนัส</span>{' '}
+                            และ <span className="font-extrabold text-[#f4d0a4]">ส่งของขวัญเปย์ 🌹 ☕ 💎 👑</span>{' '}
+                            ได้ทันทีบนมือถือ!
+                          </>
+                        )}
                       </p>
                     </div>
 
@@ -907,28 +1007,62 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                   </div>
 
                   {/* Dedicated 05B Pose Match Challenge: Compact 16:9 Side-by-Side Layout */}
-                  {snapshot.phase === 'POSE_GAME' ? (
+                  {currentPhase === 'POSE_GAME' ? (() => {
+                    const executiveCorrectId =
+                      poseExecutiveOptionId ?? currentQuestion.correctOptionId ?? null;
+                    const executiveOptIdx = executiveCorrectId
+                      ? currentQuestion.options.findIndex((o) => o.id === executiveCorrectId)
+                      : -1;
+                    const executiveOpt =
+                      executiveOptIdx >= 0 ? currentQuestion.options[executiveOptIdx] : null;
+
+                    return (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                       {/* Left: Pose Match Challenge Stage Guide */}
-                      <div className="lg:col-span-5 hero-prism-bg border-2 border-[#f4d0a4]/45 rounded-3xl p-4 flex flex-col justify-between shadow-2xl">
-                        <div className="mb-2.5 flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4]/50 bg-[#4a1b3d] px-3.5 py-1 text-xs font-extrabold text-[#f4d0a4]">
-                            <Sparkles className="h-3.5 w-3.5" />
-                            05B · POSE MATCH GUIDE
+                      <div className="lg:col-span-5 hero-prism-bg border-2 border-[#f4d0a4]/45 rounded-3xl p-4 flex flex-col justify-between gap-3 shadow-2xl">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#FFB703]/60 bg-[#4a1b3d] px-3.5 py-1 text-xs font-extrabold text-[#FFB703]">
+                            <Crown className="h-3.5 w-3.5" />
+                            เกมตัดสินแชมป์ · คำเฉลยจากผู้บริหาร!
                           </span>
                           <span className="text-xs font-bold text-white">
-                            ทำท่าให้เหมือนภาพต้นแบบ!
+                            ทำท่าให้เหมือนผู้บริหาร!
                           </span>
                         </div>
+
                         {currentQuestion.imageUrl ? (
                           <img
                             src={currentQuestion.imageUrl}
                             alt={currentQuestion.prompt}
-                            className="mx-auto max-h-[290px] xl:max-h-[330px] w-full rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#110711] object-contain shadow-xl"
+                            className="mx-auto max-h-[265px] xl:max-h-[305px] w-full rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#110711] object-contain shadow-xl"
                           />
                         ) : (
-                          <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-dashed border-[#f4d0a4]/35 bg-[#110711] min-h-[220px] text-base font-bold text-slate-200">
-                            เตรียมโพสท่าตามโจทย์บนเวที!
+                          <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-dashed border-[#f4d0a4]/35 bg-[#110711] min-h-[210px] text-base font-bold text-slate-200">
+                            เตรียมโพสท่าตามคำเฉลยผู้บริหารบนเวที!
+                          </div>
+                        )}
+
+                        {/* Executive Answer Live Status Banner */}
+                        {snapshot.subState === 'REVEAL' && executiveOpt ? (
+                          <div className="rounded-2xl border-2 border-[#06D6A0] bg-[#0a2920] px-4 py-3 flex items-center justify-between gap-3 shadow-[0_0_25px_rgba(6,214,160,0.3)]">
+                            <div className="min-w-0">
+                              <div className="text-xs font-extrabold uppercase tracking-wider text-[#06D6A0]">
+                                👔 คำเฉลยจากผู้บริหาร
+                              </div>
+                              <div className="font-display text-xl lg:text-2xl font-extrabold text-white truncate">
+                                {executiveOpt.emoji ?? OPTION_KEYS[executiveOptIdx] ?? '★'}{' '}
+                                {executiveOpt.label}
+                              </div>
+                            </div>
+                            <span className="rounded-full bg-[#06D6A0] px-3 py-1 text-xs font-extrabold text-[#090D16] shrink-0">
+                              +1,000 แต้ม
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="rounded-2xl border border-[#f4d0a4]/40 bg-[#110711]/90 px-4 py-2.5 text-center text-sm font-extrabold text-[#f4d0a4]">
+                            {executiveCorrectId
+                              ? '👔 ผู้บริหารเลือกท่าคำเฉลยแล้ว! เตรียมลุ้นเปิดเฉลยพร้อมกัน...'
+                              : '👔 รอคำเฉลยสดจากผู้บริหารบนเวที...'}
                           </div>
                         )}
                       </div>
@@ -940,7 +1074,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                             <div className="flex items-center justify-between gap-2">
                               <h3 className="font-display text-sm font-extrabold text-[#f4d0a4] flex items-center gap-1.5">
                                 <Crown className="h-4 w-4 text-[#f4d0a4]" />
-                                Stage Contenders
+                                ผู้เข้าชิงบนเวที (คะแนนสด)
                               </h3>
                               <span className="rounded-full border border-[#f4d0a4]/45 bg-[#4a1b3d] px-2.5 py-0.5 font-mono-num tabular-nums text-xs font-extrabold text-[#f4d0a4]">
                                 {snapshot.stageContenders.length} คน
@@ -951,34 +1085,45 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                 รอผู้เข้าแข่งขันขึ้นเวที...
                               </div>
                             ) : (
-                              <div className="grid grid-cols-2 gap-1.5 max-h-[118px] overflow-y-auto pr-1">
-                                {snapshot.stageContenders.map((c) => (
-                                  <div
-                                    key={c.id}
-                                    className="flex items-center justify-between gap-1.5 rounded-xl border border-[#f4d0a4]/30 bg-[#110711] px-2.5 py-1.5"
-                                  >
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                      <span className="font-mono-num tabular-nums text-xs font-extrabold text-[#f4d0a4] shrink-0">
-                                        #{c.rank}
-                                      </span>
-                                      <span className="text-base shrink-0">{c.avatar}</span>
-                                      <span className="font-display text-xs font-bold text-white truncate">
-                                        {c.fullName ? `${c.nickname} ${c.fullName}` : c.nickname}
-                                      </span>
+                              <div className="space-y-1.5 max-h-[152px] overflow-y-auto pr-1">
+                                {snapshot.stageContenders.map((c) => {
+                                  const isAwarded = poseAwardedPlayerIds.includes(c.id);
+                                  return (
+                                    <div
+                                      key={c.id}
+                                      className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 transition-all ${
+                                        isAwarded
+                                          ? 'border-[#06D6A0] bg-[#0a2920] shadow-[0_0_16px_rgba(6,214,160,0.28)]'
+                                          : 'border-[#f4d0a4]/30 bg-[#110711]'
+                                      }`}
+                                    >
+                                      <div className="flex items-center gap-1.5 min-w-0">
+                                        <span className="font-mono-num tabular-nums text-xs font-extrabold text-[#f4d0a4] shrink-0">
+                                          #{c.rank}
+                                        </span>
+                                        <span className="text-base shrink-0">{c.avatar}</span>
+                                        <span className="font-display text-xs font-bold text-white truncate">
+                                          {c.nickname}
+                                        </span>
+                                        {isAwarded && (
+                                          <span className="rounded-full bg-[#06D6A0] px-2 py-0.5 text-[10px] font-extrabold text-[#090D16] shrink-0">
+                                            ✓ +1,000
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="flex items-center gap-2 shrink-0 font-mono-num tabular-nums text-xs font-extrabold">
+                                        {c.giftScore > 0 && (
+                                          <span className="text-[#f4d0a4] text-[11px]">
+                                            💎{c.giftScore.toLocaleString()}
+                                          </span>
+                                        )}
+                                        <span className="text-[#00E5FF]">
+                                          {c.score.toLocaleString()}
+                                        </span>
+                                      </div>
                                     </div>
-                                    <div className="flex items-center gap-1.5 shrink-0 font-mono-num tabular-nums text-[11px] font-extrabold">
-                                      {c.supporterCount > 0 && (
-                                        <span className="text-[#06D6A0]">🗳️{c.supporterCount}</span>
-                                      )}
-                                      {c.giftScore > 0 && (
-                                        <span className="text-[#f4d0a4]">💎{c.giftScore.toLocaleString()}</span>
-                                      )}
-                                      {c.cheerCount > 0 && (
-                                        <span className="text-[#ff7597]">♥{c.cheerCount}</span>
-                                      )}
-                                    </div>
-                                  </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             )}
                           </div>
@@ -1042,9 +1187,11 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                               const pct = Math.round((count / totalAns) * 100);
                               const isCorrect =
                                 snapshot.subState === 'REVEAL' &&
-                                currentQuestion.correctOptionId === opt.id;
+                                executiveCorrectId === opt.id;
                               const dimmed =
-                                snapshot.subState === 'REVEAL' && !isCorrect;
+                                snapshot.subState === 'REVEAL' &&
+                                Boolean(executiveCorrectId) &&
+                                !isCorrect;
 
                               return (
                                 <div
@@ -1084,7 +1231,7 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                                         </div>
                                         {isCorrect && (
                                           <div className="text-xs font-extrabold text-[#06D6A0]">
-                                            คำตอบที่ถูกต้อง!
+                                            👔 คำเฉลยจากผู้บริหาร!
                                           </div>
                                         )}
                                       </div>
@@ -1107,7 +1254,8 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         )}
                       </div>
                     </div>
-                  ) : (
+                    );
+                  })() : (
                     <>
                       {/* Visual Scenes (Challenge Mode + Crazy Choice image/video questions) */}
                       {(snapshot.phase === 'CHALLENGE_MODE' ||
@@ -1489,6 +1637,232 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
               ) : null}
             </div>
           )}
+
+        {/* ==================== STAGE: 06 CHAMPION DRAW (SUSPENSE & REVEAL) ==================== */}
+        {currentPhase === 'CHAMPION_DRAW' && snapshot.subState !== 'LEADERBOARD' && (() => {
+          const drawCandidates = [...stageList.slice(0, 5)].sort((a, b) =>
+            a.id.localeCompare(b.id)
+          );
+          const activeSpotlightIdx =
+            drawCandidates.length > 0 ? spotlightIdx % drawCandidates.length : 0;
+
+          const top3Ranked =
+            snapshot.topPlayers.length > 0
+              ? snapshot.topPlayers.slice(0, 3)
+              : stageList.slice(0, 3).map((c) => ({
+                  id: c.id,
+                  nickname: c.nickname,
+                  fullName: c.fullName,
+                  employeeId: c.employeeId,
+                  avatar: c.avatar,
+                  score: c.score,
+                  rank: c.rank,
+                  primaryStyle: 'D' as DiscDimension,
+                }));
+
+          const champFromTop =
+            (championDrawWinnerId
+              ? snapshot.topPlayers.find((p) => p.id === championDrawWinnerId)
+              : undefined) ?? top3Ranked[0];
+          const runnersUp = top3Ranked.filter((p) => p.id !== champFromTop?.id).slice(0, 2);
+          const runner2 = runnersUp[0];
+          const runner3 = runnersUp[1];
+
+          return (
+            <div className="space-y-6">
+              {snapshot.subState === 'REVEAL' ? (
+                /* ---- REVEAL: DRAMATIC #1 CHAMPION + #2 & #3 ---- */
+                <div className="space-y-6">
+                  <div className="hero-prism-bg rounded-3xl border-2 border-[#f4d0a4] p-7 lg:p-10 text-center shadow-[0_0_60px_rgba(244,208,164,0.35)]">
+                    <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4] bg-[#4a1b3d] px-5 py-1.5 text-sm font-extrabold uppercase tracking-widest text-[#f4d0a4]">
+                      <Trophy className="h-4 w-4 text-[#FFB703]" />
+                      06 · CHAMPION REVEAL · ผู้ชนะเลิศตัวจริง!
+                    </div>
+
+                    {champFromTop ? (
+                      <div className="mt-5 flex flex-col items-center">
+                        <div className="relative">
+                          <div className="absolute -inset-4 rounded-full bg-gradient-to-r from-[#FFB703]/40 via-[#FF4D6D]/40 to-[#00E5FF]/40 blur-2xl animate-pulse" />
+                          <div className="relative flex h-32 w-32 lg:h-36 lg:w-36 items-center justify-center rounded-full border-4 border-[#f4d0a4] bg-[#110711] text-7xl shadow-2xl">
+                            {champFromTop.avatar}
+                          </div>
+                        </div>
+
+                        <div className="mt-4 inline-flex items-center gap-2 rounded-full bar-gold-gradient px-5 py-1 font-display text-base font-extrabold text-[#110711] shadow-lg">
+                          🏆 #1 CHAMPION · แชมป์เปี้ยน Game Arena
+                        </div>
+
+                        <h1 className="mt-3 font-display text-5xl lg:text-7xl font-extrabold text-white tracking-tight text-balance leading-tight">
+                          {champFromTop.nickname}
+                        </h1>
+                        {champFromTop.fullName && (
+                          <div className="mt-1 text-xl lg:text-2xl font-bold text-slate-100">
+                            {champFromTop.fullName}
+                            {champFromTop.employeeId ? ` (${champFromTop.employeeId})` : ''}
+                          </div>
+                        )}
+                        <div className="mt-4 inline-flex items-center gap-4 rounded-2xl border-2 border-[#f4d0a4]/60 bg-[#110711]/90 px-7 py-3 shadow-xl">
+                          <span className="text-base font-bold text-[#f4d0a4]">คะแนนรวมสุทธิ</span>
+                          <span className="font-display text-4xl lg:text-5xl font-extrabold tabular-nums text-[#FFB703]">
+                            {champFromTop.score.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <h1 className="mt-4 font-display text-4xl font-extrabold text-white">
+                        กำลังสรุปผลผู้ชนะเลิศ...
+                      </h1>
+                    )}
+                  </div>
+
+                  {/* Runners-Up #2 and #3 */}
+                  {(runner2 || runner3) && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl mx-auto">
+                      {[
+                        { place: 2, medal: '🥈', title: 'รองชนะเลิศอันดับ 1', player: runner2, accent: '#e5b887' },
+                        { place: 3, medal: '🥉', title: 'รองชนะเลิศอันดับ 2', player: runner3, accent: '#ff7597' },
+                      ].map((slot) =>
+                        slot.player ? (
+                          <div
+                            key={slot.place}
+                            className="rounded-3xl border-2 border-[#f4d0a4]/45 bg-[#1d101d] p-5 flex items-center justify-between gap-4 shadow-2xl"
+                          >
+                            <div className="flex items-center gap-4 min-w-0">
+                              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-[#f4d0a4]/45 bg-[#110711] text-4xl">
+                                {slot.player.avatar}
+                              </div>
+                              <div className="min-w-0">
+                                <div
+                                  className="text-xs font-extrabold uppercase tracking-wider"
+                                  style={{ color: slot.accent }}
+                                >
+                                  {slot.medal} #{slot.place} · {slot.title}
+                                </div>
+                                <div className="mt-0.5 font-display text-2xl lg:text-3xl font-extrabold text-white truncate">
+                                  {slot.player.nickname}
+                                </div>
+                                {slot.player.fullName && (
+                                  <div className="text-sm font-semibold text-slate-200 truncate">
+                                    {slot.player.fullName}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="font-display text-3xl font-extrabold tabular-nums text-[#00E5FF]">
+                                {slot.player.score.toLocaleString()}
+                              </div>
+                              <div className="text-xs font-bold text-slate-300">คะแนน</div>
+                            </div>
+                          </div>
+                        ) : null
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* ---- INTRO (MYSTERY) & ACTIVE (DRUMROLL SPOTLIGHT) ---- */
+                <div className="space-y-6">
+                  <div
+                    className={`hero-prism-bg rounded-3xl border-2 p-7 lg:p-9 text-center shadow-2xl transition-all ${
+                      snapshot.subState === 'ACTIVE'
+                        ? 'border-[#FF4D6D] shadow-[0_0_55px_rgba(255,77,109,0.4)]'
+                        : 'border-[#f4d0a4]/60'
+                    }`}
+                  >
+                    <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#f4d0a4]/60 bg-[#4a1b3d] px-5 py-1.5 text-sm font-extrabold uppercase tracking-wider text-[#f4d0a4]">
+                      <Sparkles className="h-4 w-4 text-[#FFB703]" />
+                      06 · CHAMPION SUSPENSE · ช่วงลุ้นผู้ชนะเลิศ
+                    </div>
+                    <h1 className="mt-3 font-display text-4xl lg:text-6xl font-extrabold text-balance text-white leading-tight">
+                      {snapshot.subState === 'ACTIVE'
+                        ? '🥁 กำลังลุ้นผู้ชนะเลิศ... ใครจะคว้าแชมป์?!'
+                        : 'ใครจะเป็นผู้ชนะเลิศ?!'}
+                    </h1>
+                    <p className="mt-3 text-lg lg:text-xl font-semibold text-slate-100 max-w-3xl mx-auto">
+                      {snapshot.subState === 'ACTIVE'
+                        ? 'ไฟสปอตไลท์กำลังวิ่งหาแชมป์ตัวจริง! ส่งเสียงเชียร์ให้ดังที่สุดทั้งห้อง!'
+                        : 'ผู้เข้าชิงทั้ง 5 คนพร้อมแล้วบนเวที · รอวิทยากรกดลุ้นผู้ชนะเลิศพร้อมกัน!'}
+                    </p>
+                  </div>
+
+                  {/* Contending Finalists Mystery / Spotlight Grid (non-spoiling order, scores hidden) */}
+                  {drawCandidates.length === 0 ? (
+                    <div className="rounded-3xl border-2 border-dashed border-[#f4d0a4]/40 bg-[#1d101d] py-14 text-center text-xl font-bold text-slate-200">
+                      รอรายชื่อผู้เข้าชิงขึ้นเวที...
+                    </div>
+                  ) : (
+                    <div
+                      className={`grid gap-4 ${
+                        drawCandidates.length <= 3
+                          ? 'grid-cols-1 md:grid-cols-3'
+                          : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'
+                      }`}
+                    >
+                      {drawCandidates.map((c, idx) => {
+                        const isSpotlit =
+                          snapshot.subState === 'ACTIVE' && idx === activeSpotlightIdx;
+                        return (
+                          <div
+                            key={c.id}
+                            className={`relative overflow-hidden rounded-3xl border-2 p-6 text-center transition-all duration-150 flex flex-col items-center justify-between gap-4 ${
+                              isSpotlit
+                                ? 'scale-[1.05] border-[#FFB703] bg-gradient-to-b from-[#4a1b3d] via-[#2e1026] to-[#110711] shadow-[0_0_45px_rgba(255,183,3,0.6)] z-10'
+                                : snapshot.subState === 'ACTIVE'
+                                ? 'border-white/15 bg-[#150b15]/90 opacity-65'
+                                : 'border-[#f4d0a4]/45 bg-[#1d101d] shadow-xl'
+                            }`}
+                          >
+                            <div className="flex w-full items-center justify-between">
+                              <span
+                                className={`rounded-full px-3 py-0.5 font-mono-num text-xs font-extrabold ${
+                                  isSpotlit
+                                    ? 'bg-[#FFB703] text-[#110711]'
+                                    : 'border border-[#f4d0a4]/40 bg-[#110711] text-[#f4d0a4]'
+                                }`}
+                              >
+                                {isSpotlit ? '⚡ SPOTLIGHT' : 'FINALIST'}
+                              </span>
+                              <span className="font-mono-num text-xs font-extrabold text-slate-300">
+                                ??? แต้ม
+                              </span>
+                            </div>
+
+                            <div className="py-2 flex flex-col items-center">
+                              <div
+                                className={`flex h-24 w-24 items-center justify-center rounded-full border-2 text-5xl transition-transform ${
+                                  isSpotlit
+                                    ? 'border-[#FFB703] bg-[#110711] scale-110 shadow-[0_0_25px_rgba(255,183,3,0.5)]'
+                                    : 'border-[#f4d0a4]/35 bg-[#110711] animate-pulse'
+                                }`}
+                              >
+                                {c.avatar}
+                              </div>
+                              <div className="mt-4 font-display text-2xl font-extrabold text-white truncate max-w-full">
+                                {c.nickname}
+                              </div>
+                              {c.fullName && (
+                                <div className="mt-0.5 text-sm font-medium text-slate-200 truncate max-w-full">
+                                  {c.fullName}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="w-full rounded-xl border border-white/10 bg-[#110711]/80 px-3 py-2 flex items-center justify-center gap-3 text-xs font-mono-num font-extrabold">
+                              <span className="text-[#06D6A0]">🗳️ {c.supporterCount}</span>
+                              <span className="text-[#f4d0a4]">💎 {c.giftScore.toLocaleString()}</span>
+                              <span className="text-[#ff7597]">♥ {c.cheerCount}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* ==================== STAGE: LIVE LEADERBOARD & MOMENTS ==================== */}
         {snapshot.subState === 'LEADERBOARD' && snapshot.phase !== 'CELEBRATE_REVEAL' && (
@@ -2175,69 +2549,111 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                 />
                 {status === 'connected' ? 'LIVE' : 'SYNC'}
               </span>
-              <button
-                type="button"
-                disabled={
-                  status !== 'connected' ||
-                  snapshot.phase === 'CELEBRATE_REVEAL' ||
-                  snapshot.subState === 'ACTIVE' ||
-                  snapshot.subState === 'MEMORY_PREVIEW'
-                }
-                onClick={() =>
-                  snapshot.phase === 'LOBBY'
-                    ? sendHostCommand('SET_PHASE', { phase: 'WARMUP' })
-                    : sendHostCommand('START_QUESTION')
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#06D6A0] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
-              >
-                <Play className="h-3.5 w-3.5" />
-                {snapshot.subState === 'ACTIVE' || snapshot.subState === 'MEMORY_PREVIEW'
-                  ? 'กำลังเปิดตอบ'
-                  : 'เริ่มข้อนี้'}
-              </button>
-              <button
-                type="button"
-                disabled={
-                  status !== 'connected' ||
-                  snapshot.phase === 'LOBBY' ||
-                  snapshot.phase === 'CELEBRATE_REVEAL' ||
-                  (snapshot.subState !== 'ACTIVE' &&
-                    snapshot.subState !== 'MEMORY_PREVIEW' &&
-                    snapshot.subState !== 'LOCKED')
-                }
-                onClick={() => sendHostCommand('LOCK_AND_REVEAL')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFB703] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
-              >
-                <Eye className="h-3.5 w-3.5" />
-                เฉลยคำตอบ
-              </button>
-              <button
-                type="button"
-                disabled={
-                  status !== 'connected' ||
-                  snapshot.phase === 'LOBBY' ||
-                  snapshot.phase === 'CELEBRATE_REVEAL' ||
-                  snapshot.subState === 'LEADERBOARD'
-                }
-                onClick={() => sendHostCommand('SHOW_LEADERBOARD')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-45 cursor-pointer whitespace-nowrap"
-              >
-                <Trophy className="h-3.5 w-3.5 text-[#FFB703]" />
-                Leaderboard
-              </button>
-              <button
-                type="button"
-                disabled={status !== 'connected' || snapshot.phase === 'CELEBRATE_REVEAL'}
-                onClick={() =>
-                  snapshot.phase === 'LOBBY'
-                    ? sendHostCommand('SET_PHASE', { phase: 'WARMUP' })
-                    : sendHostCommand('NEXT_QUESTION')
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#00E5FF] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
-              >
-                <SkipForward className="h-3.5 w-3.5" />
-                ข้อ / ด่านถัดไป
-              </button>
+              {currentPhase === 'CHAMPION_DRAW' ? (
+                <>
+                  {snapshot.subState === 'INTRO' || snapshot.subState === 'LEADERBOARD' ? (
+                    <button
+                      type="button"
+                      disabled={status !== 'connected'}
+                      onClick={() =>
+                        sendHostCommand('host_trigger_champion_draw', { action: 'START' })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bar-gold-gradient px-4 py-2 text-xs font-extrabold text-[#110711] shadow-lg hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                    >
+                      🎰 กดลุ้นผู้ชนะเลิศ!
+                    </button>
+                  ) : snapshot.subState === 'ACTIVE' ? (
+                    <button
+                      type="button"
+                      disabled={status !== 'connected'}
+                      onClick={() =>
+                        sendHostCommand('host_trigger_champion_draw', { action: 'REVEAL' })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF4D6D] px-4 py-2 text-xs font-extrabold text-white shadow-lg hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap animate-pulse"
+                    >
+                      🏆 เปิดเผยแชมป์ #1!
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={status !== 'connected'}
+                      onClick={() =>
+                        sendHostCommand('SET_PHASE', { phase: 'CELEBRATE_REVEAL' })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#06D6A0] px-4 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                    >
+                      <SkipForward className="h-3.5 w-3.5" />
+                      ไปหน้าฉลองแชมป์ (07)
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={
+                      status !== 'connected' ||
+                      currentPhase === 'CELEBRATE_REVEAL' ||
+                      snapshot.subState === 'ACTIVE' ||
+                      snapshot.subState === 'MEMORY_PREVIEW'
+                    }
+                    onClick={() =>
+                      currentPhase === 'LOBBY'
+                        ? sendHostCommand('SET_PHASE', { phase: 'WARMUP' })
+                        : sendHostCommand('START_QUESTION')
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#06D6A0] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    {snapshot.subState === 'ACTIVE' || snapshot.subState === 'MEMORY_PREVIEW'
+                      ? 'กำลังเปิดตอบ'
+                      : 'เริ่มข้อนี้'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      status !== 'connected' ||
+                      currentPhase === 'LOBBY' ||
+                      currentPhase === 'CELEBRATE_REVEAL' ||
+                      (snapshot.subState !== 'ACTIVE' &&
+                        snapshot.subState !== 'MEMORY_PREVIEW' &&
+                        snapshot.subState !== 'LOCKED')
+                    }
+                    onClick={() => sendHostCommand('LOCK_AND_REVEAL')}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFB703] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    เฉลยคำตอบ
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      status !== 'connected' ||
+                      currentPhase === 'LOBBY' ||
+                      currentPhase === 'CELEBRATE_REVEAL' ||
+                      snapshot.subState === 'LEADERBOARD'
+                    }
+                    onClick={() => sendHostCommand('SHOW_LEADERBOARD')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                  >
+                    <Trophy className="h-3.5 w-3.5 text-[#FFB703]" />
+                    Leaderboard
+                  </button>
+                  <button
+                    type="button"
+                    disabled={status !== 'connected' || currentPhase === 'CELEBRATE_REVEAL'}
+                    onClick={() =>
+                      currentPhase === 'LOBBY'
+                        ? sendHostCommand('SET_PHASE', { phase: 'WARMUP' })
+                        : sendHostCommand('NEXT_QUESTION')
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#00E5FF] px-3 py-2 text-xs font-extrabold text-[#090D16] hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                  >
+                    <SkipForward className="h-3.5 w-3.5" />
+                    ข้อ / ด่านถัดไป
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={toggleFullscreen}
