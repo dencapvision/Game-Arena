@@ -103,14 +103,19 @@ export class GameRoomDO {
       if (next.phase === 'CHALLENGE_MODE' && typeof next.category === 'string' && next.category.includes('/5')) {
         next = { ...next, category: next.category.replace('/5', '/8') };
       }
+      if (next.id === 'pg-1' || next.id === 'pg-2') {
+        const defaultPose = defaultById.get(next.id);
+        if (defaultPose && next.revealImageUrl !== defaultPose.revealImageUrl) {
+          next = defaultPose;
+        }
+      }
 
       normalized.push(next);
       seenIds.add(next.id);
     }
 
-    // Ensure moved Challenge questions (ch-6..ch-8), LUCKY_DRAW, and POSE_GAME exist
+    // Ensure moved Challenge questions (ch-6..ch-8), LUCKY_DRAW, and both POSE_GAME questions (pg-1, pg-2) exist
     const hasLuckyDraw = normalized.some((q) => q.phase === 'LUCKY_DRAW');
-    const hasPoseGame = normalized.some((q) => q.phase === 'POSE_GAME');
     for (const dq of defaults) {
       if (seenIds.has(dq.id)) continue;
       if (
@@ -118,7 +123,7 @@ export class GameRoomDO {
         dq.id === 'ch-7' ||
         dq.id === 'ch-8' ||
         (!hasLuckyDraw && dq.phase === 'LUCKY_DRAW') ||
-        (!hasPoseGame && dq.phase === 'POSE_GAME')
+        dq.phase === 'POSE_GAME'
       ) {
         normalized.push(dq);
         seenIds.add(dq.id);
