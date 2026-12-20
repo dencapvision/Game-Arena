@@ -61,8 +61,35 @@ export type ArenaPhase =
   | 'CHALLENGE_MODE'
   | 'LUCKY_DRAW'
   | 'POSE_GAME'
+  | 'CHAMPION_DRAW'
   | 'FINAL_BATTLE'
   | 'CELEBRATE_REVEAL';
+
+export const PHASE_ORDER: ArenaPhase[] = [
+  'LOBBY',
+  'WARMUP',
+  'DISC_TEST',
+  'SPEED_BATTLE',
+  'CRAZY_CHOICE',
+  'CHALLENGE_MODE',
+  'LUCKY_DRAW',
+  'POSE_GAME',
+  'CHAMPION_DRAW',
+  'CELEBRATE_REVEAL',
+];
+
+export interface HostSetPoseAnswerPayload {
+  optionId: string;
+}
+
+export interface HostAwardPoseCorrectPayload {
+  playerId: string;
+  points?: number;
+}
+
+export interface HostTriggerChampionDrawPayload {
+  action?: 'START' | 'REVEAL';
+}
 
 export type QuestionSubState =
   | 'INTRO'
@@ -478,6 +505,9 @@ export interface RoomPublicSnapshot {
   bestPredictorWinner: SupporterSummary | null;
   mvpGifterWinner: GifterSummary | null;
   fanFavoriteWinner: FanFavoriteSummary | null;
+  poseExecutiveOptionId: string | null;
+  poseAwardedPlayerIds: string[];
+  championDrawWinnerId: string | null;
 }
 
 export interface PlayerPrivateState {
@@ -589,15 +619,22 @@ export const PHASE_META: Record<
   },
   POSE_GAME: {
     step: '05B',
-    label: 'Game 5: Strike a Pose',
-    thaiLabel: 'เวทีเกมโชว์ท่าไหนใช่เลย!',
-    duration: '01:15–01:20',
+    label: 'Game 5: Strike a Pose (Deciding Game)',
+    thaiLabel: 'เกมตัดสิน! ท่าไหนใช่เลย (ตามผู้บริหาร)',
+    duration: '01:15–01:22',
     accent: '#FFB703',
   },
-  FINAL_BATTLE: {
+  CHAMPION_DRAW: {
     step: '06',
-    label: 'Final Battle',
-    thaiLabel: 'รอบชิงสุดเดือดบนเวที (Top 3)',
+    label: 'Champion Draw',
+    thaiLabel: 'ลุ้นผู้ชนะเลิศ! กดลุ้นแชมป์ตัวจริง',
+    duration: '01:22–01:26',
+    accent: '#FF4D6D',
+  },
+  FINAL_BATTLE: {
+    step: 'LEGACY',
+    label: 'Final Battle (Legacy)',
+    thaiLabel: 'รอบชิง (Legacy)',
     duration: '01:18–01:26',
     accent: '#FF4D6D',
   },

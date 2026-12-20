@@ -63,63 +63,65 @@ export class GameRoomDO {
 
   private normalizeCustomQuestions(saved: ArenaQuestion[]): ArenaQuestion[] {
     const defaults = createDefaultQuestionBank();
-    const defaultFinalById = new Map(
-      defaults.filter((dq) => dq.phase === 'FINAL_BATTLE').map((dq) => [dq.id, dq]),
-    );
-    const legacyFinalPrompts = [
-      'ข้อใดคือหัวใจสำคัญที่สุดของทีมที่ทำผลงานยอดเยี่ยม',
-      'คำถามชี้ชะตา! ถ้าทีมมีสาย',
-      'คำถามตัดสินแชมป์! ในหลัก CAP',
-    ];
+    const defaultById = new Map(defaults.map((dq) => [dq.id, dq]));
+    const fbToChallengeId: Record<string, string> = {
+      'fb-1': 'ch-6',
+      'fb-2': 'ch-7',
+      'fb-3': 'ch-8',
+    };
 
-    const normalized = saved.map((q) => {
+    const seenIds = new Set<string>();
+    const normalized: ArenaQuestion[] = [];
+
+    for (const q of saved) {
       let next = q;
-      if (q.phase === 'CHALLENGE_MODE' && (typeof q.timeLimitSec !== 'number' || q.timeLimitSec < 30)) {
-        next = { ...next, timeLimitSec: 30 };
-      }
-      if (q.id === 'ch-4' && !q.correctOptionId) {
-        next = { ...next, correctOptionId: 'b' };
-      }
-      if (next.phase === 'FINAL_BATTLE' || next.id.startsWith('fb-')) {
-        const replacement = defaultFinalById.get(next.id);
-        if (
-          replacement &&
-          typeof next.prompt === 'string' &&
-          legacyFinalPrompts.some((prefix) => next.prompt.includes(prefix))
-        ) {
-          return replacement;
-        }
-        if (typeof next.prompt === 'string') {
-          const cleanedPrompt = next.prompt
-            .replace(/เลือกใช้\s*Power-up\s*Card\s*ก่อนตอบ!\s*/gi, '')
-            .trim();
-          if (cleanedPrompt !== next.prompt) {
-            next = { ...next, prompt: cleanedPrompt };
+
+      // Migrate legacy FINAL_BATTLE questions into CHALLENGE_MODE (ch-6..ch-8)
+      if (next.phase === 'FINAL_BATTLE' || next.id in fbToChallengeId) {
+        const mappedId = fbToChallengeId[next.id];
+        if (mappedId) {
+          if (seenIds.has(mappedId)) continue;
+          const replacement = defaultById.get(mappedId);
+          if (replacement) {
+            normalized.push(replacement);
+            seenIds.add(mappedId);
+            continue;
           }
         }
-        if (
-          typeof next.subtitle === 'string' &&
-          /เปิดการ์ด|2X\s*\/\s*Steal|Power-up/i.test(next.subtitle)
-        ) {
-          next = {
-            ...next,
-            subtitle: 'รอบชิงชนะเลิศ (Top 3) — ตอบถูกสะสมคะแนนลุ้นแชมป์!',
-          };
-        }
+        // Drop orphaned legacy FINAL_BATTLE questions
+        continue;
       }
-      return next;
-    });
 
+      if (seenIds.has(next.id)) continue;
+
+      if (next.phase === 'CHALLENGE_MODE' && (typeof next.timeLimitSec !== 'number' || next.timeLimitSec < 30)) {
+        next = { ...next, timeLimitSec: 30 };
+      }
+      if (next.id === 'ch-4' && !next.correctOptionId) {
+        next = { ...next, correctOptionId: 'b' };
+      }
+      if (next.phase === 'CHALLENGE_MODE' && typeof next.category === 'string' && next.category.includes('/5')) {
+        next = { ...next, category: next.category.replace('/5', '/8') };
+      }
+
+      normalized.push(next);
+      seenIds.add(next.id);
+    }
+
+    // Ensure moved Challenge questions (ch-6..ch-8), LUCKY_DRAW, and POSE_GAME exist
     const hasLuckyDraw = normalized.some((q) => q.phase === 'LUCKY_DRAW');
     const hasPoseGame = normalized.some((q) => q.phase === 'POSE_GAME');
-    if (!hasLuckyDraw || !hasPoseGame) {
-      const existingIds = new Set(normalized.map((q) => q.id));
-      for (const dq of defaults) {
-        if (existingIds.has(dq.id)) continue;
-        if ((!hasLuckyDraw && dq.phase === 'LUCKY_DRAW') || (!hasPoseGame && dq.phase === 'POSE_GAME')) {
-          normalized.push(dq);
-          existingIds.add(dq.id);
-        }
+    for (const dq of defaults) {
+      if (seenIds.has(dq.id)) continue;
+      if (
+        dq.id === 'ch-6' ||
+        dq.id === 'ch-7' ||
+        dq.id === 'ch-8' ||
+        (!hasLuckyDraw && dq.phase === 'LUCKY_DRAW') ||
+        (!hasPoseGame && dq.phase === 'POSE_GAME')
+      ) {
+        normalized.push(dq);
+        seenIds.add(dq.id);
       }
     }
 

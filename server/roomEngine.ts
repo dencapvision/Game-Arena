@@ -8,6 +8,7 @@ import {
 import {
   AVATAR_OPTIONS,
   GIFT_META,
+  PHASE_ORDER,
   POWER_UP_META,
   TEAMS,
   type ArenaPhase,
@@ -85,6 +86,9 @@ interface ActiveRoom {
   stageContenderIds: string[];
   savedByAudienceIds: Set<string>;
   championBonusAwarded: boolean;
+  poseExecutiveOptionId: string | null;
+  poseAwardedPlayerIds: Set<string>;
+  championDrawWinnerId: string | null;
   playerShields: Set<string>;
   playerBackedId: Map<string, string>;
   playerSupporterScore: Map<string, number>;
@@ -117,6 +121,7 @@ const DISC_KEYS: DiscDimension[] = ['D', 'I', 'S', 'C'];
 const MANUAL_PACED_PHASES: ReadonlySet<ArenaPhase> = new Set([
   'LUCKY_DRAW',
   'POSE_GAME',
+  'CHAMPION_DRAW',
   'FINAL_BATTLE',
 ]);
 
@@ -212,6 +217,9 @@ export class ArenaRoomManager {
       stageContenderIds: [],
       savedByAudienceIds: new Set(),
       championBonusAwarded: false,
+      poseExecutiveOptionId: null,
+      poseAwardedPlayerIds: new Set(),
+      championDrawWinnerId: null,
       playerShields: new Set(),
       playerBackedId: new Map(),
       playerSupporterScore: new Map(),
@@ -310,6 +318,9 @@ export class ArenaRoomManager {
     room.stageContenderIds = [];
     room.savedByAudienceIds.clear();
     room.championBonusAwarded = false;
+    room.poseExecutiveOptionId = null;
+    room.poseAwardedPlayerIds.clear();
+    room.championDrawWinnerId = null;
     room.playerShields.clear();
     room.playerBackedId.clear();
     room.playerSupporterScore.clear();
@@ -641,7 +652,10 @@ export class ArenaRoomManager {
         type === 'host_start_audience_vote' ||
         type === 'host_close_audience_vote' ||
         type === 'host_reset_players' ||
-        type === 'host_adjust_score') &&
+        type === 'host_adjust_score' ||
+        type === 'host_set_pose_answer' ||
+        type === 'host_award_pose_correct' ||
+        type === 'host_trigger_champion_draw') &&
       meta.role === 'host'
     ) {
       this.handleHostCommand(room, type, msg);
@@ -765,7 +779,7 @@ export class ArenaRoomManager {
   }
 
   private getPhaseQuestions(room: ActiveRoom, phase: ArenaPhase): ArenaQuestion[] {
-    if (phase === 'LOBBY' || phase === 'CELEBRATE_REVEAL') return [];
+    if (phase === 'LOBBY' || phase === 'CHAMPION_DRAW' || phase === 'CELEBRATE_REVEAL') return [];
     return room.questions.filter((q) => q.phase === phase);
   }
 
@@ -790,13 +804,19 @@ export class ArenaRoomManager {
       case 'START_QUESTION': {
         if (room.phase === 'LOBBY') {
           this.transitionPhase(room, 'WARMUP');
+        } else if (room.phase === 'CHAMPION_DRAW') {
+          this.triggerChampionDraw(room, 'START');
         } else {
           this.startCurrentQuestion(room);
         }
         break;
       }
       case 'LOCK_AND_REVEAL': {
-        this.resolveAndRevealCurrentQuestion(room);
+        if (room.phase === 'CHAMPION_DRAW') {
+          this.triggerChampionDraw(room, 'REVEAL');
+        } else {
+          this.resolveAndRevealCurrentQuestion(room);
+        }
         break;
       }
       case 'SHOW_LEADERBOARD': {
@@ -808,6 +828,16 @@ export class ArenaRoomManager {
       }
       case 'NEXT_STEP':
       case 'NEXT_QUESTION': {
+        if (room.phase === 'CHAMPION_DRAW') {
+          if (room.subState === 'INTRO') {
+            this.triggerChampionDraw(room, 'START');
+          } else if (room.subState === 'ACTIVE') {
+            this.triggerChampionDraw(room, 'REVEAL');
+          } else {
+            this.advanceToNextPhase(room);
+          }
+          break;
+        }
         if (room.subState === 'ACTIVE' && room.phase !== 'DISC_TEST') {
           this.resolveAndRevealCurrentQuestion(room);
         }
@@ -852,6 +882,9 @@ export class ArenaRoomManager {
         room.stageContenderIds = [];
         room.savedByAudienceIds.clear();
         room.championBonusAwarded = false;
+        room.poseExecutiveOptionId = null;
+        room.poseAwardedPlayerIds.clear();
+        room.championDrawWinnerId = null;
         room.playerShields.clear();
         room.playerBackedId.clear();
         room.playerSupporterScore.clear();
@@ -924,26 +957,47 @@ export class ArenaRoomManager {
         this.resetRoomPlayers(room.roomId);
         break;
       }
+      case 'host_set_pose_answer':
+      case 'SET_POSE_ANSWER': {
+        const optionId = String(payload.optionId ?? '').trim();
+        if (optionId) {
+          this.setPoseExecutiveAnswer(room.roomId, optionId);
+        }
+        break;
+      }
+      case 'host_award_pose_correct':
+      case 'AWARD_POSE_CORRECT': {
+        const playerId = String(payload.playerId ?? '').trim();
+        const points =
+          typeof payload.points === 'number' && Number.isFinite(payload.points)
+            ? payload.points
+            : undefined;
+        if (playerId) {
+          this.awardPoseCorrect(room.roomId, playerId, points);
+        }
+        break;
+      }
+      case 'host_trigger_champion_draw':
+      case 'TRIGGER_CHAMPION_DRAW': {
+        const action =
+          payload.action === 'START' || payload.action === 'REVEAL'
+            ? payload.action
+            : undefined;
+        this.triggerChampionDraw(room, action);
+        break;
+      }
       default:
         break;
     }
   }
 
   private advanceToNextPhase(room: ActiveRoom): void {
-    const order: ArenaPhase[] = [
-      'LOBBY',
-      'WARMUP',
-      'DISC_TEST',
-      'SPEED_BATTLE',
-      'CRAZY_CHOICE',
-      'CHALLENGE_MODE',
-      'LUCKY_DRAW',
-      'POSE_GAME',
-      'FINAL_BATTLE',
-      'CELEBRATE_REVEAL',
-    ];
-    const idx = order.indexOf(room.phase);
-    const next = order[Math.min(order.length - 1, idx + 1)];
+    const idx = PHASE_ORDER.indexOf(room.phase);
+    if (idx === -1) {
+      this.transitionPhase(room, 'CELEBRATE_REVEAL');
+      return;
+    }
+    const next = PHASE_ORDER[Math.min(PHASE_ORDER.length - 1, idx + 1)];
     this.transitionPhase(room, next);
   }
 
@@ -972,16 +1026,32 @@ export class ArenaRoomManager {
         room.savedByAudienceIds.clear();
       }
       room.championBonusAwarded = false;
+      room.championDrawWinnerId = null;
+      room.poseExecutiveOptionId = null;
+      room.poseAwardedPlayerIds.clear();
     } else if (nextPhase === 'LUCKY_DRAW') {
       room.championBonusAwarded = false;
+      room.championDrawWinnerId = null;
+      room.poseExecutiveOptionId = null;
+      room.poseAwardedPlayerIds.clear();
       this.applyStageCutoff(room, 'TOP_10');
     } else if (nextPhase === 'POSE_GAME') {
       room.championBonusAwarded = false;
+      room.championDrawWinnerId = null;
+      room.poseAwardedPlayerIds.clear();
+      const poseQ = this.getCurrentQuestion(room);
+      room.poseExecutiveOptionId = poseQ?.correctOptionId ?? null;
       if (room.stageCutoff !== 'TOP_5' || room.stageContenderIds.length === 0) {
+        this.applyStageCutoff(room, 'TOP_5');
+      }
+    } else if (nextPhase === 'CHAMPION_DRAW') {
+      room.championDrawWinnerId = null;
+      if (room.stageCutoff === 'ALL' || room.stageContenderIds.length === 0) {
         this.applyStageCutoff(room, 'TOP_5');
       }
     } else if (nextPhase === 'FINAL_BATTLE') {
       room.championBonusAwarded = false;
+      room.championDrawWinnerId = null;
       if (room.stageCutoff !== 'TOP_3' || room.stageContenderIds.length === 0) {
         this.applyStageCutoff(room, 'TOP_3');
       }
@@ -1005,6 +1075,12 @@ export class ArenaRoomManager {
         }
       }
       this.scheduleBotDiscCompletions(room);
+    } else if (nextPhase === 'CHAMPION_DRAW') {
+      room.subState = 'INTRO';
+      room.timerRemainingSec = 0;
+      room.timerTotalSec = 0;
+      room.championDrawWinnerId = null;
+      this.recalculateRanks(room);
     } else if (nextPhase === 'CELEBRATE_REVEAL') {
       room.isFrozen = false;
       room.subState = 'REVEAL';
@@ -1012,19 +1088,19 @@ export class ArenaRoomManager {
       room.timerTotalSec = 0;
       this.recalculateRanks(room);
 
-      if (!room.championBonusAwarded) {
-        const champion = this.getChampionPlayer(room);
-        if (champion) {
-          const stageSet = new Set(room.stageContenderIds);
-          this.awardAudienceBackerBonuses(
-            room,
-            new Set([champion.id]),
-            stageSet,
-            500,
-            `🏆 ทายแชมป์ ${champion.nickname} ถูกต้อง! รับโบนัสสะสม +500 คะแนนทายแชมป์!`
-          );
-          room.championBonusAwarded = true;
-        }
+      const champion = this.getChampionPlayer(room);
+      room.championDrawWinnerId = champion?.id ?? null;
+
+      if (!room.championBonusAwarded && champion) {
+        const stageSet = new Set(room.stageContenderIds);
+        this.awardAudienceBackerBonuses(
+          room,
+          new Set([champion.id]),
+          stageSet,
+          500,
+          `🏆 ทายแชมป์ ${champion.nickname} ถูกต้อง! รับโบนัสสะสม +500 คะแนนทายแชมป์!`
+        );
+        room.championBonusAwarded = true;
       }
 
       for (const p of room.players.values()) {
@@ -1046,6 +1122,11 @@ export class ArenaRoomManager {
   private startCurrentQuestion(room: ActiveRoom): void {
     this.clearBotTimers(room);
 
+    if (room.phase === 'CHAMPION_DRAW') {
+      this.triggerChampionDraw(room, 'START');
+      return;
+    }
+
     if (room.phase === 'DISC_TEST') {
       room.subState = 'ACTIVE';
       room.timerTotalSec = 180;
@@ -1060,6 +1141,11 @@ export class ArenaRoomManager {
 
     if (room.phase === 'LUCKY_DRAW' && q.correctOptionId !== 'a' && q.correctOptionId !== 'b') {
       q.correctOptionId = Math.random() < 0.5 ? 'a' : 'b';
+    }
+
+    if (room.phase === 'POSE_GAME') {
+      room.poseAwardedPlayerIds.clear();
+      room.poseExecutiveOptionId = q.correctOptionId ?? room.poseExecutiveOptionId ?? null;
     }
 
     room.roundAnswers.clear();
@@ -1261,6 +1347,11 @@ export class ArenaRoomManager {
   private resolveAndRevealCurrentQuestion(room: ActiveRoom): void {
     this.clearBotTimers(room);
 
+    if (room.phase === 'CHAMPION_DRAW') {
+      this.triggerChampionDraw(room, 'REVEAL');
+      return;
+    }
+
     if (room.phase === 'DISC_TEST') {
       room.subState = 'REVEAL';
       room.timerRemainingSec = 0;
@@ -1430,20 +1521,30 @@ export class ArenaRoomManager {
           note = 'สไตล์คิดต่าง ไม่ซ้ำเสียงส่วนใหญ่';
         }
       } else if (room.phase === 'POSE_GAME') {
-        isCorrect = ans.optionId === q.correctOptionId;
+        if (room.poseAwardedPlayerIds.has(player.id)) {
+          // Already scored by Game Master via host_award_pose_correct; avoid double-scoring
+          continue;
+        }
+        const executiveOptionId = (
+          q.correctOptionId ??
+          room.poseExecutiveOptionId ??
+          ''
+        )
+          .trim()
+          .toLowerCase();
+        isCorrect =
+          executiveOptionId.length > 0 &&
+          ans.optionId.trim().toLowerCase() === executiveOptionId;
         if (isCorrect) {
           player.correctCount += 1;
           player.streak += 1;
           player.maxStreak = Math.max(player.maxStreak, player.streak);
-          delta = Math.max(
-            Math.round((q.pointsBase ?? 1000) * 3.5),
-            Math.round(player.score * 2.5)
-          );
-          note = '🦸 ท่าเป๊ะ! รับโบนัส 3.5x!';
+          delta = Math.max(100, Math.round(q.pointsBase ?? 1000));
+          note = `🦸 ท่าเป๊ะเหมือนผู้บริหาร! รับ +${delta.toLocaleString()} แต้มตัดสินแชมป์!`;
         } else {
           player.streak = 0;
           delta = 0;
-          note = 'เกือบเป๊ะ! ลุ้นต่อช่วงถัดไป';
+          note = 'เกือบเป๊ะ! ลุ้นผลผู้ชนะเลิศในช่วงถัดไป';
         }
       } else {
         // SPEED_BATTLE, CHALLENGE_MODE, FINAL_BATTLE
@@ -1540,9 +1641,12 @@ export class ArenaRoomManager {
       room.dirtyPlayers.add(player.id);
     }
 
-    // Mark non-answering stage players' round result
+    // Mark non-answering stage players' round result (preserve GM-awarded POSE_GAME results)
     for (const p of room.players.values()) {
       if (!room.roundAnswers.has(p.id) && this.isPlayerOnStage(room, p.id)) {
+        if (room.phase === 'POSE_GAME' && room.poseAwardedPlayerIds.has(p.id)) {
+          continue;
+        }
         p.streak = 0;
         room.lastRoundResults.set(p.id, {
           delta: 0,
@@ -1556,20 +1660,35 @@ export class ArenaRoomManager {
     this.recalculateRanks(room);
     if (room.phase === 'POSE_GAME') {
       const currentContenderSet = new Set(room.stageContenderIds);
-      const correctContenders = new Set<string>();
-      for (const [pid, ans] of room.roundAnswers.entries()) {
-        if (ans.optionId === q.correctOptionId) {
-          correctContenders.add(pid);
+      const executiveOptionId = (
+        q.correctOptionId ??
+        room.poseExecutiveOptionId ??
+        ''
+      )
+        .trim()
+        .toLowerCase();
+      const newlyCorrectContenders = new Set<string>();
+      if (executiveOptionId.length > 0) {
+        for (const [pid, ans] of room.roundAnswers.entries()) {
+          if (
+            !room.poseAwardedPlayerIds.has(pid) &&
+            ans.optionId.trim().toLowerCase() === executiveOptionId
+          ) {
+            newlyCorrectContenders.add(pid);
+            room.poseAwardedPlayerIds.add(pid);
+          }
         }
       }
-      this.awardAudienceBackerBonuses(
-        room,
-        correctContenders,
-        currentContenderSet,
-        250,
-        '🎯 ทายท่าไหนใช่เลยแม่นยำ! รับโบนัสสะสม +250 คะแนนทายแชมป์!'
-      );
-      this.applyStageCutoff(room, 'TOP_3', correctContenders);
+      if (newlyCorrectContenders.size > 0) {
+        this.awardAudienceBackerBonuses(
+          room,
+          newlyCorrectContenders,
+          currentContenderSet,
+          250,
+          '🎯 ผู้เข้าชิงที่คุณเชียร์ทำท่าตรงผู้บริหาร! รับโบนัสสะสม +250 คะแนนทายแชมป์!'
+        );
+      }
+      // Keep Top 5 contenders alive into CHAMPION_DRAW for maximum suspense
     } else if (room.phase === 'FINAL_BATTLE') {
       const currentContenderSet = new Set(room.stageContenderIds);
       const expectedOptionId = (q.correctOptionId ?? '').trim().toLowerCase();
@@ -1900,6 +2019,140 @@ export class ArenaRoomManager {
     return room.audienceVote;
   }
 
+  public setPoseExecutiveAnswer(
+    roomId: string,
+    optionId: string
+  ): RoomPublicSnapshot | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    const cleanOptionId = optionId.trim();
+    if (!cleanOptionId) return null;
+
+    const poseQuestion =
+      room.phase === 'POSE_GAME'
+        ? this.getCurrentQuestion(room)
+        : this.getPhaseQuestions(room, 'POSE_GAME')[0] ?? null;
+    if (!poseQuestion) return null;
+
+    const validOpt = poseQuestion.options.find((o) => o.id === cleanOptionId);
+    if (!validOpt) return null;
+
+    poseQuestion.correctOptionId = validOpt.id;
+    room.poseExecutiveOptionId = validOpt.id;
+    room.dirty = true;
+    const snapshot = this.buildPublicSnapshot(room);
+    this.flushDirtyRooms();
+    return snapshot;
+  }
+
+  public awardPoseCorrect(
+    roomId: string,
+    playerId: string,
+    points = 1000
+  ): RoomPublicSnapshot | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    const player = room.players.get(playerId);
+    if (!player) return null;
+
+    // Idempotent guard per POSE_GAME round to prevent accidental double-scoring
+    if (room.poseAwardedPlayerIds.has(playerId)) {
+      return this.buildPublicSnapshot(room);
+    }
+
+    for (const p of room.players.values()) {
+      p.prevRank = p.rank;
+    }
+
+    const pts = Math.max(0, Math.round(Number.isFinite(points) ? points : 1000));
+    player.score = Math.max(0, player.score + pts);
+    player.correctCount += 1;
+    player.streak += 1;
+    player.maxStreak = Math.max(player.maxStreak, player.streak);
+    room.poseAwardedPlayerIds.add(playerId);
+
+    room.lastRoundResults.set(player.id, {
+      delta: pts,
+      correct: true,
+      note: `🦸 ทำท่าเหมือนผู้บริหาร! รับ +${pts.toLocaleString()} แต้มตัดสินแชมป์!`,
+    });
+
+    this.recalculateRanks(room);
+
+    // Award +250 supporterScore to audience backers who backed this finalist
+    const activeContenderSet = new Set(room.stageContenderIds);
+    this.awardAudienceBackerBonuses(
+      room,
+      new Set([playerId]),
+      activeContenderSet,
+      250,
+      `🎯 ${player.nickname} ทำท่าตรงผู้บริหาร! รับโบนัสสะสม +250 คะแนนทายแชมป์!`
+    );
+
+    room.dirtyPlayers.add(player.id);
+    room.dirty = true;
+    const snapshot = this.buildPublicSnapshot(room);
+    this.flushDirtyRooms();
+    return snapshot;
+  }
+
+  private triggerChampionDraw(room: ActiveRoom, action?: 'START' | 'REVEAL'): void {
+    this.clearBotTimers(room);
+    if (room.phase !== 'CHAMPION_DRAW') {
+      this.transitionPhase(room, 'CHAMPION_DRAW');
+    }
+
+    const effectiveAction: 'START' | 'REVEAL' =
+      action ?? (room.subState === 'ACTIVE' ? 'REVEAL' : 'START');
+
+    if (effectiveAction === 'START') {
+      room.subState = 'ACTIVE';
+      room.timerRemainingSec = 0;
+      room.timerTotalSec = 0;
+      room.championDrawWinnerId = null;
+      room.dirty = true;
+      this.flushDirtyRooms();
+      return;
+    }
+
+    // REVEAL #1 Champion & award idempotent +500 supporterScore champion backer bonus
+    this.recalculateRanks(room);
+    const champion = this.getChampionPlayer(room);
+    room.championDrawWinnerId = champion?.id ?? null;
+    room.subState = 'REVEAL';
+    room.isFrozen = false;
+    room.timerRemainingSec = 0;
+    room.timerTotalSec = 0;
+
+    if (!room.championBonusAwarded && champion) {
+      const stageSet = new Set(room.stageContenderIds);
+      this.awardAudienceBackerBonuses(
+        room,
+        new Set([champion.id]),
+        stageSet,
+        500,
+        `🏆 ทายแชมป์ ${champion.nickname} ถูกต้อง! รับโบนัสสะสม +500 คะแนนทายแชมป์!`
+      );
+      room.championBonusAwarded = true;
+    }
+
+    for (const p of room.players.values()) {
+      room.dirtyPlayers.add(p.id);
+    }
+    room.dirty = true;
+    this.flushDirtyRooms();
+  }
+
+  public triggerChampionDrawById(
+    roomId: string,
+    action?: 'START' | 'REVEAL'
+  ): RoomPublicSnapshot | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    this.triggerChampionDraw(room, action);
+    return this.buildPublicSnapshot(room);
+  }
+
   public adjustPlayerScore(
     roomId: string,
     playerId: string,
@@ -2192,6 +2445,7 @@ export class ArenaRoomManager {
       CHALLENGE_MODE: this.getPhaseQuestions(room, 'CHALLENGE_MODE').length,
       LUCKY_DRAW: this.getPhaseQuestions(room, 'LUCKY_DRAW').length,
       POSE_GAME: this.getPhaseQuestions(room, 'POSE_GAME').length,
+      CHAMPION_DRAW: 0,
       FINAL_BATTLE: this.getPhaseQuestions(room, 'FINAL_BATTLE').length,
     };
 
@@ -2400,6 +2654,9 @@ export class ArenaRoomManager {
       bestPredictorWinner,
       mvpGifterWinner,
       fanFavoriteWinner,
+      poseExecutiveOptionId: room.poseExecutiveOptionId,
+      poseAwardedPlayerIds: Array.from(room.poseAwardedPlayerIds),
+      championDrawWinnerId: room.championDrawWinnerId,
     };
   }
 
