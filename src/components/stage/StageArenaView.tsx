@@ -1067,8 +1067,82 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                         )}
                       </div>
 
-                      {/* Right: Stage Contenders + Cheer/Gift Bar (top) & A/B/C/D Options (bottom) */}
-                      <div className="lg:col-span-7 flex flex-col gap-3 justify-between">
+                      {/* Right: A/B/C/D Options (top) & Stage Contenders + Cheer/Gift Bar (bottom) */}
+                      <div className="lg:col-span-7 flex flex-col gap-4">
+                        {snapshot.subState !== 'MEMORY_PREVIEW' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {currentQuestion.options.map((opt, idx) => {
+                              const count = snapshot.questionStats.optionCounts[opt.id] ?? 0;
+                              const totalAns = Math.max(1, snapshot.questionStats.totalResponses);
+                              const pct = Math.round((count / totalAns) * 100);
+                              const isCorrect =
+                                snapshot.subState === 'REVEAL' &&
+                                executiveCorrectId === opt.id;
+                              const dimmed =
+                                snapshot.subState === 'REVEAL' &&
+                                Boolean(executiveCorrectId) &&
+                                !isCorrect;
+
+                              return (
+                                <div
+                                  key={opt.id}
+                                  className={`relative overflow-hidden rounded-2xl border-2 p-3.5 transition-all duration-300 shadow-lg ${
+                                    isCorrect
+                                      ? 'border-[#06D6A0] bg-[#0a2920] shadow-[0_0_25px_rgba(6,214,160,0.3)]'
+                                      : dimmed
+                                      ? 'border-slate-600 bg-[#150b15]'
+                                      : 'border-[#f4d0a4]/35 bg-[#1d101d]'
+                                  } ${dimmed ? 'opacity-75' : 'opacity-100'}`}
+                                >
+                                  {snapshot.subState === 'REVEAL' && (
+                                    <div
+                                      className="absolute inset-y-0 left-0 opacity-25 transition-all duration-700"
+                                      style={{
+                                        width: `${pct}%`,
+                                        backgroundColor: isCorrect
+                                          ? '#06D6A0'
+                                          : OPTION_COLORS[idx % OPTION_COLORS.length],
+                                      }}
+                                    />
+                                  )}
+                                  <div className="relative flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <span
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-display text-xl font-extrabold text-[#090D16] shadow-md"
+                                        style={{
+                                          backgroundColor: OPTION_COLORS[idx % OPTION_COLORS.length],
+                                        }}
+                                      >
+                                        {opt.emoji ?? OPTION_KEYS[idx]}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <div className="font-display text-lg lg:text-xl font-extrabold leading-snug text-white">
+                                          {opt.label}
+                                        </div>
+                                        {isCorrect && (
+                                          <div className="text-xs font-extrabold text-[#06D6A0]">
+                                            👔 คำเฉลยจากผู้บริหาร!
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                    {snapshot.subState === 'REVEAL' && (
+                                      <div className="text-right shrink-0">
+                                        <div className="font-display text-2xl font-extrabold tabular-nums text-white">
+                                          {pct}%
+                                        </div>
+                                        <div className="font-mono-num tabular-nums text-xs font-bold text-slate-200">
+                                          {count} คน
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="rounded-2xl border-2 border-[#f4d0a4]/40 bg-[#1d101d] p-3.5 space-y-2 shadow-xl">
                             <div className="flex items-center justify-between gap-2">
@@ -1178,80 +1252,6 @@ export const StageArenaView: React.FC<StageArenaViewProps> = ({
                             </div>
                           </div>
                         </div>
-
-                        {snapshot.subState !== 'MEMORY_PREVIEW' && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {currentQuestion.options.map((opt, idx) => {
-                              const count = snapshot.questionStats.optionCounts[opt.id] ?? 0;
-                              const totalAns = Math.max(1, snapshot.questionStats.totalResponses);
-                              const pct = Math.round((count / totalAns) * 100);
-                              const isCorrect =
-                                snapshot.subState === 'REVEAL' &&
-                                executiveCorrectId === opt.id;
-                              const dimmed =
-                                snapshot.subState === 'REVEAL' &&
-                                Boolean(executiveCorrectId) &&
-                                !isCorrect;
-
-                              return (
-                                <div
-                                  key={opt.id}
-                                  className={`relative overflow-hidden rounded-2xl border-2 p-3.5 transition-all duration-300 shadow-lg ${
-                                    isCorrect
-                                      ? 'border-[#06D6A0] bg-[#0a2920] shadow-[0_0_25px_rgba(6,214,160,0.3)]'
-                                      : dimmed
-                                      ? 'border-slate-600 bg-[#150b15]'
-                                      : 'border-[#f4d0a4]/35 bg-[#1d101d]'
-                                  } ${dimmed ? 'opacity-75' : 'opacity-100'}`}
-                                >
-                                  {snapshot.subState === 'REVEAL' && (
-                                    <div
-                                      className="absolute inset-y-0 left-0 opacity-25 transition-all duration-700"
-                                      style={{
-                                        width: `${pct}%`,
-                                        backgroundColor: isCorrect
-                                          ? '#06D6A0'
-                                          : OPTION_COLORS[idx % OPTION_COLORS.length],
-                                      }}
-                                    />
-                                  )}
-                                  <div className="relative flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                      <span
-                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-display text-xl font-extrabold text-[#090D16] shadow-md"
-                                        style={{
-                                          backgroundColor: OPTION_COLORS[idx % OPTION_COLORS.length],
-                                        }}
-                                      >
-                                        {opt.emoji ?? OPTION_KEYS[idx]}
-                                      </span>
-                                      <div className="min-w-0">
-                                        <div className="font-display text-lg lg:text-xl font-extrabold leading-snug text-white">
-                                          {opt.label}
-                                        </div>
-                                        {isCorrect && (
-                                          <div className="text-xs font-extrabold text-[#06D6A0]">
-                                            👔 คำเฉลยจากผู้บริหาร!
-                                          </div>
-                                        )}
-                                      </div>
-                                    </div>
-                                    {snapshot.subState === 'REVEAL' && (
-                                      <div className="text-right shrink-0">
-                                        <div className="font-display text-2xl font-extrabold tabular-nums text-white">
-                                          {pct}%
-                                        </div>
-                                        <div className="font-mono-num tabular-nums text-xs font-bold text-slate-200">
-                                          {count} คน
-                                        </div>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
                       </div>
                     </div>
                     );
