@@ -38,22 +38,32 @@ type ActiveRoute =
   | { view: 'host-login'; initialRoomId?: string }
   | { view: 'host'; roomId: string }
   | { view: 'vote' }
-  | { view: 'disc-test' }
-  | { view: 'disc-hr' };
+  | { view: 'disc-test'; brand?: 'default' | 'tjk' }
+  | { view: 'disc-hr'; brand?: 'default' | 'tjk' };
 
 function isVoteUrl(pathname: string, params: URLSearchParams): boolean {
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
   return normalizedPath === '/vote' || params.has('vote');
 }
 
-function isDiscTestUrl(pathname: string, params: URLSearchParams): boolean {
-  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
-  return normalizedPath === '/disc-test' || normalizedPath === '/disc' || params.has('disc-test');
-}
-
-function isDiscHrUrl(pathname: string, params: URLSearchParams): boolean {
-  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
-  return normalizedPath === '/disc-hr' || params.has('disc-hr');
+function getDiscRouteFromUrl(
+  pathname: string,
+  params: URLSearchParams
+): ActiveRoute | null {
+  const normalizedPath = (pathname.replace(/\/+$/, '') || '/').toLowerCase();
+  if (normalizedPath === '/disc-test_tjk' || params.has('disc-test_TJK')) {
+    return { view: 'disc-test', brand: 'tjk' };
+  }
+  if (normalizedPath === '/disc-hr_tjk' || params.has('disc-hr_TJK')) {
+    return { view: 'disc-hr', brand: 'tjk' };
+  }
+  if (normalizedPath === '/disc-test' || normalizedPath === '/disc' || params.has('disc-test')) {
+    return { view: 'disc-test', brand: 'default' };
+  }
+  if (normalizedPath === '/disc-hr' || params.has('disc-hr')) {
+    return { view: 'disc-hr', brand: 'default' };
+  }
+  return null;
 }
 
 function isHostUrl(pathname: string, params: URLSearchParams): boolean {
@@ -69,12 +79,9 @@ function getInitialRouteFromUrl(): ActiveRoute {
     return { view: 'vote' };
   }
 
-  if (isDiscTestUrl(window.location.pathname, params)) {
-    return { view: 'disc-test' };
-  }
-
-  if (isDiscHrUrl(window.location.pathname, params)) {
-    return { view: 'disc-hr' };
+  const discRoute = getDiscRouteFromUrl(window.location.pathname, params);
+  if (discRoute) {
+    return discRoute;
   }
 
   const stagePin = params.get('stage');
@@ -283,9 +290,13 @@ export default function App() {
 
       {route.view === 'vote' && <VoteArenaPage onBackToArena={goPortal} />}
 
-      {route.view === 'disc-test' && <StandaloneDiscPage mode="test" />}
+      {route.view === 'disc-test' && (
+        <StandaloneDiscPage mode="test" brand={route.brand ?? 'default'} />
+      )}
 
-      {route.view === 'disc-hr' && <StandaloneDiscPage mode="hr" />}
+      {route.view === 'disc-hr' && (
+        <StandaloneDiscPage mode="hr" brand={route.brand ?? 'default'} />
+      )}
 
       <OfflineIndicator />
     </>

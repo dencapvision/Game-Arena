@@ -49,7 +49,7 @@ export default defineConfig(() => {
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          navigateFallbackDenylist: [/^\/api\//, /^\/ws/, /^\/disc-test/, /^\/disc-hr/, /^\/disc$/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/ws/, /^\/disc-test/i, /^\/disc-hr/i, /^\/disc$/i],
         },
         devOptions: {
           enabled: true,

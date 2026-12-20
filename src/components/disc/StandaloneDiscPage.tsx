@@ -41,6 +41,7 @@ interface DiscSurveyResultsResponse {
 
 interface StandaloneDiscPageProps {
   mode: 'test' | 'hr';
+  brand?: 'default' | 'tjk';
 }
 
 const DISC_DIMS: DiscDimension[] = ['D', 'I', 'S', 'C'];
@@ -75,7 +76,10 @@ function escapeHtml(value: string | number): string {
     .replace(/"/g, '&quot;');
 }
 
-export const StandaloneDiscPage: React.FC<StandaloneDiscPageProps> = ({ mode }) => {
+export const StandaloneDiscPage: React.FC<StandaloneDiscPageProps> = ({
+  mode,
+  brand = 'default',
+}) => {
   const [activeMode, setActiveMode] = useState<'test' | 'hr'>(mode);
 
   useEffect(() => {
@@ -83,12 +87,13 @@ export const StandaloneDiscPage: React.FC<StandaloneDiscPageProps> = ({ mode }) 
   }, [mode]);
 
   if (activeMode === 'hr') {
-    return <HrDiscDashboardView onSwitchToTest={() => setActiveMode('test')} />;
+    return <HrDiscDashboardView brand={brand} onSwitchToTest={() => setActiveMode('test')} />;
   }
-  return <EmployeeDiscTestView />;
+  return <EmployeeDiscTestView brand={brand} />;
 };
 
-const EmployeeDiscTestView: React.FC = () => {
+const EmployeeDiscTestView: React.FC<{ brand: 'default' | 'tjk' }> = ({ brand }) => {
+  const isTjk = brand === 'tjk';
   const discQuestions = useMemo(
     () => createDefaultQuestionBank().filter((q) => q.phase === 'DISC_TEST'),
     []
@@ -200,11 +205,22 @@ const EmployeeDiscTestView: React.FC = () => {
       <header className="border-b border-[#f4d0a4]/20 bg-[#150816] px-4 py-3">
         <div className="mx-auto max-w-xl flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
+            {isTjk && (
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1 shadow-md">
+                <img
+                  src="/assets/tjk-logo.png"
+                  alt="ตั้งใจ กลการ"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            )}
             <img src="/assets/gi-intention-logo.png" alt="GI Intention" className="h-8 w-auto object-contain" />
-            <div className="text-xs font-extrabold text-[#f4d0a4]">DISC Assessment · HR Edition</div>
+            <div className="text-xs font-extrabold text-[#f4d0a4]">
+              {isTjk ? 'ตั้งใจ กลการ · DISC Assessment' : 'DISC Assessment · HR Edition'}
+            </div>
           </div>
           <span className="rounded-full border border-[#06D6A0]/45 bg-[#0a2920] px-3 py-1 text-xs font-extrabold text-[#06D6A0]">
-            แบบทดสอบ DISC 4 ทิศ
+            {isTjk ? 'TJK · DISC 4 ทิศ' : 'แบบทดสอบ DISC 4 ทิศ'}
           </span>
         </div>
       </header>
@@ -217,12 +233,21 @@ const EmployeeDiscTestView: React.FC = () => {
               className="rounded-3xl border-2 border-[#f4d0a4]/35 bg-[#190c1a] p-6 sm:p-8 shadow-2xl space-y-5"
             >
               <div className="text-center space-y-2">
+                {isTjk && (
+                  <div className="mx-auto mb-2 flex h-24 w-24 items-center justify-center rounded-2xl bg-white p-2 shadow-xl border-2 border-[#FFB703]/60">
+                    <img
+                      src="/assets/tjk-logo.png"
+                      alt="ตั้งใจ กลการ"
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                )}
                 <div className="inline-flex items-center gap-2 rounded-full border border-[#FFB703]/45 bg-[#2b1f05] px-4 py-1 text-xs font-extrabold text-[#FFB703]">
                   <Sparkles className="h-3.5 w-3.5" />
-                  ใช้เวลาเพียง 1–2 นาที · 9 คำถาม
+                  {isTjk ? 'สำหรับพนักงาน ตั้งใจ กลการ · ใช้เวลา 1–2 นาที (9 ข้อ)' : 'ใช้เวลาเพียง 1–2 นาที · 9 คำถาม'}
                 </div>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
-                  แบบทดสอบบุคลิกภาพ DISC 4 ทิศ
+                  {isTjk ? 'แบบทดสอบ DISC 4 ทิศ · ตั้งใจ กลการ' : 'แบบทดสอบบุคลิกภาพ DISC 4 ทิศ'}
                 </h1>
                 <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
                   กรอกข้อมูลเบื้องต้นและเลือกคำตอบที่ตรงกับตัวตนของคุณมากที่สุด (ไม่มีถูกหรือผิด)
@@ -495,7 +520,11 @@ const EmployeeDiscTestView: React.FC = () => {
   );
 };
 
-const HrDiscDashboardView: React.FC<{ onSwitchToTest: () => void }> = ({ onSwitchToTest }) => {
+const HrDiscDashboardView: React.FC<{
+  brand: 'default' | 'tjk';
+  onSwitchToTest: () => void;
+}> = ({ brand, onSwitchToTest }) => {
+  const isTjk = brand === 'tjk';
   const [data, setData] = useState<DiscSurveyResultsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -506,9 +535,10 @@ const HrDiscDashboardView: React.FC<{ onSwitchToTest: () => void }> = ({ onSwitc
   const [showQr, setShowQr] = useState(false);
 
   const testUrl = useMemo(() => {
-    if (typeof window === 'undefined') return '/disc-test';
-    return `${window.location.origin}/disc-test`;
-  }, []);
+    const path = isTjk ? '/disc-test_TJK' : '/disc-test';
+    if (typeof window === 'undefined') return path;
+    return `${window.location.origin}${path}`;
+  }, [isTjk]);
 
   const fetchResults = useCallback(async () => {
     setLoading(true);
@@ -608,7 +638,7 @@ const HrDiscDashboardView: React.FC<{ onSwitchToTest: () => void }> = ({ onSwitc
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `HR-DISC-Results-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `${isTjk ? 'TJK-HR-DISC-Results' : 'HR-DISC-Results'}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -656,7 +686,7 @@ const HrDiscDashboardView: React.FC<{ onSwitchToTest: () => void }> = ({ onSwitc
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `HR-DISC-Results-${new Date().toISOString().slice(0, 10)}.xls`;
+    a.download = `${isTjk ? 'TJK-HR-DISC-Results' : 'HR-DISC-Results'}-${new Date().toISOString().slice(0, 10)}.xls`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -669,8 +699,19 @@ const HrDiscDashboardView: React.FC<{ onSwitchToTest: () => void }> = ({ onSwitc
       <header className="border-b border-[#f4d0a4]/20 bg-[#150816] px-4 py-4">
         <div className="mx-auto max-w-6xl flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
+            {isTjk && (
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white p-1 shadow-md">
+                <img
+                  src="/assets/tjk-logo.png"
+                  alt="ตั้งใจ กลการ"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            )}
             <img src="/assets/gi-intention-logo.png" alt="GI Intention" className="h-8 w-auto object-contain" />
-            <div className="text-sm font-extrabold text-[#f4d0a4]">HR DISC Dashboard &amp; Export</div>
+            <div className="text-sm font-extrabold text-[#f4d0a4]">
+              {isTjk ? 'ตั้งใจ กลการ (TJK) · HR DISC Dashboard & Export' : 'HR DISC Dashboard & Export'}
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
