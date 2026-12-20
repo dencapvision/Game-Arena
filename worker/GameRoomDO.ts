@@ -46,6 +46,28 @@ const VOTE_STATE_KEY = 'vote_state';
 const ROOM_META_KEY = 'persisted_room_meta_v1';
 const ROOM_PLAYERS_PREFIX = 'persisted_room_players_v1_';
 const PLAYERS_PER_CHUNK = 80;
+const DISC_SURVEY_META_KEY = 'disc_survey_meta_v1';
+const DISC_SURVEY_CHUNK_PREFIX = 'disc_survey_chunk_v1_';
+const DISC_SURVEY_CHUNK_SIZE = 80;
+
+interface DiscSurveyRecord {
+  id: string;
+  fullName: string;
+  employeeId: string;
+  department: string;
+  primaryStyle: 'D' | 'I' | 'S' | 'C';
+  secondaryStyle: 'D' | 'I' | 'S' | 'C';
+  discCounts: { D: number; I: number; S: number; C: number };
+  discPercent: { D: number; I: number; S: number; C: number };
+  answers: Record<string, string>;
+  submittedAt: string;
+}
+
+interface DiscSurveyMeta {
+  count: number;
+  chunkCount: number;
+  updatedAt: string;
+}
 
 interface PersistedRoomMeta extends Omit<PersistedRoomState, 'players'> {
   playerChunkCount: number;
@@ -476,6 +498,10 @@ export class GameRoomDO {
 
     if (pathname === '/internal/vote' || pathname.startsWith('/internal/vote/')) {
       return this.handleVoteRequest(request, pathname);
+    }
+
+    if (pathname === '/internal/disc-survey' || pathname.startsWith('/internal/disc-survey/')) {
+      return this.handleDiscSurveyRequest(request, pathname);
     }
 
     await this.ensureCustomQuestionsLoaded();
@@ -980,6 +1006,183 @@ ${topPerformers || '- ยังไม่มีข้อมูลผู้เล�
         const message =
           error instanceof Error ? error.message : 'ไม่สามารถดำเนินการจัดการโหวตได้';
         return jsonResponse({ error: message }, 400);
+      }
+    }
+
+    return jsonResponse({ error: 'Not Found' }, 404);
+  }
+
+  private async loadDiscSurveyRecords(): Promise<{ records: DiscSurveyRecord[]; updatedAt: string }> {
+    const storage = this.getDOStorage();
+    if (!storage || typeof storage.get !== 'function') {
+      return { records: [], updatedAt: new Date().toISOString() };
+    }
+    const meta = await storage.get<DiscSurveyMeta>(DISC_SURVEY_META_KEY);
+    if (!meta || !meta.chunkCount) {
+      return { records: [], updatedAt: meta?.updatedAt ?? new Date().toISOString() };
+    }
+    const records: DiscSurveyRecord[] = [];
+    for (let i = 0; i < meta.chunkCount; i++) {
+      const chunk = await storage.get<DiscSurveyRecord[]>(`${DISC_SURVEY_CHUNK_PREFIX}${i}`);
+      if (Array.isArray(chunk)) {
+        records.push(...chunk);
+      }
+    }
+    return { records, updatedAt: meta.updatedAt };
+  }
+
+  private async saveDiscSurveyRecords(records: DiscSurveyRecord[]): Promise<DiscSurveyMeta> {
+    const storage = this.getDOStorage();
+    const prevMeta =
+      storage && typeof storage.get === 'function'
+        ? await storage.get<DiscSurveyMeta>(DISC_SURVEY_META_KEY).catch(() => null)
+        : null;
+    const prevChunkCount = prevMeta?.chunkCount ?? 0;
+    const chunkCount = Math.ceil(records.length / DISC_SURVEY_CHUNK_SIZE);
+
+    if (storage && typeof storage.put === 'function') {
+      for (let i = 0; i < chunkCount; i++) {
+        const slice = records.slice(i * DISC_SURVEY_CHUNK_SIZE, (i + 1) * DISC_SURVEY_CHUNK_SIZE);
+        await storage.put(`${DISC_SURVEY_CHUNK_PREFIX}${i}`, slice);
+      }
+      if (typeof storage.delete === 'function' && prevChunkCount > chunkCount) {
+        for (let i = chunkCount; i < prevChunkCount; i++) {
+          await storage.delete(`${DISC_SURVEY_CHUNK_PREFIX}${i}`);
+        }
+      }
+      const meta: DiscSurveyMeta = {
+        count: records.length,
+        chunkCount,
+        updatedAt: new Date().toISOString(),
+      };
+      await storage.put(DISC_SURVEY_META_KEY, meta);
+      return meta;
+    }
+
+    return {
+      count: records.length,
+      chunkCount,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  private async handleDiscSurveyRequest(request: Request, pathname: string): Promise<Response> {
+    if (pathname === '/internal/disc-survey/results' && request.method === 'GET') {
+      const { records, updatedAt } = await this.loadDiscSurveyRecords();
+      const distribution = { D: 0, I: 0, S: 0, C: 0 };
+      for (const r of records) {
+        if (r.primaryStyle in distribution) {
+          distribution[r.primaryStyle] += 1;
+        }
+      }
+      const sorted = [...records].sort((a, b) =>
+        b.submittedAt.localeCompare(a.submittedAt)
+      );
+      return jsonResponse({
+        ok: true,
+        totalCount: records.length,
+        updatedAt,
+        distribution,
+        records: sorted,
+      });
+    }
+
+    if (pathname === '/internal/disc-survey/submit' && request.method === 'POST') {
+      try {
+        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+        if (!body) {
+          return jsonResponse({ error: 'ข้อมูลไม่ถูกต้อง' }, 400);
+        }
+        const fullName = typeof body.fullName === 'string' ? body.fullName.trim().slice(0, 100) : '';
+        const employeeId =
+          typeof body.employeeId === 'string' ? body.employeeId.trim().slice(0, 40) : '';
+        const department =
+          typeof body.department === 'string' ? body.department.trim().slice(0, 80) : '';
+        if (!fullName) {
+          return jsonResponse({ error: 'กรุณากรอกชื่อ-นามสกุล' }, 400);
+        }
+
+        const rawCounts = (body.discCounts ?? {}) as Record<string, unknown>;
+        const discCounts = {
+          D: Math.max(0, Number(rawCounts.D ?? 0) || 0),
+          I: Math.max(0, Number(rawCounts.I ?? 0) || 0),
+          S: Math.max(0, Number(rawCounts.S ?? 0) || 0),
+          C: Math.max(0, Number(rawCounts.C ?? 0) || 0),
+        };
+        const total = Math.max(1, discCounts.D + discCounts.I + discCounts.S + discCounts.C);
+        const discPercent = {
+          D: Math.round((discCounts.D / total) * 100),
+          I: Math.round((discCounts.I / total) * 100),
+          S: Math.round((discCounts.S / total) * 100),
+          C: Math.round((discCounts.C / total) * 100),
+        };
+
+        const ordered = (['D', 'I', 'S', 'C'] as Array<'D' | 'I' | 'S' | 'C'>).sort(
+          (a, b) => discCounts[b] - discCounts[a]
+        );
+        const primaryStyle =
+          body.primaryStyle === 'D' ||
+          body.primaryStyle === 'I' ||
+          body.primaryStyle === 'S' ||
+          body.primaryStyle === 'C'
+            ? body.primaryStyle
+            : ordered[0];
+        const secondaryStyle =
+          body.secondaryStyle === 'D' ||
+          body.secondaryStyle === 'I' ||
+          body.secondaryStyle === 'S' ||
+          body.secondaryStyle === 'C'
+            ? body.secondaryStyle
+            : ordered[1];
+
+        const answers: Record<string, string> = {};
+        if (body.answers && typeof body.answers === 'object') {
+          for (const [k, v] of Object.entries(body.answers as Record<string, unknown>)) {
+            if (typeof v === 'string') answers[k.slice(0, 32)] = v.slice(0, 32);
+          }
+        }
+
+        const { records } = await this.loadDiscSurveyRecords();
+        const normalizedEmp = employeeId.toLowerCase();
+        const normalizedName = fullName.toLowerCase();
+        const existingIdx = records.findIndex((r) =>
+          normalizedEmp
+            ? r.employeeId.trim().toLowerCase() === normalizedEmp
+            : r.fullName.trim().toLowerCase() === normalizedName
+        );
+
+        const record: DiscSurveyRecord = {
+          id:
+            existingIdx >= 0
+              ? records[existingIdx].id
+              : `disc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          fullName,
+          employeeId,
+          department,
+          primaryStyle,
+          secondaryStyle,
+          discCounts,
+          discPercent,
+          answers,
+          submittedAt: new Date().toISOString(),
+        };
+
+        if (existingIdx >= 0) {
+          records[existingIdx] = record;
+        } else {
+          records.push(record);
+        }
+
+        const meta = await this.saveDiscSurveyRecords(records);
+        return jsonResponse({
+          ok: true,
+          record,
+          totalCount: meta.count,
+        });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'ไม่สามารถบันทึกผลแบบทดสอบได้';
+        return jsonResponse({ error: message }, 500);
       }
     }
 

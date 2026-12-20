@@ -1,0 +1,908 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ClipboardCheck,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  Printer,
+  QrCode,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Users,
+} from 'lucide-react';
+import { createDefaultQuestionBank } from '../../shared/defaultContent';
+import { DISC_STYLE_INFO } from '../../shared/personalityEngine';
+import type { DiscDimension } from '../../shared/types';
+
+export interface DiscSurveyRecord {
+  id: string;
+  fullName: string;
+  employeeId: string;
+  department: string;
+  primaryStyle: DiscDimension;
+  secondaryStyle: DiscDimension;
+  discCounts: Record<DiscDimension, number>;
+  discPercent: Record<DiscDimension, number>;
+  answers: Record<string, string>;
+  submittedAt: string;
+}
+
+interface DiscSurveyResultsResponse {
+  ok: boolean;
+  totalCount: number;
+  updatedAt: string;
+  distribution: Record<DiscDimension, number>;
+  records: DiscSurveyRecord[];
+}
+
+interface StandaloneDiscPageProps {
+  mode: 'test' | 'hr';
+}
+
+const DISC_DIMS: DiscDimension[] = ['D', 'I', 'S', 'C'];
+
+function formatThaiDateTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString('th-TH', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function escapeCsvCell(value: string | number): string {
+  const str = String(value ?? '');
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function escapeHtml(value: string | number): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export const StandaloneDiscPage: React.FC<StandaloneDiscPageProps> = ({ mode }) => {
+  const [activeMode, setActiveMode] = useState<'test' | 'hr'>(mode);
+
+  useEffect(() => {
+    setActiveMode(mode);
+  }, [mode]);
+
+  if (activeMode === 'hr') {
+    return <HrDiscDashboardView onSwitchToTest={() => setActiveMode('test')} />;
+  }
+  return <EmployeeDiscTestView />;
+};
+
+const EmployeeDiscTestView: React.FC = () => {
+  const discQuestions = useMemo(
+    () => createDefaultQuestionBank().filter((q) => q.phase === 'DISC_TEST'),
+    []
+  );
+
+  const [step, setStep] = useState<'register' | 'quiz' | 'result'>('register');
+  const [fullName, setFullName] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
+  const [department, setDepartment] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, { optionId: string; discWeight: DiscDimension }>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [savedRecord, setSavedRecord] = useState<DiscSurveyRecord | null>(null);
+
+  const handleStart = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullName.trim()) {
+      setFormError('กรุณากรอกชื่อ-นามสกุล หรือชื่อเล่นของคุณ');
+      return;
+    }
+    if (!employeeId.trim()) {
+      setFormError('กรุณากรอกรหัสพนักงาน (เพื่อให้ฝ่าย HR บันทึกผลได้ตรงบุคคล)');
+      return;
+    }
+    setFormError(null);
+    setStep('quiz');
+  };
+
+  const submitAllAnswers = async (
+    finalAnswers: Record<string, { optionId: string; discWeight: DiscDimension }>
+  ) => {
+    setSubmitting(true);
+    setSubmitError(null);
+
+    const discCounts: Record<DiscDimension, number> = { D: 0, I: 0, S: 0, C: 0 };
+    const flatAnswers: Record<string, string> = {};
+    for (const [qId, ans] of Object.entries(finalAnswers)) {
+      flatAnswers[qId] = ans.optionId;
+      if (ans.discWeight in discCounts) {
+        discCounts[ans.discWeight] += 1;
+      }
+    }
+
+    const total = Math.max(1, discCounts.D + discCounts.I + discCounts.S + discCounts.C);
+    const ordered = [...DISC_DIMS].sort((a, b) => discCounts[b] - discCounts[a]);
+    const primaryStyle = ordered[0];
+    const secondaryStyle = ordered[1];
+
+    try {
+      const res = await fetch('/api/disc-survey/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          employeeId: employeeId.trim(),
+          department: department.trim(),
+          primaryStyle,
+          secondaryStyle,
+          discCounts,
+          answers: flatAnswers,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        record?: DiscSurveyRecord;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok || !data.record) {
+        throw new Error(data?.error || 'ไม่สามารถส่งผลแบบทดสอบได้ กรุณาลองใหม่อีกครั้ง');
+      }
+
+      setSavedRecord(data.record);
+      setStep('result');
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการส่งข้อมูล');
+      // Still allow retrying from the last question
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSelectOption = (optionId: string, discWeight?: DiscDimension) => {
+    if (submitting) return;
+    const q = discQuestions[currentIndex];
+    if (!q) return;
+    const weight: DiscDimension = discWeight ?? 'D';
+    const nextAnswers = {
+      ...answers,
+      [q.id]: { optionId, discWeight: weight },
+    };
+    setAnswers(nextAnswers);
+
+    if (currentIndex + 1 < discQuestions.length) {
+      setCurrentIndex(currentIndex + 1);
+    } else {
+      void submitAllAnswers(nextAnswers);
+    }
+  };
+
+  const currentQuestion = discQuestions[currentIndex];
+  const progressPct = Math.round(((currentIndex + 1) / Math.max(1, discQuestions.length)) * 100);
+
+  return (
+    <div className="min-h-screen bg-[#0c050d] text-white flex flex-col">
+      <header className="border-b border-[#f4d0a4]/20 bg-[#150816] px-4 py-3">
+        <div className="mx-auto max-w-xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <img src="/assets/gi-intention-logo.png" alt="GI Intention" className="h-8 w-auto object-contain" />
+            <div className="text-xs font-extrabold text-[#f4d0a4]">DISC Assessment · HR Edition</div>
+          </div>
+          <span className="rounded-full border border-[#06D6A0]/45 bg-[#0a2920] px-3 py-1 text-xs font-extrabold text-[#06D6A0]">
+            แบบทดสอบ DISC 4 ทิศ
+          </span>
+        </div>
+      </header>
+
+      <main className="flex-1 px-4 py-6 sm:py-8">
+        <div className="mx-auto max-w-xl">
+          {step === 'register' && (
+            <form
+              onSubmit={handleStart}
+              className="rounded-3xl border-2 border-[#f4d0a4]/35 bg-[#190c1a] p-6 sm:p-8 shadow-2xl space-y-5"
+            >
+              <div className="text-center space-y-2">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#FFB703]/45 bg-[#2b1f05] px-4 py-1 text-xs font-extrabold text-[#FFB703]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  ใช้เวลาเพียง 1–2 นาที · 9 คำถาม
+                </div>
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+                  แบบทดสอบบุคลิกภาพ DISC 4 ทิศ
+                </h1>
+                <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                  กรอกข้อมูลเบื้องต้นและเลือกคำตอบที่ตรงกับตัวตนของคุณมากที่สุด (ไม่มีถูกหรือผิด)
+                  ระบบจะวิเคราะห์สไตล์ DISC และบันทึกส่งให้ฝ่าย HR อัตโนมัติ
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="disc-employee-id"
+                    className="block text-sm font-bold text-[#f4d0a4] mb-1.5"
+                  >
+                    รหัสพนักงาน <span className="text-[#FF4D6D]">*</span>
+                  </label>
+                  <input
+                    id="disc-employee-id"
+                    type="text"
+                    required
+                    value={employeeId}
+                    onChange={(e) => setEmployeeId(e.target.value)}
+                    placeholder="เช่น 6506019"
+                    className="w-full rounded-xl border-2 border-[#f4d0a4]/30 bg-[#110711] px-4 py-3 text-base font-semibold text-white placeholder-slate-400 focus:border-[#06D6A0] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="disc-full-name"
+                    className="block text-sm font-bold text-[#f4d0a4] mb-1.5"
+                  >
+                    ชื่อ-นามสกุล (หรือชื่อเล่น + ชื่อจริง) <span className="text-[#FF4D6D]">*</span>
+                  </label>
+                  <input
+                    id="disc-full-name"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="เช่น สมชาย ใจดี"
+                    className="w-full rounded-xl border-2 border-[#f4d0a4]/30 bg-[#110711] px-4 py-3 text-base font-semibold text-white placeholder-slate-400 focus:border-[#06D6A0] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="disc-department"
+                    className="block text-sm font-bold text-[#f4d0a4] mb-1.5"
+                  >
+                    แผนก / สาขา (ไม่บังคับ)
+                  </label>
+                  <input
+                    id="disc-department"
+                    type="text"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    placeholder="เช่น ฝ่ายขาย / สาขาสำนักงานใหญ่"
+                    className="w-full rounded-xl border-2 border-[#f4d0a4]/30 bg-[#110711] px-4 py-3 text-base font-semibold text-white placeholder-slate-400 focus:border-[#06D6A0] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {formError && (
+                <div className="rounded-xl border border-[#FF4D6D]/60 bg-[#3a0d19] px-4 py-2.5 text-sm font-bold text-[#ffb3c1]">
+                  {formError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="w-full rounded-2xl bg-gradient-to-r from-[#FF4D6D] to-[#FFB703] px-6 py-4 font-display text-lg font-extrabold text-[#090D16] shadow-xl hover:brightness-110 active:scale-[0.99] transition cursor-pointer"
+              >
+                เริ่มทำแบบทดสอบ DISC (9 ข้อ) →
+              </button>
+            </form>
+          )}
+
+          {step === 'quiz' && currentQuestion && (
+            <div className="rounded-3xl border-2 border-[#f4d0a4]/35 bg-[#190c1a] p-5 sm:p-7 shadow-2xl space-y-5">
+              {/* Progress */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs sm:text-sm font-bold">
+                  <span className="text-[#f4d0a4]">
+                    ข้อที่ {currentIndex + 1} / {discQuestions.length}
+                  </span>
+                  <span className="text-slate-300 tabular-nums">{progressPct}%</span>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-[#110711] overflow-hidden border border-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#06D6A0] to-[#38BDF8] transition-all duration-300"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Question Prompt */}
+              <div className="space-y-1.5">
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white leading-snug">
+                  {currentQuestion.prompt}
+                </h2>
+                {currentQuestion.subtitle && (
+                  <p className="text-sm text-slate-300">{currentQuestion.subtitle}</p>
+                )}
+              </div>
+
+              {/* Options */}
+              <div className="space-y-3">
+                {currentQuestion.options.map((opt, idx) => {
+                  const selected = answers[currentQuestion.id]?.optionId === opt.id;
+                  const keys = ['A', 'B', 'C', 'D'];
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleSelectOption(opt.id, opt.discWeight)}
+                      className={`w-full text-left rounded-2xl border-2 p-4 transition-all flex items-start gap-3.5 cursor-pointer ${
+                        selected
+                          ? 'border-[#06D6A0] bg-[#0a2920] shadow-[0_0_20px_rgba(6,214,160,0.25)]'
+                          : 'border-[#f4d0a4]/25 bg-[#110711] hover:border-[#FFB703]/70 hover:bg-[#1e1020]'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-display text-base font-extrabold ${
+                          selected
+                            ? 'bg-[#06D6A0] text-[#090D16]'
+                            : 'bg-[#2b172d] text-[#f4d0a4]'
+                        }`}
+                      >
+                        {keys[idx] ?? idx + 1}
+                      </span>
+                      <span className="text-base sm:text-lg font-bold text-white leading-snug pt-0.5">
+                        {opt.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {submitError && (
+                <div className="rounded-xl border border-[#FF4D6D]/60 bg-[#3a0d19] px-4 py-3 text-sm font-bold text-[#ffb3c1] flex items-center justify-between gap-3">
+                  <span>{submitError}</span>
+                  <button
+                    type="button"
+                    onClick={() => void submitAllAnswers(answers)}
+                    className="rounded-lg bg-[#FF4D6D] px-3 py-1.5 text-xs font-extrabold text-white shrink-0 cursor-pointer"
+                  >
+                    ลองส่งใหม่
+                  </button>
+                </div>
+              )}
+
+              {/* Back / Submitting footer */}
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    if (currentIndex > 0) setCurrentIndex(currentIndex - 1);
+                    else setStep('register');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-[#110711] px-4 py-2 text-sm font-bold text-slate-200 hover:bg-white/10 cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  ย้อนกลับ
+                </button>
+                {submitting && (
+                  <span className="text-sm font-bold text-[#06D6A0] animate-pulse">
+                    กำลังบันทึกผลส่งให้ฝ่าย HR...
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {step === 'result' && savedRecord && (() => {
+            const primaryInfo = DISC_STYLE_INFO[savedRecord.primaryStyle];
+            const secondaryInfo = DISC_STYLE_INFO[savedRecord.secondaryStyle];
+            return (
+              <div className="rounded-3xl border-2 border-[#06D6A0]/60 bg-[#190c1a] p-6 sm:p-8 shadow-2xl space-y-6">
+                <div className="rounded-2xl border border-[#06D6A0]/50 bg-[#0a2920] px-4 py-3 flex items-center gap-3">
+                  <CheckCircle2 className="h-6 w-6 text-[#06D6A0] shrink-0" />
+                  <div className="text-sm sm:text-base font-bold text-[#a7f3d0]">
+                    บันทึกผลแบบทดสอบ DISC ของคุณส่งให้ฝ่าย HR เรียบร้อยแล้ว!
+                  </div>
+                </div>
+
+                <div className="text-center space-y-2">
+                  <div className="text-5xl">{primaryInfo.animalEmoji}</div>
+                  <div className="text-sm font-bold text-slate-300">
+                    {savedRecord.fullName}
+                    {savedRecord.employeeId ? ` (${savedRecord.employeeId})` : ''}
+                    {savedRecord.department ? ` · ${savedRecord.department}` : ''}
+                  </div>
+                  <h1
+                    className="font-display text-2xl sm:text-3xl font-extrabold"
+                    style={{ color: primaryInfo.color }}
+                  >
+                    {primaryInfo.title}
+                  </h1>
+                  <p className="text-base font-bold text-white">{primaryInfo.thaiTitle}</p>
+                  <p className="text-sm text-slate-300">
+                    สไตล์รอง: <span className="font-bold text-[#f4d0a4]">{secondaryInfo.animalEmoji} {secondaryInfo.title}</span>
+                  </p>
+                </div>
+
+                {/* 4-Direction Bars */}
+                <div className="rounded-2xl border border-white/15 bg-[#110711] p-4 space-y-3">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#f4d0a4]">
+                    สัดส่วนพลัง DISC 4 ทิศของคุณ
+                  </div>
+                  {DISC_DIMS.map((dim) => {
+                    const info = DISC_STYLE_INFO[dim];
+                    const pct = savedRecord.discPercent[dim] ?? 0;
+                    const cnt = savedRecord.discCounts[dim] ?? 0;
+                    return (
+                      <div key={dim} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs sm:text-sm font-bold">
+                          <span className="text-white">
+                            {info.animalEmoji} {dim} — {info.animalThai}
+                          </span>
+                          <span className="tabular-nums text-slate-200">
+                            {pct}% ({cnt} ข้อ)
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{ width: `${pct}%`, backgroundColor: info.color }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Strengths & Communication */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-white/15 bg-[#110711] p-4 space-y-2">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#06D6A0]">
+                      จุดแข็งเด่นของคุณ
+                    </div>
+                    <ul className="space-y-1.5 text-sm text-slate-100 list-disc pl-4">
+                      {primaryInfo.baseStrengths.slice(0, 4).map((s) => (
+                        <li key={s}>{s}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="rounded-2xl border border-white/15 bg-[#110711] p-4 space-y-2">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#38BDF8]">
+                      สไตล์การสื่อสารที่ได้ผล
+                    </div>
+                    <ul className="space-y-1.5 text-sm text-slate-100 list-disc pl-4">
+                      {primaryInfo.communicationGuide.slice(0, 4).map((c) => (
+                        <li key={c}>{c}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="text-center text-xs text-slate-400">
+                  คุณสามารถแคปหน้าจอนี้เก็บไว้ได้เลย ข้อมูลถูกบันทึกในระบบ HR แล้ว
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+const HrDiscDashboardView: React.FC<{ onSwitchToTest: () => void }> = ({ onSwitchToTest }) => {
+  const [data, setData] = useState<DiscSurveyResultsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [styleFilter, setStyleFilter] = useState<'ALL' | DiscDimension>('ALL');
+  const [copied, setCopied] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [showQr, setShowQr] = useState(false);
+
+  const testUrl = useMemo(() => {
+    if (typeof window === 'undefined') return '/disc-test';
+    return `${window.location.origin}/disc-test`;
+  }, []);
+
+  const fetchResults = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/disc-survey/results', { cache: 'no-store' });
+      const json = (await res.json().catch(() => null)) as DiscSurveyResultsResponse | null;
+      if (!res.ok || !json?.ok) {
+        throw new Error('ไม่สามารถโหลดข้อมูลผลแบบทดสอบ DISC ได้');
+      }
+      setData(json);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการโหลดข้อมูล');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchResults();
+  }, [fetchResults]);
+
+  useEffect(() => {
+    QRCode.toDataURL(testUrl, { width: 260, margin: 2 })
+      .then((url) => setQrDataUrl(url))
+      .catch(() => setQrDataUrl(null));
+  }, [testUrl]);
+
+  const filteredRecords = useMemo(() => {
+    const records = data?.records ?? [];
+    const q = search.trim().toLowerCase();
+    return records.filter((r) => {
+      if (styleFilter !== 'ALL' && r.primaryStyle !== styleFilter) return false;
+      if (!q) return true;
+      return (
+        r.fullName.toLowerCase().includes(q) ||
+        r.employeeId.toLowerCase().includes(q) ||
+        r.department.toLowerCase().includes(q)
+      );
+    });
+  }, [data, search, styleFilter]);
+
+  const handleCopyTestLink = async () => {
+    try {
+      await navigator.clipboard.writeText(testUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleExportCsv = () => {
+    const records = data?.records ?? [];
+    const headers = [
+      'ลำดับ',
+      'รหัสพนักงาน',
+      'ชื่อ-นามสกุล',
+      'แผนก/สาขา',
+      'สไตล์หลัก (Primary)',
+      'สัตว์ประจำตัว',
+      'สไตล์รอง (Secondary)',
+      'D (ข้อ)',
+      'I (ข้อ)',
+      'S (ข้อ)',
+      'C (ข้อ)',
+      'D (%)',
+      'I (%)',
+      'S (%)',
+      'C (%)',
+      'เวลาที่ส่ง',
+    ];
+    const rows = records.map((r, idx) => [
+      idx + 1,
+      r.employeeId,
+      r.fullName,
+      r.department,
+      r.primaryStyle,
+      DISC_STYLE_INFO[r.primaryStyle].title,
+      r.secondaryStyle,
+      r.discCounts.D,
+      r.discCounts.I,
+      r.discCounts.S,
+      r.discCounts.C,
+      r.discPercent.D,
+      r.discPercent.I,
+      r.discPercent.S,
+      r.discPercent.C,
+      formatThaiDateTime(r.submittedAt),
+    ]);
+    const csvContent =
+      '\uFEFF' +
+      [headers.map(escapeCsvCell).join(','), ...rows.map((row) => row.map(escapeCsvCell).join(','))].join(
+        '\r\n'
+      );
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `HR-DISC-Results-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportExcel = () => {
+    const records = data?.records ?? [];
+    const tableRows = records
+      .map(
+        (r, idx) => `<tr>
+          <td>${idx + 1}</td>
+          <td style="mso-number-format:'\\@'">${escapeHtml(r.employeeId)}</td>
+          <td>${escapeHtml(r.fullName)}</td>
+          <td>${escapeHtml(r.department)}</td>
+          <td><b>${escapeHtml(r.primaryStyle)}</b></td>
+          <td>${escapeHtml(DISC_STYLE_INFO[r.primaryStyle].title)}</td>
+          <td>${escapeHtml(r.secondaryStyle)}</td>
+          <td>${r.discCounts.D}</td>
+          <td>${r.discCounts.I}</td>
+          <td>${r.discCounts.S}</td>
+          <td>${r.discCounts.C}</td>
+          <td>${r.discPercent.D}%</td>
+          <td>${r.discPercent.I}%</td>
+          <td>${r.discPercent.S}%</td>
+          <td>${r.discPercent.C}%</td>
+          <td>${escapeHtml(formatThaiDateTime(r.submittedAt))}</td>
+        </tr>`
+      )
+      .join('');
+
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8" /></head><body>
+      <table border="1">
+        <thead>
+          <tr style="background:#190c1a;color:#fff;font-weight:bold;">
+            <th>ลำดับ</th><th>รหัสพนักงาน</th><th>ชื่อ-นามสกุล</th><th>แผนก/สาขา</th>
+            <th>สไตล์หลัก</th><th>คำอธิบายสไตล์</th><th>สไตล์รอง</th>
+            <th>D</th><th>I</th><th>S</th><th>C</th>
+            <th>D%</th><th>I%</th><th>S%</th><th>C%</th><th>เวลาที่ส่ง</th>
+          </tr>
+        </thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+    </body></html>`;
+
+    const blob = new Blob(['\uFEFF', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `HR-DISC-Results-${new Date().toISOString().slice(0, 10)}.xls`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const totalCount = data?.totalCount ?? 0;
+  const dist = data?.distribution ?? { D: 0, I: 0, S: 0, C: 0 };
+
+  return (
+    <div className="min-h-screen bg-[#0c050d] text-white">
+      <header className="border-b border-[#f4d0a4]/20 bg-[#150816] px-4 py-4">
+        <div className="mx-auto max-w-6xl flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img src="/assets/gi-intention-logo.png" alt="GI Intention" className="h-8 w-auto object-contain" />
+            <div className="text-sm font-extrabold text-[#f4d0a4]">HR DISC Dashboard &amp; Export</div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyTestLink}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#06D6A0]/50 bg-[#0a2920] px-3.5 py-2 text-xs sm:text-sm font-extrabold text-[#06D6A0] hover:brightness-110 cursor-pointer"
+            >
+              {copied ? <ClipboardCheck className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copied ? 'คัดลอกลิงก์แล้ว!' : 'คัดลอกลิงก์แบบทดสอบ'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowQr((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#38BDF8]/50 bg-[#0b2333] px-3.5 py-2 text-xs sm:text-sm font-extrabold text-[#38BDF8] hover:brightness-110 cursor-pointer"
+            >
+              <QrCode className="h-4 w-4" />
+              QR Code
+            </button>
+            <button
+              type="button"
+              onClick={onSwitchToTest}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-[#190c1a] px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-200 hover:bg-white/10 cursor-pointer"
+            >
+              ดูหน้าทำแบบทดสอบ
+            </button>
+            <button
+              type="button"
+              onClick={() => void fetchResults()}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#FFB703]/50 bg-[#2b1f05] px-3.5 py-2 text-xs sm:text-sm font-extrabold text-[#FFB703] hover:brightness-110 cursor-pointer"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              รีเฟรชสด
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 py-6 space-y-6">
+        {/* Share Link + QR Banner */}
+        <div className="rounded-2xl border-2 border-[#f4d0a4]/30 bg-[#190c1a] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-[#f4d0a4]">
+              ลิงก์ส่งให้พนักงานทำแบบทดสอบ DISC (บันทึกถาวรใน Cloudflare Storage)
+            </div>
+            <div className="font-mono text-sm sm:text-base font-bold text-[#06D6A0] break-all">
+              {testUrl}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={totalCount === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#06D6A0] px-4 py-2.5 text-sm font-extrabold text-[#090D16] hover:brightness-110 disabled:opacity-40 cursor-pointer"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              Export Excel (.xls)
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={totalCount === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#38BDF8] px-4 py-2.5 text-sm font-extrabold text-[#090D16] hover:brightness-110 disabled:opacity-40 cursor-pointer"
+            >
+              <Download className="h-4 w-4" />
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-[#110711] px-4 py-2.5 text-sm font-bold text-white hover:bg-white/10 cursor-pointer"
+            >
+              <Printer className="h-4 w-4" />
+              Print / PDF
+            </button>
+          </div>
+        </div>
+
+        {showQr && qrDataUrl && (
+          <div className="rounded-2xl border-2 border-[#38BDF8]/50 bg-[#190c1a] p-6 flex flex-col sm:flex-row items-center gap-6">
+            <img
+              src={qrDataUrl}
+              alt="QR Code แบบทดสอบ DISC"
+              className="h-52 w-52 rounded-2xl bg-white p-2 shadow-xl"
+            />
+            <div className="space-y-2 text-center sm:text-left">
+              <h2 className="font-display text-2xl font-extrabold text-white">
+                สแกนเพื่อทำแบบทดสอบ DISC 4 ทิศ
+              </h2>
+              <p className="text-sm text-slate-200 max-w-md">
+                แสดง QR Code นี้บนจอใหญ่ หรือส่งลิงก์ให้พนักงานทำผ่านมือถือได้ทันที ใช้เวลา 1–2 นาที
+                ข้อมูลจะบันทึกถาวรและอัปเดตเข้าตาราง HR ด้านล่างแบบเรียลไทม์
+              </p>
+              <div className="font-mono text-sm font-bold text-[#06D6A0]">{testUrl}</div>
+            </div>
+          </div>
+        )}
+
+        {/* KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="rounded-2xl border-2 border-[#f4d0a4]/35 bg-[#190c1a] p-4">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-[#f4d0a4]">
+              <Users className="h-4 w-4" />
+              ผู้ส่งแบบทดสอบทั้งหมด
+            </div>
+            <div className="mt-2 font-display text-3xl font-extrabold tabular-nums text-white">
+              {totalCount} <span className="text-base font-bold text-slate-300">คน</span>
+            </div>
+          </div>
+
+          {DISC_DIMS.map((dim) => {
+            const info = DISC_STYLE_INFO[dim];
+            const cnt = dist[dim] ?? 0;
+            const pct = totalCount > 0 ? Math.round((cnt / totalCount) * 100) : 0;
+            return (
+              <div
+                key={dim}
+                className="rounded-2xl border-2 bg-[#190c1a] p-4"
+                style={{ borderColor: `${info.color}66` }}
+              >
+                <div className="text-xs font-extrabold" style={{ color: info.color }}>
+                  {info.animalEmoji} {dim} · {info.animalThai}
+                </div>
+                <div className="mt-2 flex items-baseline justify-between">
+                  <span className="font-display text-3xl font-extrabold tabular-nums text-white">
+                    {cnt}
+                  </span>
+                  <span className="text-sm font-extrabold tabular-nums text-slate-200">
+                    {pct}%
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Filter & Table */}
+        <div className="rounded-2xl border-2 border-[#f4d0a4]/30 bg-[#190c1a] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหาชื่อ, รหัสพนักงาน, แผนก..."
+                className="w-full rounded-xl border border-white/20 bg-[#110711] pl-10 pr-4 py-2.5 text-sm font-medium text-white placeholder-slate-400 focus:border-[#06D6A0] focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(['ALL', 'D', 'I', 'S', 'C'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setStyleFilter(f)}
+                  className={`rounded-xl px-3 py-2 text-xs font-extrabold transition cursor-pointer ${
+                    styleFilter === f
+                      ? 'bg-[#f4d0a4] text-[#090D16]'
+                      : 'border border-white/15 bg-[#110711] text-slate-200 hover:bg-white/10'
+                  }`}
+                >
+                  {f === 'ALL' ? `ทั้งหมด (${totalCount})` : `${DISC_STYLE_INFO[f].animalEmoji} ${f} (${dist[f]})`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {error && (
+            <div className="rounded-xl border border-[#FF4D6D]/60 bg-[#3a0d19] px-4 py-3 text-sm font-bold text-[#ffb3c1]">
+              {error}
+            </div>
+          )}
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-white/15 text-xs uppercase tracking-wider text-[#f4d0a4]">
+                  <th className="py-3 px-2">#</th>
+                  <th className="py-3 px-2">รหัสพนักงาน</th>
+                  <th className="py-3 px-2">ชื่อ-นามสกุล</th>
+                  <th className="py-3 px-2">แผนก/สาขา</th>
+                  <th className="py-3 px-2">สไตล์หลัก</th>
+                  <th className="py-3 px-2">สไตล์รอง</th>
+                  <th className="py-3 px-2 text-center">D / I / S / C</th>
+                  <th className="py-3 px-2">เวลาที่ส่ง</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/10">
+                {filteredRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-10 text-center text-slate-400">
+                      {loading ? 'กำลังโหลดข้อมูล...' : 'ยังไม่มีข้อมูลผู้ส่งแบบทดสอบ'}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRecords.map((r, idx) => {
+                    const pInfo = DISC_STYLE_INFO[r.primaryStyle];
+                    return (
+                      <tr key={r.id} className="hover:bg-white/5">
+                        <td className="py-3 px-2 tabular-nums text-slate-400">{idx + 1}</td>
+                        <td className="py-3 px-2 font-mono font-bold text-slate-200">
+                          {r.employeeId || '-'}
+                        </td>
+                        <td className="py-3 px-2 font-bold text-white">{r.fullName}</td>
+                        <td className="py-3 px-2 text-slate-300">{r.department || '-'}</td>
+                        <td className="py-3 px-2">
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold text-[#090D16]"
+                            style={{ backgroundColor: pInfo.color }}
+                          >
+                            {pInfo.animalEmoji} {r.primaryStyle} · {pInfo.animalThai}
+                          </span>
+                        </td>
+                        <td className="py-3 px-2 font-bold text-slate-200">
+                          {DISC_STYLE_INFO[r.secondaryStyle].animalEmoji} {r.secondaryStyle}
+                        </td>
+                        <td className="py-3 px-2 text-center font-mono text-xs tabular-nums text-slate-200">
+                          {r.discCounts.D} / {r.discCounts.I} / {r.discCounts.S} / {r.discCounts.C}
+                        </td>
+                        <td className="py-3 px-2 text-xs text-slate-300 whitespace-nowrap">
+                          {formatThaiDateTime(r.submittedAt)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+};

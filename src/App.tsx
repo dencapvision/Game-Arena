@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { StandaloneDiscPage } from './components/disc/StandaloneDiscPage';
 import { HostConsoleView } from './components/host/HostConsoleView';
 import { HostLoginView } from './components/host/HostLoginView';
 import { PlayerArenaView } from './components/player/PlayerArenaView';
@@ -36,11 +37,23 @@ type ActiveRoute =
   | { view: 'stage'; roomId: string }
   | { view: 'host-login'; initialRoomId?: string }
   | { view: 'host'; roomId: string }
-  | { view: 'vote' };
+  | { view: 'vote' }
+  | { view: 'disc-test' }
+  | { view: 'disc-hr' };
 
 function isVoteUrl(pathname: string, params: URLSearchParams): boolean {
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
   return normalizedPath === '/vote' || params.has('vote');
+}
+
+function isDiscTestUrl(pathname: string, params: URLSearchParams): boolean {
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  return normalizedPath === '/disc-test' || normalizedPath === '/disc' || params.has('disc-test');
+}
+
+function isDiscHrUrl(pathname: string, params: URLSearchParams): boolean {
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  return normalizedPath === '/disc-hr' || params.has('disc-hr');
 }
 
 function isHostUrl(pathname: string, params: URLSearchParams): boolean {
@@ -54,6 +67,14 @@ function getInitialRouteFromUrl(): ActiveRoute {
 
   if (isVoteUrl(window.location.pathname, params)) {
     return { view: 'vote' };
+  }
+
+  if (isDiscTestUrl(window.location.pathname, params)) {
+    return { view: 'disc-test' };
+  }
+
+  if (isDiscHrUrl(window.location.pathname, params)) {
+    return { view: 'disc-hr' };
   }
 
   const stagePin = params.get('stage');
@@ -261,6 +282,10 @@ export default function App() {
       )}
 
       {route.view === 'vote' && <VoteArenaPage onBackToArena={goPortal} />}
+
+      {route.view === 'disc-test' && <StandaloneDiscPage mode="test" />}
+
+      {route.view === 'disc-hr' && <StandaloneDiscPage mode="hr" />}
 
       <OfflineIndicator />
     </>

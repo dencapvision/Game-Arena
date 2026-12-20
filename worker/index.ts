@@ -102,6 +102,17 @@ export default {
       return voteStub.fetch(new Request(internalUrl.toString(), request));
     }
 
+    // 1.7. Standalone HR DISC Survey -> route to dedicated __DISC_SURVEY_STORE__ DO
+    if (
+      pathname === '/api/disc-survey/submit' ||
+      pathname === '/api/disc-survey/results'
+    ) {
+      const internalUrl = new URL(request.url);
+      internalUrl.pathname = pathname.replace(/^\/api\/disc-survey/, '/internal/disc-survey');
+      const surveyStub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName('__DISC_SURVEY_STORE__'));
+      return surveyStub.fetch(new Request(internalUrl.toString(), request));
+    }
+
     // 2. R2 Media Upload: POST /api/media/upload
     if (pathname === '/api/media/upload' && request.method === 'POST') {
       if (!env.ARENA_ASSETS) {
